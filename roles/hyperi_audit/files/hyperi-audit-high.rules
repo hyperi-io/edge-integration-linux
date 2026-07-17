@@ -1,46 +1,21 @@
-# HyperI Auditd MEDIUM profile - for customer sites
+# HyperI Auditd HIGH profile - for customer sites
 # License:      BUSL-1.1
 # Copyright:    (c) 2026 HYPERI PTY LIMITED
 #
 # Forked from Neo23x0 (Florian Roth) "Best Practice Auditd Configuration".
 # Detection keys carry MITRE ATT&CK technique IDs where mapped.
 #
-# Profile: MEDIUM (default). Balanced host telemetry for the general fleet.
-#   LOW      = leaner subset (drops the high-volume syscall auditing)
-#   HIGH     = fuller coverage (adds exec/IPC/DAC/recon breadth)
-#   INTERNET = MEDIUM with per-connection logging removed (edge NIPS/firewall
-#              is assumed to carry the network telemetry)
-# Selected by the hsaudit_level / hsaudit_use_case role variables.
+# Profile: HIGH (selected via hyperi_audit_level=high). MEDIUM plus the heavier
+# breadth: per-user + root interpreter exec, the full setuid/DAC syscall
+# family, IPC, recon toolset, data-staging, session/PAM, and third-party
+# agents. For high-value hosts that can carry the extra volume/CPU and the
+# extra forwarding bandwidth. NOT for constrained or slow-link endpoints.
 #
 # Changelog (newest first):
-# v3.0  2026-07-16  Host-CPU fix + modernisation.
-#                   - KERNEL CPU FIX: --backlog_wait_time 0 (was 60000). A
-#                     non-zero wait makes the kernel BLOCK/throttle syscalls
-#                     when the backlog fills -> host live-lock / CPU stall.
-#                     0 drops on overflow instead (Auditbeat default; Grubb
-#                     recommendation). Kernel >=3.14; el6 skips it via -i.
-#                   - "-i" moved FIRST so directives/syscalls a given kernel
-#                     does not know (backlog_wait_time, loginuid-immutable,
-#                     filesystem filter, execveat, memfd_create, bpf, setns,
-#                     io_uring, finit_module ...) are skipped, not aborted, on
-#                     el6 (audit 2.4.x / kernel 2.6.32) .. current (audit 3.x).
-#                   - NEW TTPs: eBPF (bpf), namespace/container escape
-#                     (setns/unshare + container runtimes), io_uring,
-#                     setuid/setgid root exec, fileless (memfd_create).
-#                   - FIX: removed the dangling "-F" syntax error on the
-#                     shred/wipe/scrub/dd rules (converted to path watches).
-#                   - EFFICIENCY: dropped the per-binary execute-watch sprawl
-#                     (macOS/VBox/Parallels, full compressor list, generic
-#                     config-mgmt) that duplicated telemetry and bloated the
-#                     kernel filter; kept broad, attributable sensors instead.
-# v2.9  2025-01-02  MITRE TIDs; non-root high-frequency execve excludes.
-# v2.7  2024-11-07  Tiered auditd (low/medium/high) migrated from PaaS.
-# v2.6  2023-11-08  MITRE merge; virtualisation.
-# v2.3  2022-11-01  Updates, merges and fixes.
-# v2.2  2022-01-10  HyperI infra merge.
-# v1.7  2021-09-03  DISA STIG merge.
-# v1.6  2021-06-23  NIST merge.
-# v1.5  2021-06-01  ACSC OpenSCAP merge.
+# v3.0  2026-07-16  Host-CPU fix + modernisation (see hyperi-audit-medium.rules).
+#                   --backlog_wait_time 0; -i first; new kernel TTPs; dangling
+#                   -F fix; HIGH breadth restored on the modern base.
+# v2.7  2024-11-07  Tiered auditd migrated from PaaS (high profile).
 # v1.4  2021-01-11  Initial fork from Neo23x0.
 #
 # Assumes a 64-bit host (see the 32-bit ABI tripwire). Events are forwarded
@@ -51,22 +26,13 @@
 ## Remove any existing rules
 -D
 
-## Ignore-errors FIRST: directives, syscalls and fields a given KERNEL does
-## not know (e.g. el6's 2.6.32) are SKIPPED at load, not fatal. Verified in
-## auditctl.c: fileopt() checks the ignore flag AFTER a line fails, so even a
-## getopt "unrecognized option" (--backlog_wait_time / --loginuid-immutable on
-## an auditctl too old to know them) is swallowed, not just kernel rejections.
-## This runtime skip is per-HOST correct - it reacts to the real kernel:
-## Ubuntu 16.04 (old auditd 2.4.5 but NEW kernel 4.x) KEEPS --backlog_wait_time,
-## while el6 (OLD kernel) drops it. Do NOT swap this for a static
-## auditd-version gate - it would wrongly strip the CPU fix on Ubuntu 16.04.
-## (auditd.conf is the OPPOSITE: an unknown KEYWORD or VALUE is fatal at daemon
-## start, so those values ARE auditd-version-gated in tasks/main.yml, not -i.)
+## Ignore-errors FIRST: unknown syscalls/options on older kernels (el6) are
+## skipped rather than aborting the whole ruleset load.
 -i
 
-## Kernel backlog buffer. Raise on busy el7+ hosts - with wait_time=0 the
-## kernel drops on overflow, so more headroom here means fewer lost events.
--b 8192
+## Kernel backlog buffer. HIGH generates more events - keep headroom so
+## wait_time=0 drops as little as possible on busy el7+ hosts.
+-b 16384
 
 ## HOST-CPU FIX: never let the kernel block a syscall waiting for the audit
 ## backlog to drain. 0 = drop on overflow instead of throttling the host.
@@ -253,7 +219,6 @@
 -w /etc/hostname  -p wa -k T1082_hostname
 
 # --- Successful outbound connections (network telemetry) -------------------
-## High volume on egress-heavy hosts - the INTERNET profile drops this block.
 -a always,exit -F arch=b64 -S connect -F a2=16 -F success=1 -F key=T1071_connect4
 -a always,exit -F arch=b64 -S connect -F a2=28 -F success=1 -F key=T1071_connect6
 -a always,exit -F arch=b64 -S socket -F a0=2  -k T1011_socket
@@ -321,13 +286,101 @@
 -w /usr/bin/yum -p x -k T1072_pkg
 -w /usr/bin/dnf -p x -k T1072_pkg
 -w /usr/bin/zypper -k T1072_pkg
+-w /sbin/yast  -p x -k T1072_pkg
+-w /sbin/yast2 -p x -k T1072_pkg
 -w /usr/bin/dpkg -p x -k T1072_pkg
 -w /usr/bin/apt-get -p x -k T1072_pkg
 -w /usr/bin/apt-add-repository -p x -k T1072_pkg
+-w /usr/bin/aptitude -p x -k T1072_pkg
+-w /usr/bin/snap -p x -k T1072_pkg
 -w /usr/bin/pip  -p x -k T1072_pkg
 -w /usr/bin/pip3 -p x -k T1072_pkg
 -w /usr/bin/npm  -p x -k T1072_pkg
 -w /usr/bin/gem  -p x -k T1072_pkg
+-w /usr/bin/cpan -p x -k T1072_pkg
+-w /usr/bin/luarocks -p x -k T1072_pkg
+
+# ===========================================================================
+# HIGH-only additional coverage (heavier volume - not in MEDIUM)
+# ===========================================================================
+
+# --- Interpreter / shell execution (T1059) ---------------------------------
+-a always,exit -F arch=b64 -S execve -F path=/usr/bin/bash   -F perm=x -F auid=0 -k T1059.004_root_shell
+-a always,exit -F arch=b64 -S execve -F path=/bin/bash       -F perm=x -F auid=0 -k T1059.004_root_shell
+-a always,exit -F arch=b64 -S execve -F path=/usr/bin/python3 -F perm=x -k T1059.006_python
+-a always,exit -F arch=b64 -S execve -F path=/usr/bin/python  -F perm=x -k T1059.006_python
+-a always,exit -F arch=b64 -S execve -F path=/usr/bin/perl    -F perm=x -k T1059.006_perl
+
+# --- Privilege-context execution + setuid/setgid family (T1548.001) --------
+-a always,exit -F arch=b64 -S execve -C auid!=uid -k T1548.001_priv_ctx_exec
+-a always,exit -F arch=b64 -S setuid -S setgid -S setreuid -S setregid -F auid!=-1 -k T1548.001_setid
+-a always,exit -F arch=b64 -S setuid -S setgid -S setreuid -S setregid -F exit=-EPERM -k T1548.001_setid_fail
+
+# --- Failed access to critical trees (T1068 exploitation attempts) ---------
+-a always,exit -F arch=b64 -S open -S openat -F dir=/etc -F success=0 -F auid>=1000 -F auid!=-1 -k T1068_denied
+-a always,exit -F arch=b64 -S open -S openat -F dir=/root -F success=0 -F auid>=1000 -F auid!=-1 -k T1068_denied
+
+# --- IPC (T1559) -----------------------------------------------------------
+-a always,exit -F arch=b64 -S msgctl -S msgget -k T1559_ipc
+-a always,exit -F arch=b64 -S semctl -S semget -S semop -S semtimedop -k T1559_ipc
+-a always,exit -F arch=b64 -S shmctl -S shmget -k T1559_ipc
+
+# --- Recon toolset (T1046 / T1049 / T1057 / T1082 / T1518) ------------------
+-w /usr/bin/whoami   -p x -k T1033_recon
+-w /usr/bin/id       -p x -k T1033_recon
+-w /bin/hostname     -p x -k T1082_recon
+-w /bin/uname        -p x -k T1082_recon
+-w /usr/bin/nmap     -p x -k T1046_recon
+-w /usr/bin/ss       -p x -k T1049_recon
+-w /usr/bin/netstat  -p x -k T1049_recon
+-w /usr/sbin/tcpdump -p x -k T1049_recon
+-w /usr/sbin/traceroute -p x -k T1049_recon
+-w /usr/bin/tshark   -p x -k T1049_recon
+-w /usr/bin/wireshark -p x -k T1049_recon
+-w /sbin/iptables    -p x -k T1518.001_recon
+-w /usr/sbin/nft     -p x -k T1518.001_recon
+-w /sbin/ifconfig    -p x -k T1518.001_recon
+-w /usr/bin/getenforce -p x -k T1518.001_recon
+-w /usr/bin/showmount  -p x -k T1135_recon
+-w /usr/sbin/exportfs  -p x -k T1135_recon
+-w /etc/exports -p wa -k T1135_recon
+-w /etc/fstab   -p wa -k T1135_recon
+
+# --- Data staging / local copy (T1005 / T1074 / T1560) ---------------------
+-w /usr/bin/cp   -p x -k T1074_stage
+-w /usr/bin/mv   -p x -k T1074_stage
+-w /usr/bin/tar  -p x -k T1560_archive
+-w /usr/bin/gzip -p x -k T1560_archive
+-w /usr/bin/zip  -p x -k T1560_archive
+-w /usr/bin/bzip2 -p x -k T1560_archive
+-w /usr/bin/zstd -p x -k T1560_archive
+-w /usr/bin/xz   -p x -k T1560_archive
+
+# --- Session / login records (T1078 / T1136) -------------------------------
+-w /var/run/utmp -p wa -k T1078.001_session
+-w /var/log/wtmp -p wa -k T1078.001_session
+-w /var/log/btmp -p wa -k T1078.001_session
+-w /var/log/faillog -p wa -k T1078.001_login
+-w /var/log/lastlog -p wa -k T1078.001_login
+-w /var/log/tallylog -p wa -k T1078.001_login
+-w /var/log/secure -p wa -k T1078.001_login
+
+# --- PAM (T1556) -----------------------------------------------------------
+-w /etc/pam.d/ -p wa -k T1556_pam
+-w /etc/security/limits.conf -p wa -k T1556_pam
+-w /etc/security/limits.d -p wa -k T1556_pam
+-w /etc/security/pam_env.conf -p wa -k T1556_pam
+
+# --- Pre-OS boot (T1542) ---------------------------------------------------
+-w /boot/grub2/grub.cfg -p wa -k T1542.003_boot
+-w /boot/grub/grub.cfg -p wa -k T1542.003_boot
+
+# --- Third-party agents / config-mgmt (customer + infra) -------------------
+-a always,exit -F arch=b64 -S open -S openat -F dir=/opt/BESClient -F success=0 -k T1072_besclient
+-w /var/opt/BESClient/ -p wa -k T1072_besclient
+-w /etc/chef -p wa -k T1072_chef
+-w /etc/salt -p wa -k T1072_salt
+-w /etc/puppet/ssl -p wa -k T1072_puppet
 
 # --- Make the configuration immutable (MUST be last) -----------------------
 -e 2

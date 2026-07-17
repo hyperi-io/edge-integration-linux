@@ -1,6 +1,0 @@
-all:
-  hosts:
-    centos5-audit.example.com:
-  vars:
-    collector_address: syslog-rec.example.com
-    ansible_python_interpreter: /usr/bin/python2.6

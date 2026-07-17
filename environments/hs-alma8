@@ -1,5 +1,0 @@
-all:
-  hosts:
-    alma8-audit.example.com:
-  vars:
-    collector_address: syslog-rec.example.com
