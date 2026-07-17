@@ -1,5 +1,0 @@
-all:
-  hosts:
-    alma8-audit-example.test.hypersec.io:
-  vars:
-    collector_address: syslog-rec-example.test.hypersec.io
