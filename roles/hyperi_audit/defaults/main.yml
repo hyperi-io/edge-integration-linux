@@ -3,6 +3,10 @@
 # pre-rename name, still read when this one is unset.
 hyperi_audit_receiver_address: "{{ collector_address | default('') }}"
 
+# false keeps auditd and its ruleset but forwards nothing and needs no receiver,
+# for a host where hyperi-agent ships audit.log and the system log instead.
+hyperi_audit_forward: true
+
 # Ruleset depth. Levels are cumulative: medium is low plus more, high is
 # medium plus more.
 hyperi_audit_level: medium

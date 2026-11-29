@@ -10,13 +10,21 @@
 
     - name: Configure the rsyslog forwarder
       ansible.builtin.import_tasks: rsyslog.yml
+      when: hyperi_audit_forward | bool
+
+    - name: Remove the forwarder where hyperi-agent ships instead
+      ansible.builtin.file:
+        path: /etc/rsyslog.d/99-hyperi-rsyslog.conf
+        state: absent
+      when: not hyperi_audit_forward | bool
+      notify: hyperi_audit restart
 
     - name: Configure auditd and its ruleset
       ansible.builtin.import_tasks: auditd.yml
 
     - name: Let rsyslog read the audit log under SELinux
       ansible.builtin.import_tasks: selinux.yml
-      when: hyperi_audit_selinux_enabled | bool
+      when: hyperi_audit_selinux_enabled | bool and hyperi_audit_forward | bool
 
     - name: Collect the restart requests from the tasks above
       ansible.builtin.meta: flush_handlers
