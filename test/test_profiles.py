@@ -111,6 +111,7 @@ INVALID = [
     ({"hyperi_audit_receiver_address": "-r.example"}, "must be a host name or IP"),
     ({"hyperi_audit_user_watch_max": "-1"}, "must be a whole number"),
     ({"hyperi_audit_receiver_address": ""}, "receiver address is not set"),
+    ({"hyperi_audit_forward": "maybe"}, "hyperi_audit_forward must be true or false"),
 ]
 
 
@@ -146,6 +147,21 @@ def test_legacy_variable_still_names_the_receiver(
     distro, name = representative
     harness.converge(distro, extra_vars={"collector_address": "legacy-receiver"})
     assert "legacy-receiver" in harness.read_file(name, harness.FORWARDER_PATH)
+
+
+def test_forward_off_keeps_the_rules_and_removes_the_forwarder(
+    representative: tuple[Mapping, str],
+) -> None:
+    distro, name = representative
+    harness.converge(distro)
+    harness.read_file(name, harness.FORWARDER_PATH)
+    harness.converge(
+        distro,
+        extra_vars={"hyperi_audit_forward": False, "hyperi_audit_receiver_address": ""},
+    )
+    left = harness.exec_in(name, f"test -e {harness.FORWARDER_PATH}")
+    assert left.returncode != 0, "the forwarder drop-in is still there"
+    assert "T1556_pam" in harness.read_file(name, harness.RULES_PATH)
 
 
 @pytest.mark.parametrize(

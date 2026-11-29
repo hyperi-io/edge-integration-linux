@@ -13,12 +13,20 @@
           + (['edge', 'webserver'] if hyperi_audit_profile_override == 'internet' else []))
          | unique }}
 
+- name: Check the forward switch
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_forward | string | lower in ['true', 'false']
+    fail_msg: "hyperi_audit_forward must be true or false (got '{{ hyperi_audit_forward }}')"
+    quiet: true
+
 - name: Check the receiver address
   ansible.builtin.assert:
     that:
       - hyperi_audit_receiver_address | length > 0
     fail_msg: "receiver address is not set: set hyperi_audit_receiver_address"
     quiet: true
+  when: hyperi_audit_forward | bool
 
 - name: Check the receiver address is a host name or IP address
   ansible.builtin.assert:
@@ -26,6 +34,7 @@
       - hyperi_audit_receiver_address is match(hyperi_audit_hostname_re) or hyperi_audit_receiver_address is match(hyperi_audit_ipv6_re)
     fail_msg: "hyperi_audit_receiver_address must be a host name or IP address, with no port (got '{{ hyperi_audit_receiver_address }}')"
     quiet: true
+  when: hyperi_audit_forward | bool
   vars:
     # Host names and IPv4 have no colon, IPv6 has at least two, so host:port fails both.
     hyperi_audit_hostname_re: '^(?=.{1,253}\Z)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?\Z'
@@ -89,7 +98,7 @@
     label: "{{ item.key }}"
 
 - name: Check the TLS settings
-  when: hyperi_audit_transport in ['syslog-tls', 'relp-tls']
+  when: hyperi_audit_forward | bool and hyperi_audit_transport in ['syslog-tls', 'relp-tls']
   block:
     - name: Check the TLS trust mode
       ansible.builtin.assert:
@@ -168,6 +177,6 @@
     msg: >-
       {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_major_version'] }}:
       level {{ hyperi_audit_effective_level }}, overlays {{ hyperi_audit_effective_use_cases }},
-      transport {{ hyperi_audit_transport }}{% if hyperi_audit_transport in ['syslog-tls', 'relp-tls'] %}
+      {% if hyperi_audit_forward | bool %}transport {{ hyperi_audit_transport }}{% if hyperi_audit_transport in ['syslog-tls', 'relp-tls'] %}
       ({{ hyperi_audit_tls_mode }}){% endif %}, audit -> {{ hyperi_audit_receiver_address }}:{{ hyperi_audit_port_audit }},
-      syslog -> {{ hyperi_audit_receiver_address }}:{{ hyperi_audit_port_syslog }}
+      syslog -> {{ hyperi_audit_receiver_address }}:{{ hyperi_audit_port_syslog }}{% else %}forwarding off{% endif %}
