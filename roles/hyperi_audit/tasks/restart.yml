@@ -75,19 +75,32 @@
         src: /etc/audit/audit.rules
       register: hyperi_audit_merged
 
-    # A rule naming a directory or SELinux type this host lacks fails to load,
-    # so a small shortfall is expected. A large one means a rule failed to parse.
+    # stat prints the paths that exist and fails on the rest.
+    - name: Find which directories the path rules need exist
+      ansible.builtin.command:
+        argv: "{{ ['stat', '--format=%n', '/sys/fs/selinux'] + (hyperi_audit_merged.content | b64decode | hyperi_audit_rule_dirs) }}"
+      register: hyperi_audit_present
+      changed_when: false
+      failed_when: false
+
+    # Only a shortfall the host doesn't explain means a rule failed to parse.
     - name: Report how many rules loaded
       ansible.builtin.debug:
         msg: >-
-          {{ 'WARNING: ' if hyperi_audit_held < hyperi_audit_merged_count else '' }}Kernel holds
+          {{ 'WARNING: ' if (hyperi_audit_held | int) < (hyperi_audit_merged_count | int) - (hyperi_audit_unloadable | length) else '' }}Kernel holds
           {{ hyperi_audit_held }} of the {{ hyperi_audit_merged_count }} rules in /etc/audit/audit.rules.
+          {% if hyperi_audit_unloadable %}{{ hyperi_audit_unloadable | length }} can't load on this host:
+          {{ hyperi_audit_unloadable | join('; ') }}.{% endif %}
           {% if hyperi_audit_merged_lines[-1:] != ['-e 2'] %}WARNING: the merged ruleset does not end
           in -e 2, so a later rules.d file unlocks it.{% endif %}
       vars:
-        hyperi_audit_merged_lines: "{{ (hyperi_audit_merged.content | b64decode).splitlines() | reject('match', '^\\s*(#|$)') | list }}"
+        hyperi_audit_merged_text: "{{ hyperi_audit_merged.content | b64decode }}"
+        hyperi_audit_merged_lines: "{{ hyperi_audit_merged_text.splitlines() | reject('match', '^\\s*(#|$)') | list }}"
         hyperi_audit_merged_count: "{{ hyperi_audit_merged_lines | select('match', '^-(a|w) ') | list | length }}"
         hyperi_audit_held: "{{ hyperi_audit_loaded.stdout_lines | select('match', '^-(a|w) ') | list | length }}"
+        hyperi_audit_unloadable: >-
+          {{ hyperi_audit_merged_text | hyperi_audit_unloadable(hyperi_audit_present.stdout_lines,
+          '/sys/fs/selinux' in hyperi_audit_present.stdout_lines) }}
 
 - name: Create the stamp directory
   ansible.builtin.file:

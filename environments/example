@@ -21,6 +21,9 @@ all:
     # file, or type it at -K, never here in plain text.
     # ansible_user: "deploy"
 
+    # Find each host's Python without a warning per host.
+    ansible_python_interpreter: auto_silent
+
     # --- Ruleset (optional) ----------------------------------------------------
     # low | medium (default) | high. Each level holds the one below it.
     # hyperi_audit_level: "medium"
