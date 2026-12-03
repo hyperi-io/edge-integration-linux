@@ -31,7 +31,7 @@ The harness does not cover four things, and a passing run says nothing about the
 - auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote.
 - The TLS transports stop at config validity. A handshake needs certificates on both ends, and `anon` needs ciphers current crypto policies turn off.
 
-`matrix.yml` lists each distro: `family` (`el`, `deb` or `suse`) picks the bake Dockerfile in `images/`, `eol` marks the best-effort bucket, `platform: linux/amd64` skips an image on an arm64 host, and `python` points Ansible at another interpreter. Set `HYPERCI_DOCKERHUB_MIRROR` to pull Docker Hub images through a mirror.
+`matrix.yml` lists each distro: `family` (`el`, `deb` or `suse`) picks the bake Dockerfile in `images/`, `eol` marks the best-effort bucket, which converges with the pinned legacy Ansible from [deploying to legacy targets](../docs/deploying-to-legacy-targets.md), `platform: linux/amd64` skips an image on an arm64 host, and `python` points Ansible at another interpreter. Set `HYPERCI_DOCKERHUB_MIRROR` to pull Docker Hub images through a mirror.
 
 ## The kernel tests
 

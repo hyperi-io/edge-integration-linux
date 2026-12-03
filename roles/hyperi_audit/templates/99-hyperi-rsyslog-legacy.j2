@@ -41,7 +41,8 @@ $ActionQueueMaxDiskSpace 1g
 $ActionQueueSaveOnShutdown on
 $ActionResumeRetryCount -1
 if $programname == 'auditd' then @@{{ legacy_addr }}:{{ hyperi_audit_port_audit }}
-if $programname == 'auditd' then stop
+# rsyslog 5 has no stop: ~ discards, and & applies it to the filter above.
+& ~
 
 $ActionQueueType LinkedList
 $ActionQueueFileName hyperi_syslog

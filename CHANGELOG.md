@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.3](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.2...v4.0.3) (2026-12-03)
+
+### Bug Fixes
+
+* **ci:** run the arm64 kernel leg on public and private repos ([f4d610f](https://github.com/hyperi-io/edge-integration-linux/commit/f4d610f4a74a89305e8ca66f0c6f92e3b8b543f5))
+
 ## [4.0.2](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.1...v4.0.2) (2026-11-29)
 
 ### Bug Fixes
