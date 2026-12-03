@@ -16,7 +16,7 @@ The role supports current Linux releases and end-of-life ones back to RHEL and C
 | Ubuntu 20.04, 18.04 | end of life | `ubuntu:20.04`, `ubuntu:18.04` | |
 | RHEL and CentOS 6 | end of life | `oraclelinux:6` | No arm64 image. rsyslog 5, so the legacy template and no RELP. |
 
-The end-of-life bucket runs best-effort in CI and does not pass. Its hosts ship a `python3` older than current `ansible-core` drives, which is the same limit you meet deploying to them ([deploying to legacy targets](deploying-to-legacy-targets.md)).
+The end-of-life bucket is opt-in and best effort. Its hosts ship a `python3` older than current `ansible-core` drives, so CI converges them with the same pinned `ansible==5.10` you deploy them with ([deploying to legacy targets](deploying-to-legacy-targets.md)). A failure there doesn't block a merge.
 
 Gaps in the matrix, which are not statements of non-support:
 

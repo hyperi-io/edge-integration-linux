@@ -74,9 +74,9 @@ jobs:
           HYPERI_AUDIT_KERNEL_TESTS: "1"
         run: uv run --locked pytest -m kernel test_kernel.py --tb=short
 
-  # One job per bucket. EOL is best-effort (continue-on-error): el7 and Ubuntu
-  # 18.04/20.04 ship a python3 below ansible-core's target floor, so that job
-  # stays red until docs/supported-distros.md "Known gaps" is closed.
+  # One job per bucket. EOL is opt-in and best effort (continue-on-error): the
+  # harness converges it with the pinned legacy Ansible from
+  # docs/deploying-to-legacy-targets.md.
   harness:
     name: harness (${{ matrix.bucket }})
     needs: lint
