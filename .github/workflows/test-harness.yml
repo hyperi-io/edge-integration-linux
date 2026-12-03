@@ -49,7 +49,7 @@ jobs:
   # Loads every rendered ruleset into the runner's own kernel (a disposable VM)
   # and fires each detection. Always GitHub-hosted: it needs sudo and a kernel
   # nothing else shares.
-  # arm64 runners are free for public repos only, so a private repo runs x64.
+  # Both legs run whatever the repo's visibility: branch protection requires each by name.
   kernel:
     name: kernel (${{ matrix.runner }})
     needs: lint
@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest", "ubuntu-24.04-arm"]') }}
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
