@@ -36,6 +36,17 @@ HOST_IS_ARM = HOST_ARCH in ("arm64", "aarch64")
 # hyperi-ci's Docker Hub pull-through prefix, set only on runners that reach it.
 DOCKERHUB_MIRROR = os.environ.get("HYPERCI_DOCKERHUB_MIRROR", "").rstrip("/")
 
+# The controller docs/deploying-to-legacy-targets.md gives for end-of-life hosts,
+# whose Python is older than current ansible-core drives.
+LEGACY_PLAYBOOK = [
+    "uvx",
+    "--python",
+    "3.10",
+    "--from",
+    "ansible==5.10",
+    "ansible-playbook",
+]
+
 # rsyslogd -N1 exits non-zero on benign warnings, so checks key on these instead.
 CONFIG_PROBLEMS = (
     "error",
@@ -205,10 +216,16 @@ def start_uut(distro: Mapping) -> str:
     return name
 
 
-def ansible_env() -> dict[str, str]:
+def ansible_env(*, legacy: bool = False) -> dict[str, str]:
     env = dict(os.environ)
     env["ANSIBLE_CONFIG"] = str(HERE / "ansible.cfg")
-    env["ANSIBLE_COLLECTIONS_PATH"] = str(HERE / "collections")
+    collections = HERE / "collections"
+    if legacy:
+        # An empty path, so the legacy Ansible loads its own bundled collections
+        # rather than the current ones ansible.cfg names.
+        collections = HERE / "collections-legacy"
+        collections.mkdir(exist_ok=True)
+    env["ANSIBLE_COLLECTIONS_PATH"] = str(collections)
     return env
 
 
@@ -241,15 +258,10 @@ def converge(
     if distro.get("python"):
         variables["ansible_python_interpreter"] = distro["python"]
     variables |= caller
-    cmd = [
-        "ansible-playbook",
-        "-i",
-        f"{name},",
-        "converge.yml",
-        "-e",
-        json.dumps(variables),
-    ]
-    return run(cmd, check=check, cwd=HERE, env=ansible_env())
+    legacy = bool(distro.get("eol"))
+    playbook = LEGACY_PLAYBOOK if legacy else ["ansible-playbook"]
+    cmd = [*playbook, "-i", f"{name},", "converge.yml", "-e", json.dumps(variables)]
+    return run(cmd, check=check, cwd=HERE, env=ansible_env(legacy=legacy))
 
 
 def exec_in(name: str, script: str) -> subprocess.CompletedProcess[str]:
