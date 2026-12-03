@@ -21,6 +21,7 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 |---|---|
 | `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. |
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and 16 bad inputs each fail with the right message. |
+| `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, and which rules a host can't hold. |
 | `test_transports.py` | On Debian 13, Ubuntu 24.04 and Rocky 9: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. `relp` is also delivered through the receiver's `imrelp` listener. |
 
 The harness does not cover four things, and a passing run says nothing about them:

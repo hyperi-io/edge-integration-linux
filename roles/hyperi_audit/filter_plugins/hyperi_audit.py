@@ -2,9 +2,11 @@
 
 import re
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import PurePosixPath
 
 _SYSCALL = re.compile(r" -S (\S+)")
 _EXEC_PATH = re.compile(r"(-w |-F path=)(\S+)")
+_PATH_FIELD = re.compile(r"(?:^-w |-F (?:path|dir|exe)=)(\S+)")
 
 
 def _is_exec_rule(line: str) -> bool:
@@ -108,6 +110,66 @@ def split_syscalls(text: str, portable: Sequence[str]) -> str:
     return "\n".join(out) + trailer
 
 
+def _rule_lines(text: str) -> list[str]:
+    return [x for x in text.splitlines() if x.startswith(("-a ", "-w "))]
+
+
+def _needed_dir(rule: str) -> str | None:
+    """The directory a path rule needs: the one it names, or its target's parent."""
+    m = _PATH_FIELD.search(rule)
+    if not m:
+        return None
+    target = PurePosixPath(m.group(1).rstrip("/") or "/")
+    return str(target if "-F dir=" in rule else target.parent)
+
+
+def rule_dirs(text: str) -> list[str]:
+    """Return the directories a ruleset's path rules need to load.
+
+    Args:
+        text: A ruleset, such as the merged /etc/audit/audit.rules.
+
+    Returns:
+        Each directory once, in the order it first appears.
+    """
+    dirs: dict[str, None] = {}
+    for rule in _rule_lines(text):
+        needed = _needed_dir(rule)
+        if needed is not None:
+            dirs[needed] = None
+    return list(dirs)
+
+
+def unloadable(text: str, present: Sequence[str], selinux: bool) -> list[str]:
+    """Return the rules this host can't hold, each with why.
+
+    The kernel refuses a path rule whose directory is missing, an SELinux
+    field without SELinux, and an exact repeat of a rule it holds.
+
+    Args:
+        text: A ruleset, such as the merged /etc/audit/audit.rules.
+        present: The directories that exist on the host.
+        selinux: Whether the host runs SELinux.
+
+    Returns:
+        Each rule the host can't hold, with the reason after it.
+    """
+    have = set(present)
+    seen: set[str] = set()
+    out = []
+    for rule in _rule_lines(text):
+        normal = " ".join(rule.split())
+        needed = _needed_dir(rule)
+        if normal in seen:
+            out.append(f"{rule} (repeats an earlier rule)")
+        elif "subj_type=" in rule and not selinux:
+            out.append(f"{rule} (no SELinux)")
+        elif needed is not None and needed not in have:
+            out.append(f"{rule} (no {needed})")
+        seen.add(normal)
+    return out
+
+
 class FilterModule:
     """Ansible filter plugin entry point."""
 
@@ -117,4 +179,6 @@ class FilterModule:
             "hyperi_audit_fit_syscalls": fit_syscalls,
             "hyperi_audit_exec_paths": exec_paths,
             "hyperi_audit_split_syscalls": split_syscalls,
+            "hyperi_audit_rule_dirs": rule_dirs,
+            "hyperi_audit_unloadable": unloadable,
         }

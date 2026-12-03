@@ -43,7 +43,7 @@ Then deploy and check:
    ansible-playbook -i environments/myhost site.yml -K
    ```
 
-   Near the start the role logs what it chose, for example `Debian 13: level medium, overlays [], transport tcp, audit -> 203.0.113.9:12201, syslog -> 203.0.113.9:12205`. Near the end it logs `Kernel holds N of the M rules in /etc/audit/audit.rules`. The recap should show `failed=0` and `unreachable=0`.
+   Near the start the role logs what it chose, for example `Debian 13: level medium, overlays [], transport tcp, audit -> 203.0.113.9:12201, syslog -> 203.0.113.9:12205`. Near the end it logs `Kernel holds N of the M rules in /etc/audit/audit.rules`, then names any rule this host can't hold, such as a watch on a directory it lacks. The recap should show `failed=0` and `unreachable=0`.
 
 5. Check the kernel holds the rules and has locked them. `-b` runs the command as root on the host:
 
