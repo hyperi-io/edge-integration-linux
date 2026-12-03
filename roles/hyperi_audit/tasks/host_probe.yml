@@ -66,10 +66,11 @@
   vars:
     hyperi_audit_exec_links: {}
 
-# -m prints one line per path, whether or not it exists.
+# One readlink per path, because el6's takes only one. -m prints a line whether or
+# not the path exists, and the fallback keeps one line per path for the zip below.
 - name: Resolve the watched executables
   ansible.builtin.command:
-    argv: "{{ ['readlink', '-m', '--'] + hyperi_audit_exec_watched }}"
+    argv: "{{ ['sh', '-c', 'for p in \"$@\"; do readlink -m -- \"$p\" || printf \"%s\\n\" \"$p\"; done', 'sh'] + hyperi_audit_exec_watched }}"
   register: hyperi_audit_readlink
   changed_when: false
 
