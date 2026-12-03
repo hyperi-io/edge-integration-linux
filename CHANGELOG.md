@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.4](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.3...v4.0.4) (2026-12-03)
+
+### Bug Fixes
+
+* **el6:** use pinned Ansible for eol CI and fix two el6 bugs ([c34d777](https://github.com/hyperi-io/edge-integration-linux/commit/c34d77701e3e629ba022d55ac115d2c347460f4f))
+
 ## [4.0.3](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.2...v4.0.3) (2026-12-03)
 
 ### Bug Fixes
