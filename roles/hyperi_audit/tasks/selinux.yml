@@ -11,6 +11,8 @@
   ansible.builtin.command:
     argv: [semanage, port, -a, -t, syslogd_port_t, -p, tcp, "{{ item }}"]
   changed_when: true
+  # ansible-lint templates this without the role defaults and warns that unique
+  # fell back to Ansible's own filter. A run has the defaults, so it never does.
   loop: "{{ [hyperi_audit_port_audit, hyperi_audit_port_syslog] | unique }}"
   when: hyperi_audit_seports.stdout is not search('(?m)^\\S+\\s+tcp\\s+(.*[ ,])?' ~ item ~ '(,|$)')
 

@@ -27,8 +27,9 @@ jobs:
       - name: Install the lint toolchain
         working-directory: test
         run: uv sync --locked --group lint
+      # The runner's own ansible config names a deprecated stdout callback.
       - name: ansible-lint
-        run: test/.venv/bin/ansible-lint
+        run: env PATH="$PWD/test/.venv/bin:$PATH" ANSIBLE_STDOUT_CALLBACK=default ansible-lint
       - name: ruff and ty
         working-directory: test
         run: |
