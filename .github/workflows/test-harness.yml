@@ -1,9 +1,8 @@
 name: audit-collector-test-harness
 
-# GitHub-hosted runners by default. GH_RUNNER_MODE=self-hosted (hyperi-ci's
-# variable) selects the self-hosted runner instead. Fork PRs run their own copy
-# of this file, and the runner group admits public repos, so the repo's fork PR
-# approval policy is what keeps them off the self-hosted runners.
+# lint and harness take their runner from the org map (HYPERCI_RUNNERS) by
+# repo visibility: self-hosted while private, GitHub-hosted once public or on a
+# fork PR. The kernel legs are always GitHub-hosted.
 
 on:
   pull_request:
@@ -17,7 +16,7 @@ permissions:
 jobs:
   lint:
     name: lint
-    runs-on: ${{ (vars.GH_RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && (vars.GH_RUNNER_PYTHON || vars.GH_RUNNER_DEFAULT) || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['linux-x64'].small }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        runner: [ubuntu-latest, ubuntu-24.04-arm]  # runner-literal: each leg needs a disposable VM kernel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +80,7 @@ jobs:
   harness:
     name: harness (${{ matrix.bucket }})
     needs: lint
-    runs-on: ${{ (vars.GH_RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && (vars.GH_RUNNER_IMAGE_BUILDER || vars.GH_RUNNER_DEFAULT) || 'ubuntu-latest' }}
+    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['linux-x64'].large }}
     timeout-minutes: 45
     continue-on-error: ${{ matrix.bucket == 'eol' }}
     strategy:
