@@ -2,6 +2,8 @@
 
 This guide covers this repository, which is licensed Apache-2.0 or MIT as its LICENSE file says.
 
+Issues and pull requests are welcome at https://github.com/hyperi-io/edge-integration-linux. The last section of this file, [Context](#context), is how to work in the repo without breaking it, so read it before your first change.
+
 ## Issues
 
 - Pick the form that fits: bug report, feature request or task. A maintainer triages it, so leave labels alone.
