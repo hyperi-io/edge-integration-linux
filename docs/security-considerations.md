@@ -6,7 +6,13 @@ The default transport is plain TCP to ports 12201 and 12205. Audit records hold 
 
 The endpoint opens no listening port. It connects out to the receiver, and on SELinux hosts the role labels the receiver ports `syslogd_port_t` so rsyslog may do that.
 
-Any local user picks the tag and text of what they log, so a line in the syslog stream proves nothing about who sent it. Over plain TCP they can also connect to the receiver and send any line, audit records included. `mutual` TLS stops that, as long as root alone can read the key. A control character in a tag goes out escaped, a newline as `#010`. rsyslog escapes the message itself as it arrives. If you have turned that off (`$EscapeControlCharactersOnReceive off`), a newline in a message still starts a second line at the receiver.
+## Local users can forge log lines
+
+Any local user picks the tag and text of what they log. A line in the syslog stream proves nothing about who sent it.
+
+They can also connect to the receiver and send any line (audit records included). To stop that, use `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual`, have every listener on the receiver reject a client without a certificate, and keep ordinary users from reading the key. Keep the audit and syslog ports different too. On one port a syslog line tagged `auditd` looks like an audit record.
+
+A control character in a tag goes out escaped (a newline as `#010`). rsyslog escapes the message as it arrives. With `$EscapeControlCharactersOnReceive off` a newline in a message can start a second line at the receiver.
 
 ## The role adds rules, and its control lines govern the host
 

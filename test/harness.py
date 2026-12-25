@@ -356,7 +356,7 @@ def assert_delivered_once(
         timeout: Seconds to wait for the first copy.
         interval: Seconds between polls.
         settle: Seconds to wait after the first copy before counting.
-        tag: What the line must carry, the syslog tag among it.
+        tag: Text the line must have, by default the audit stream's tag.
 
     Returns:
         The line, after the listener's name.
