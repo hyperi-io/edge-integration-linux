@@ -365,10 +365,11 @@ def assert_delivered_once(
     while time.monotonic() < deadline and marker_text not in receiver_log():
         time.sleep(interval)
     time.sleep(settle)
-    lines = [x for x in receiver_log().splitlines() if marker_text in x]
+    received = receiver_log().splitlines()
+    lines = [x for x in received if marker_text in x]
     assert len(lines) == 1, (
         f"marker {marker_text} arrived {len(lines)} times, expected exactly 1\n"
-        + "\n".join(lines)
+        + "\n".join(lines or ["the last lines received:", *received[-10:]])
     )
     assert lines[0].startswith(f"{listener} "), (
         f"marker arrived on the wrong listener, expected {listener}: {lines[0]}"
