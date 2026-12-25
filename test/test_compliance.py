@@ -95,7 +95,7 @@ def test_a_deploy_that_stopped_part_way_is_removed(
     ("link", "target"),
     [
         ("/var/log/hyperi-tls/records.ndjson", "/etc/shadow"),
-        ("/var/log/hyperi-tls", "/etc/ssl"),
+        ("/var/log/hyperi-tls", "/etc"),
     ],
     ids=["records", "folder"],
 )
