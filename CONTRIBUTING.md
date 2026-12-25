@@ -80,7 +80,7 @@ CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on y
 | Turn `-i` into an auditd version check | Leave `-i` first | It skips what the running kernel does not know, which a version check cannot see. |
 | Add an `auditd.conf` value without a version gate | Gate it on `hyperi_audit_auditd_version` | An unknown value stops auditd starting. |
 | Trust a passing harness for a ruleset change | Run `test_kernel.py` in a VM | No container loads a rule. |
-| Run `test_kernel.py` or `test_deploy.py` on your workstation | Run it in a VM or let CI run it | The first runs `auditctl -D` through `sudo` on the kernel under it. The second applies the whole role to the machine. |
+| Run `test_kernel.py` or `test_deploy.py` on your workstation | Run it in a VM or let CI run it | The first flushes your kernel's audit rules. The second applies the whole role to your machine and locks the rules until reboot. |
 
 ### Where this sits
 

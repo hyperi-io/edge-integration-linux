@@ -124,6 +124,7 @@ def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) 
     # GitHub's runners let every account write /opt, and the check refuses that.
     sudo("chmod", "go-w", "/opt")
     before = pid("rsyslog"), pid("auditd")
+    assert before[0] != "0", "rsyslog has to run before the deploy"
     said = deploy()
     assert "enabled 2" in sudo("auditctl", "-s")
     # The role counts the rules the kernel holds, and warns when some are missing.
