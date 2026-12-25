@@ -27,8 +27,8 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 The harness does not cover four things, and a passing run says nothing about them:
 
 - No rule is loaded, so nothing here shows a rule loads or fires. The kernel tests cover that.
-- The service tasks never run, because the containers have no init. Restarts, the `RefuseManualStop` drop-in and the locked-kernel path go untested here.
-- auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote.
+- The service tasks never run, because the containers have no init. `test_deploy.py` covers restarts, the `RefuseManualStop` drop-in and the locked-kernel path, on Ubuntu alone.
+- auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote. `test_deploy.py` starts it with that file, on Ubuntu alone.
 - The TLS transports stop at config validity. A handshake needs certificates on both ends, and `anon` needs ciphers current crypto policies turn off.
 
 `matrix.yml` lists each distro: `family` (`el`, `deb` or `suse`) picks the bake Dockerfile in `images/`, `eol` marks the best-effort bucket, which converges with the pinned legacy Ansible from [deploying to legacy targets](../docs/deploying-to-legacy-targets.md), `platform: linux/amd64` skips an image on an arm64 host, and `python` points Ansible at another interpreter. Set `HYPERCI_DOCKERHUB_MIRROR` to pull Docker Hub images through a mirror.
@@ -43,6 +43,8 @@ env HYPERI_AUDIT_KERNEL_TESTS=1 uv run --locked pytest -m kernel test_kernel.py
 
 It renders six level and overlay combinations with `render.yml` and loads each rule on its own. A rejection fails the test unless the host lacks what the rule names: a missing path, no SELinux, or a syscall newer than its `auditctl`. It then fires ten detections at each level, as the login user with a login uid set, and checks each key logs where it should and stays silent where it should not. Last, it runs `lab/semantics.sh` and checks the kernel decides rule order the way the template assumes.
 
+`test_deploy.py` applies `site.yml` to the machine it runs on, services included. It checks a first deploy locks the rules and restarts rsyslog, and a repeat one restarts nothing. It leaves the kernel audit locked until reboot, so run it after `test_kernel.py`.
+
 ## CI
 
 `.github/workflows/test-harness.yml` runs on every pull request and every push to `main`:
@@ -50,7 +52,7 @@ It renders six level and overlay combinations with `render.yml` and loads each r
 | Job | Runs |
 |---|---|
 | `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint` |
-| `kernel` | `test_kernel.py` on a GitHub-hosted Ubuntu runner, which is a disposable VM |
+| `kernel` | `test_kernel.py`, then `test_deploy.py`, on GitHub-hosted Ubuntu runners, which are disposable VMs |
 | `harness (current)` | `./run.sh -m 'not eol'`, required |
 | `harness (eol)` | `./run.sh -m eol`, best-effort and allowed to fail |
 
