@@ -76,9 +76,10 @@ def assert_reports_compliance(name: str) -> None:
     refused = harness.exec_in(name, CHECK)
     assert refused.returncode == 1
     assert program in refused.stderr
-    harness.assert_delivered_once(
-        f"nothing was checked, as {program}", "syslog", settle=0, tag=" hyperi-tls:"
-    )
+    # Every host words it the same, so match the whole record with its scan's id.
+    line = harness.read_file(name, RECORDS).splitlines()[-1]
+    assert f"nothing was checked, as {program}" in line
+    harness.assert_delivered_once(line, "syslog", settle=0, tag=" hyperi-tls:")
 
 
 @pytest.mark.parametrize("distro", harness.DISTROS, ids=lambda d: d["id"])
