@@ -401,9 +401,9 @@ def assert_a_tag_cannot_start_a_line(
         logged = exec_in(uut_name(distro), f'logger -t "{tag}" {text}')
         assert logged.returncode == 0, logged.stderr
         line = assert_delivered_once(text, listener, tag="")
-        # rsyslog cuts a tag at 32 characters, then writes the newline in decimal.
+        # rsyslog cuts a tag at 32 characters, then puts a space for the newline.
         cut = 32 - len(f"{start}\n<133>")
-        wanted = rf"<13>{stamp} \S+ {start}#010<133>b{{{cut}}} .*{text}"
+        wanted = rf"<13>{stamp} \S+ {start} <133>b{{{cut}}} .*{text}"
         assert re.fullmatch(wanted, line), f"expected {wanted}: {line}"
 
 
