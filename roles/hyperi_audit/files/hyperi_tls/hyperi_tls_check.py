@@ -6,6 +6,7 @@ apply. The records go to a file rsyslog reads. No network and no child process.
 Standard library only, for Python 3.6 and later, started with python3 -I.
 """
 
+import contextlib
 import ctypes
 import glob
 import hashlib
@@ -51,6 +52,9 @@ REFUSED = {
     "unread": "could not be looked at",
     "mismatch": "is not the one this version came with",
 }
+# The longest detail a record can hold, and each set's title.
+MAX_DETAIL = 500
+TITLES = {"tls": "TLS compliance", "site": "Site checks"}
 
 
 class Unreadable(Exception):
@@ -343,9 +347,12 @@ def read_text(path, limit=MAX_CONFIG):
         return f.read(limit)
 
 
-def plain(text):
-    """Return text as printable ASCII, cut to what any field can hold."""
-    return re.sub(r"[^\x20-\x7e]", "?", text)[:250]
+def plain(text, limit=250):
+    """Return text as printable ASCII, cut to limit characters of JSON."""
+    text = re.sub(r"[^\x20-\x7e]", "?", text)[:limit]
+    while len(json.dumps(text)) - 2 > limit:
+        text = text[:-1]
+    return text
 
 
 def device():
@@ -388,15 +395,19 @@ def product_record(case, stamp, start):
     return out
 
 
-def refused_record(case):
-    """Return the one record of a check that would not run.
+def refused_detail(untrusted):
+    """Return what stopped a run, with a long path cut and never the reason."""
+    why = REFUSED[untrusted["why"]]
+    return "{} {}".format(plain(untrusted["path"], MAX_DETAIL - len(why) - 1), why)
+
+
+def refused_record(case, code, detail):
+    """Return the one record of a check that would not run, or stopped.
 
     It is made here, as the judge can be the file someone else can write.
     """
-    title = "TLS compliance"
+    title, control = TITLES[case["set"]], case["set"] + ".summary"
     host = case["device"]
-    path, why = case["untrusted"]["path"], REFUSED[case["untrusted"]["why"]]
-    detail = plain(f"{path} {why}")
     counts = ("checks", "passed", "warned", "failed", "unreadable", "not_in_use")
     report = {
         "schema": 1,
@@ -421,17 +432,17 @@ def refused_record(case):
         },
         "device": host,
         "finding_info": {
-            "uid": "{}/{}/summary/tls.summary".format(
-                host["hostname"].lower(), host["uid"]
+            "uid": "/".join(
+                (host["hostname"].lower(), host["uid"], "summary", control)
             ),
             "title": f"{title} summary",
         },
         "compliance": {
-            "control": "tls.summary",
+            "control": control,
             "standards": [""],
             "status_id": 0,
             "status": "Unknown",
-            "status_code": "untrusted",
+            "status_code": code,
             "status_detail": detail,
         },
         "profile": {"name": "", "version": "", "hash": ""},
@@ -500,13 +511,45 @@ def about_scan(version):
     }
 
 
-def refuse(untrusted):
+def refuse(code, detail):
     """Send the one record that says what stopped the check."""
     # The version is in a file that can be the one someone else can write.
     version = "unknown"
     if not refusal([CONFIG]):
-        version = json.loads(read_text(CONFIG))["version"]
-    write_records([refused_record(dict(about_scan(version), untrusted=untrusted))])
+        with contextlib.suppress(KeyError, TypeError, ValueError):
+            version = json.loads(read_text(CONFIG))["version"]
+    write_records([refused_record(about_scan(version), code, detail)])
+
+
+def load_contract():
+    """Return the judge, the shared contract, its schemas and this host's config."""
+    # python3 -I leaves the program's own folder off the path.
+    if PROGRAM not in sys.path:
+        sys.path.insert(0, PROGRAM)
+    import hyperi_tls_judge as judge
+
+    folder = os.path.join(PROGRAM, "compliance")
+    shared = json.loads(read_text(os.path.join(folder, "compliance.json")))
+    schemas = {
+        name: json.loads(read_text(os.path.join(folder, name + ".schema.json")))
+        for name in ("profile", "checks", "state")
+    }
+    return judge, shared, schemas, json.loads(read_text(CONFIG))
+
+
+def check_profile(judge, shared, schemas, config):
+    """Print why the profile can't be used, and return the exit code."""
+    doc = config["profile"]
+    if isinstance(doc, str) and doc not in shared["profiles"]:
+        print(f"no built-in profile is named {judge.clean(doc)}")
+        return 1
+    doc = shared["profiles"][doc] if isinstance(doc, str) else doc
+    try:
+        judge.load_profile(doc, shared, schemas["profile"])
+    except judge.ProfileError as e:
+        print(e)
+        return 1
+    return 0
 
 
 def scan(judge, shared, schemas, config):
@@ -555,35 +598,20 @@ def main(argv):
         return 2
     untrusted = refusal(program_files())
     if untrusted:
-        why = REFUSED[untrusted["why"]]
-        print("not run: {} {}".format(untrusted["path"], why), file=sys.stderr)
+        detail = refused_detail(untrusted)
+        print(f"not run: {detail}", file=sys.stderr)
         if not only_profile:
-            refuse(untrusted)
+            refuse("untrusted", detail)
         return 1
-    # python3 -I leaves the program's own folder off the path.
-    sys.path.insert(0, PROGRAM)
-    import hyperi_tls_judge as judge
-
-    folder = os.path.join(PROGRAM, "compliance")
-    shared = json.loads(read_text(os.path.join(folder, "compliance.json")))
-    schemas = {
-        name: json.loads(read_text(os.path.join(folder, name + ".schema.json")))
-        for name in ("profile", "checks", "state")
-    }
-    config = json.loads(read_text(CONFIG))
     if only_profile:
-        doc = config["profile"]
-        if isinstance(doc, str) and doc not in shared["profiles"]:
-            print(f"no built-in profile is named {judge.clean(doc)}")
-            return 1
-        doc = shared["profiles"][doc] if isinstance(doc, str) else doc
-        try:
-            judge.load_profile(doc, shared, schemas["profile"])
-        except judge.ProfileError as e:
-            print(e)
-            return 1
-        return 0
-    scan(judge, shared, schemas, config)
+        return check_profile(*load_contract())
+    try:
+        scan(*load_contract())
+    except Exception as e:
+        # The records can be out already, and no two summaries have one time.
+        time.sleep(1)
+        refuse("error", f"the check stopped on an error ({type(e).__name__})")
+        raise
     return 0
 
 

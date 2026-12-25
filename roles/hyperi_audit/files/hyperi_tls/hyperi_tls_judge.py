@@ -510,7 +510,7 @@ class Verdict:
         self.values = []
 
     def seen(self):
-        """Return the SHA-256 of every value found, as a list in a record can be cut."""
+        """Return the SHA-256 of every value found, as a record can cut its list."""
         return sha256_lines(self.values)
 
 
@@ -817,6 +817,15 @@ def matters(check, verdict, lost):
     return {FAIL: failed, WARN: 2, UNKNOWN: unsure}.get(verdict.result, 1)
 
 
+def rank(verdict):
+    """Return how bad a verdict is beside another on the same target and check.
+
+    A not_set is the least unknown, and the first date the worst warning.
+    """
+    last = -parse_day(verdict.until).toordinal() if verdict.until else 0
+    return WORSE.index(verdict.result), verdict.code != "not_set", last
+
+
 def judge_all(case, checks, profile, names, today):
     """Return each target and check once, with its worst fact and the verdict on it."""
     tested = {
@@ -824,7 +833,7 @@ def judge_all(case, checks, profile, names, today):
         for fact in case["facts"]
         if fact["method"] == "live"
     }
-    worst = {}
+    worst, values = {}, {}
     for fact in (fact for fact in case["facts"] if fact["method"] != "live"):
         check, key = checks[fact["check"]], (fact["target"]["id"], fact["check"])
         axis = check["want"].get("profile")
@@ -832,9 +841,13 @@ def judge_all(case, checks, profile, names, today):
             verdict = judge_axis(fact, tested.get(key), axis, profile, names, today)
         else:
             verdict = judge_value(fact, check)
-        ranks = WORSE.index(verdict.result)
-        if key not in worst or ranks > WORSE.index(worst[key][2].result):
+        # The empty line shows a value that moved from one fact to another.
+        values[key] = values[key] + [""] if key in values else []
+        values[key] += verdict.values
+        if key not in worst or rank(verdict) > rank(worst[key][2]):
             worst[key] = (fact, check, verdict)
+    for key, (_, _, verdict) in worst.items():
+        verdict.values = values[key]
     return list(worst.values())
 
 

@@ -33,7 +33,7 @@ def test_case_gives_the_shared_records(path: Path) -> None:
 
 
 def test_there_are_cases() -> None:
-    assert len(CASES) == 75
+    assert len(CASES) == 101
 
 
 @pytest.mark.parametrize(

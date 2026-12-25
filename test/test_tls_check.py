@@ -132,6 +132,25 @@ def test_a_check_that_would_not_run_sends_one_summary(
     assert sent["metadata"]["product"]["version"] == "unknown"
 
 
+def test_an_unexpected_error_sends_one_summary_and_keeps_the_state(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("CONFIG", "STATE", "RECORDS"):
+        monkeypatch.setattr(check, name, str(tmp_path / name))
+    (tmp_path / "CONFIG").write_text("not JSON", encoding="utf-8")
+    (tmp_path / "STATE").write_text("kept", encoding="utf-8")
+    monkeypatch.setattr(check, "program_files", lambda: ["/etc/passwd"])
+    monkeypatch.setattr(check, "load_contract", lambda: check.json.loads("{"))
+    with pytest.raises(json.JSONDecodeError):
+        check.main([])
+    (sent,) = map(json.loads, (tmp_path / "RECORDS").read_text("ascii").splitlines())
+    assert sent["compliance"]["status_code"] == "error"
+    detail = "the check stopped on an error (JSONDecodeError)"
+    assert sent["compliance"]["status_detail"] == detail
+    assert sent["report"]["checker_hash"] == sent["profile"]["name"] == ""
+    assert (tmp_path / "STATE").read_text("utf-8") == "kept"
+
+
 def test_a_config_file_brings_the_files_it_includes(tmp_path: Path) -> None:
     folder = tmp_path / "conf.d"
     folder.mkdir()

@@ -22,7 +22,9 @@ def records_of(case, shared, schemas):
     import hyperi_tls_judge as judge
 
     if "untrusted" in case:
-        return [check.refused_record(case)], case.get("state")
+        detail = check.refused_detail(case["untrusted"])
+        record = check.refused_record(case, "untrusted", detail)
+        return [record], case.get("state")
     return judge.run_scan(case, shared, schemas)
 
 
