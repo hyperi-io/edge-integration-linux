@@ -73,6 +73,12 @@ jobs:
         env:
           HYPERI_AUDIT_KERNEL_TESTS: "1"
         run: uv run --locked pytest -m kernel test_kernel.py --tb=short
+      # Last: it leaves the runner's kernel audit locked.
+      - name: Deploy to the runner, services included
+        working-directory: test
+        env:
+          HYPERI_AUDIT_KERNEL_TESTS: "1"
+        run: uv run --locked pytest -m kernel test_deploy.py --tb=short
 
   # One job per bucket. EOL is opt-in and best effort (continue-on-error): the
   # harness converges it with the pinned legacy Ansible from
