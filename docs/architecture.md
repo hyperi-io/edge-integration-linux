@@ -33,7 +33,7 @@ flowchart LR
     class endpoint group
 ```
 
-*Figure 1. L3 Components -- edge-integration-linux endpoint. The dashed box is outside the role.* Up: top of edge-integration-linux.
+*Figure 1. L3 Components -- edge-integration-linux endpoint. The syslog receiver is outside the role.* Up: top of edge-integration-linux.
 
 ## How data flows
 
@@ -45,7 +45,7 @@ Audit records and syslog leave the host through one rsyslog, on two receiver por
 4. Everything rsyslog receives from local programs goes to the syslog port, TCP 12205 by default. The audit lines never reach that catch-all, so each record arrives once.
 5. Each stream has a separate disk-assisted queue. While the syslog receiver is unreachable, records spool to rsyslog's work directory, up to 1 GB a stream, survive an rsyslog restart, and retry without limit.
 
-With `hyperi_audit_compliance` on, a systemd timer also runs a short check each hour that writes records to a file, and rsyslog sends that file to the syslog port through a queue of its own ([TLS compliance reports](tls-compliance.md)).
+With `hyperi_audit_compliance` on, a systemd timer also runs a short check each hour that writes records to a file, and rsyslog sends that file to the syslog port through a queue of its own ([TLS compliance reports](tls-compliance.md)). Any other line tagged `hyperi-tls` stays on the host.
 
 The transport is plain TCP unless you pick TLS or RELP ([transport](transport.md)).
 
@@ -61,7 +61,7 @@ The transport is plain TCP unless you pick TLS or RELP ([transport](transport.md
 
 ## External dependencies
 
-The role installs nothing beyond the distro's packages, unless you turn on the [TLS reports](tls-compliance.md#what-runs-on-the-host): `rsyslog`, `audit` (`auditd` on Debian, Ubuntu and SLES), `rsyslog-gnutls` for `syslog-tls`, `rsyslog-relp` for RELP, the SELinux policy tools on SELinux hosts, and `python3` and `logrotate` for the TLS reports. It upgrades `rsyslog` and the audit package to the distro's latest release on every run.
+The role installs these distro packages: `rsyslog`, `audit` (`auditd` on Debian, Ubuntu and SLES), `rsyslog-gnutls` for `syslog-tls`, `rsyslog-relp` for RELP, the SELinux policy tools on SELinux hosts, and `python3` and `logrotate` for the [TLS reports](tls-compliance.md#what-runs-on-the-host). Turning those reports on also installs our own Python program. The role upgrades `rsyslog` and the audit package to the distro's latest release on every run.
 
 The syslog receiver is the one swappable part. Any receiver that takes syslog over TCP works, and EdgeStream Hub is HyperI's (https://hyperi-io.github.io/edgestream-hub/). Ansible runs on a control node and reaches each host over SSH, so the hosts need no agent.
 
@@ -72,9 +72,9 @@ The role runs the same tasks on every host in the same order, and each task deci
 ```mermaid
 flowchart LR
     accTitle: L4 Detail -- Role task flow
-    accDescr: The role validates its inputs, installs packages, writes the rsyslog drop-in, the auditd config and rules and the SELinux policy, decides whether to restart, then restarts the services and loads the rules.
+    accDescr: The role validates its inputs, installs packages, installs or removes the TLS check, writes the rsyslog drop-in, the auditd config and rules and the SELinux policy, decides whether to restart, then restarts the services and loads the rules.
 
-    validate["Validate inputs"] --> install["Install packages"] --> write["Write rsyslog,<br/>auditd, SELinux"] --> decide["Decide restart"] --> restart["Restart, load<br/>rules"]
+    validate["Validate inputs"] --> install["Packages,<br/>TLS check"] --> write["Write rsyslog,<br/>auditd, SELinux"] --> decide["Decide restart"] --> restart["Restart, load<br/>rules"]
 
     classDef default fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
 ```

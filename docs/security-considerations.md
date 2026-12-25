@@ -41,7 +41,7 @@ While auditd restarts, the kernel holds records in its backlog, and a busy host 
 | Lifts `RefuseManualStop` for the auditd restart | Through a drop-in under `/run`, removed when the restart ends and gone at reboot. The packaged unit file is not edited. |
 | Installs a program and a systemd timer, with `hyperi_audit_compliance: true` alone | It runs as a locked account with no network and no capabilities. Root alone can write the program ([what runs on the host](tls-compliance.md#what-runs-on-the-host)). |
 
-[Uninstall](uninstall.md) reverses each of these by hand. There is no task that undoes a deploy.
+[Uninstall](uninstall.md) reverses these by hand. The TLS check is the exception, as a run with `hyperi_audit_compliance: false` removes all but its account and records.
 
 Use SSH keys for the connection, and keep any `become` password in an `ansible-vault` file or type it at `-K`. Never write `ansible_password` in plain text in an inventory, and keep SSH host key checking on.
 

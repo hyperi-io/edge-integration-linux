@@ -19,7 +19,7 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 
 | File | Checks |
 |---|---|
-| `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. Each current distro then runs the TLS check on its own `/usr/bin/python3`: all shared cases give the right records, two scans reach the receiver, a forged record doesn't, and a program another account can write is refused. |
+| `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. Each current distro and Ubuntu 20.04 then runs the TLS check on its own `/usr/bin/python3`. All shared cases give the right records, two scans reach the receiver and a program another account can write is rejected. Off EL a forged record doesn't reach the receiver. |
 | `test_compliance.py` | On one current distro: the TLS check is off by default, `--check` reaches the end, a site profile installs, a wrong one fails the deploy and leaves the one before, and turning the check off removes it, part-installed or whole. |
 | `test_tls_judge.py`, `test_tls_check.py` | The TLS judge and reader as plain functions, with no container. |
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and each bad input in `INVALID` fails with the right message. |
@@ -32,7 +32,7 @@ The harness does not cover five things, and a passing run says nothing about the
 - The service tasks never run, because the containers have no init. `test_deploy.py` covers restarts and the locked-kernel path on Ubuntu alone, and forces neither a stale rules file nor two loads at once. No CI job restarts auditd through the `RefuseManualStop` drop-in on EL, where the unit needs it.
 - auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote. `test_deploy.py` starts it with that file on Ubuntu alone.
 - `anon` and `relp-tls` stop at config validity. `syslog-tls` in `server` mode is delivered.
-- On EL 7 and later journald takes local logs, and the containers run none. The check that a tag can't start a second line skips those distros.
+- On EL 7 and later journald takes local logs, and the containers run none. The checks that a tag can't start a second line and that a TLS record can't be forged skip those distros.
 
 `matrix.yml` lists each distro: `family` (`el`, `deb` or `suse`) picks the bake Dockerfile in `images/`, `eol` marks the best-effort bucket, which converges with the pinned legacy Ansible from [deploying to legacy targets](../docs/deploying-to-legacy-targets.md), `platform: linux/amd64` skips an image on an arm64 host, and `python` points Ansible at another interpreter. Set `HYPERCI_DOCKERHUB_MIRROR` to pull Docker Hub images through a mirror.
 
@@ -52,7 +52,7 @@ It renders six level and overlay combinations with `render.yml` and loads each r
 env HYPERI_AUDIT_DEPLOY_TESTS=1 uv run --locked pytest -m kernel test_deploy.py
 ```
 
-A first deploy has to load and lock every rule the host can load, and restart rsyslog and auditd. A repeat deploy has to restart nothing. After a hand edit to `auditd.conf`, a deploy has to put the value back and restart auditd on the locked kernel. With the TLS check on, it checks the unit runs in its sandbox, a restarted timer runs it soon after, rotation loses no record, no other account can change or forge one, no account can put a link in the records file's place, and the check stays quiet beside hyperi-agent. Last, it turns the check off.
+A first deploy has to load and lock every rule the host can load, and restart rsyslog and auditd. A repeat deploy has to restart nothing. After a hand edit to `auditd.conf`, a deploy has to put the value back and restart auditd on the locked kernel. With the TLS check on, it checks the deploy runs the check and leaves an hourly timer, the unit runs in its sandbox, rotation loses no record and lost records come back at boot. No other account can change or forge a record, the check's own account can't put a link in the file's place and the check stays quiet beside hyperi-agent. Last, it turns the check off.
 
 ## CI
 

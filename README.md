@@ -59,7 +59,7 @@ Read [security considerations](docs/security-considerations.md) before productio
 ## Documentation
 
 - [docs/README.md](docs/README.md) maps every page.
-- [TLS compliance reports](docs/tls-compliance.md) covers the optional hourly check of the TLS a host offers.
+- Turn on the hourly check of the TLS a host offers with [TLS compliance reports](docs/tls-compliance.md).
 - [Architecture](docs/architecture.md) and [rulesets](docs/rulesets.md) explain how it works.
 - [Deploying to a fleet](docs/deploying-to-a-fleet.md) and [legacy targets](docs/deploying-to-legacy-targets.md) cover rollout.
 - [Supported distributions](docs/supported-distros.md) lists what is tested.

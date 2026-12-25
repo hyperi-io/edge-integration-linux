@@ -1,6 +1,6 @@
 # Uninstall
 
-No task reverses a deploy, so removal is by hand, as root on each host. Removing the role stops the host's audit stream reaching the receiver, so put whatever replaces it in place in the same change.
+Removal is by hand, as root on each host. The TLS check is the exception, because the role removes it when you turn it off. Removing the role stops the host's audit stream reaching the receiver, so put whatever replaces it in place in the same change.
 
 | The role | Reverse it by |
 |---|---|
@@ -11,11 +11,9 @@ No task reverses a deploy, so removal is by hand, as root on each host. Removing
 | Set `USE_AUGENRULES="yes"` in `/etc/sysconfig/auditd` (el6) | Setting it back to `"no"`. |
 | Loaded the SELinux module `rsyslog_read_audit_logs` and labelled the receiver ports | `semodule -r` and `semanage port -d`. The port labels are harmless to leave. |
 | Installed `rsyslog-gnutls` or `rsyslog-relp` for a TLS or RELP transport | Removing the package, if nothing else uses it. |
-| Installed the TLS check, where `hyperi_audit_compliance` was true | Running the role once with it `false`, then `userdel hyperi-tls`, `groupdel hyperi-tls` where the group is still there (Ubuntu), and deleting `/var/log/hyperi-tls`. |
+| Installed the TLS check, where `hyperi_audit_compliance` was true | Running the role once with it `false`, then `userdel hyperi-tls`, `groupdel hyperi-tls` where the group is still there (Ubuntu), and deleting `/var/log/hyperi-tls`. `python3` and `logrotate` stay. |
 
-If the TLS check is on, run the role with `hyperi_audit_compliance: false` first.
-
-To remove the rest:
+Run the role with `hyperi_audit_compliance: false` first, if the TLS check is on. Then remove the rest:
 
 1. Delete the rules file and the forwarder:
 

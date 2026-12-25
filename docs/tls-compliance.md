@@ -17,17 +17,17 @@ The check loads each library the OS installed, starts a client session into a so
 
 It doesn't look at services. An nginx or PostgreSQL with TLS settings of its own can offer more or less than these defaults. Where TLS 1.3 is turned off, the hello names the highest version alone, so an older one the host still offers isn't listed.
 
-A host with two OpenSSLs reports the worse result of the two for each check. openSUSE Leap is one.
+A host with two OpenSSLs reports the worse result of the two for each check. openSUSE Leap 15.6 ships OpenSSL 1.1.1 and 3 together.
 
 ## When records go
 
 | Record | Sent |
 |---|---|
-| Summary: how many checks passed, warned and failed | Every hour |
+| Summary: how many checks passed, warned and failed | Every hour, at boot and after a deploy that changes the check |
 | One for each check on each library | At boot, after a deploy that changes the check, when its result changes, and once a day |
 | Product: name, version and web page of this integration | With each full set |
 
-They leave on the syslog port, over the transport you chose, tagged `hyperi-tls`. The body is one JSON object, an OCSF Compliance Finding, described in [record.schema.json](../roles/hyperi_audit/files/compliance/schema/record.schema.json). `compliance.status_id` holds the result: 1 pass, 2 warning, 3 fail, 0 unknown, 99 not applicable.
+They leave on the syslog port, over the transport you chose, tagged `hyperi-tls`. Each body is one JSON object. Summaries and checks are OCSF Compliance Findings ([schema](../roles/hyperi_audit/files/compliance/schema/record.schema.json)), where `compliance.status_id` holds the result: 1 pass, 2 warning, 3 fail, 0 unknown, 99 not applicable. The product record is an OCSF Application Lifecycle event ([schema](../roles/hyperi_audit/files/compliance/schema/product.schema.json)).
 
 A deploy that installs or changes the check also runs it. To run it yourself and see the summary:
 
@@ -36,7 +36,7 @@ sudo systemctl start hyperi-tls.service
 sudo tail -n 1 /var/log/hyperi-tls/records.ndjson
 ```
 
-A host where hyperi-agent is running sends nothing, because the agent can make the same report. Its checks are off until you turn them on, so do that before you rely on it.
+A host where hyperi-agent is running sends nothing, because the agent can make the same report. Its checks are off by default. Turn them on before you rely on it.
 
 ## Choosing a profile
 
@@ -54,7 +54,7 @@ hyperi_audit_compliance_profile:
       - {name: secp256r1, date: "YYYY-MM-DD"}
 ```
 
-This passes everything `cnsa2` passes and adds X25519. P-256 passes with a warning up to the date, then fails. The [format](../roles/hyperi_audit/files/compliance/README.md#profiles) has the other keys. A profile with a mistake fails the deploy, names it and leaves the installed one in place.
+Put a real date in place of `YYYY-MM-DD`. This passes everything `cnsa2` passes and adds X25519. P-256 passes with a warning up to the date, then fails. You can set [other keys](../roles/hyperi_audit/files/compliance/README.md#profiles) too. A profile with a mistake fails the deploy, names it and leaves the installed one in place.
 
 A profile only judges. It never changes what the host accepts.
 
@@ -66,12 +66,12 @@ A profile only judges. It never changes what the host accepts.
 |---|---|---|
 | `/opt/hyperi-tls` | The program and the built-in profiles | root |
 | `/etc/hyperi-tls/config.json` | The version and your profile | root |
-| `/var/lib/hyperi-tls` | The last results, as hashes | root and `hyperi-tls` |
+| `/var/lib/hyperi-tls` | The last result of each check, and a hash of what it found | root and `hyperi-tls` |
 | `/var/log/hyperi-tls` | The records rsyslog reads | root. `hyperi-tls` can write in the records files and can't add or replace one |
 
 `hyperi-tls` is a locked system account with no shell and no home. On Ubuntu `syslog` joins its group, so rsyslog can read the records. The account can't replace the records file, because rsyslog often runs as root and would send whatever a link there pointed at.
 
-Before each run the program checks that root alone can write its files, its units and every folder above them. Otherwise it checks nothing and sends one summary with the status `untrusted` that names the path, as `journalctl -t hyperi-compliance` does. A run that stops on an error it didn't expect sends a summary with the status `error`, and its unit fails.
+Before each run the program checks that root alone can write its files, its units and every folder above them. Otherwise it checks nothing and sends one summary with `compliance.status_code` set to `untrusted`. The summary names the path, and so does `journalctl -t hyperi-compliance`. A run that stops on an error it didn't expect sends one with `error`. The unit fails both times.
 
 logrotate moves the records file aside at 1 MiB and keeps one old file. If rsyslog is stopped at that moment, the records it hadn't read yet are lost. Turning the check off also loses the records not sent yet.
 
@@ -81,6 +81,6 @@ Any local user can write a syslog line under any tag. With the check on, the for
 
 A host that relays syslog for others drops their `hyperi-tls` lines too. Leave the check off there, or have those hosts send straight to the receiver.
 
-A local user can also open their own connection to the receiver and send any line they like. `syslog-tls` with `hyperi_audit_tls_mode: mutual` closes that, as long as the receiver demands a client certificate and root alone can read the key ([transport](transport.md)). A root user on the host can still write what they like, and the audit rules on those four folders record it.
+A local user can also open their own connection to the receiver and send any line they like. `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual` closes that, as long as the receiver demands a client certificate and ordinary users can't read the key ([transport](transport.md)). A root user on the host can still write what they like. Audit rules on `/opt/hyperi-tls`, `/etc/hyperi-tls`, `/var/lib/hyperi-tls` and `/var/log/hyperi-tls` record it.
 
 On a host whose audit rules an earlier run locked, those audit rules load at the next reboot.
