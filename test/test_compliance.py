@@ -3,6 +3,8 @@
 import json
 from collections.abc import Mapping
 
+import pytest
+
 import harness
 
 ON = {"hyperi_audit_compliance": True}
@@ -35,12 +37,13 @@ def test_off_by_default_and_a_dry_run_installs_nothing(
     representative: tuple[Mapping, str],
 ) -> None:
     distro, name = representative
-    # A site's own folder of the same name stays.
-    harness.exec_in(name, "mkdir /etc/hyperi-tls && touch /etc/hyperi-tls/site.pem")
+    # Folders of the same name on a host that never had the check aren't ours.
+    theirs = "/etc/hyperi-tls/config.json"
+    harness.exec_in(name, f"mkdir /etc/hyperi-tls /var/lib/hyperi-tls; touch {theirs}")
     harness.converge(distro)
-    left = harness.exec_in(name, INSTALLED + "; ls /etc/hyperi-tls").stdout
-    assert left.split() == ["/etc/hyperi-tls", "site.pem"]
-    harness.exec_in(name, "rm /etc/hyperi-tls/site.pem; rmdir /etc/hyperi-tls")
+    left = harness.exec_in(name, f"{INSTALLED}; ls {theirs}").stdout
+    assert left.split() == ["/etc/hyperi-tls", "/var/lib/hyperi-tls", theirs]
+    harness.exec_in(name, f"rm {theirs}; rmdir /etc/hyperi-tls /var/lib/hyperi-tls")
     assert_absent(name)
     harness.converge(distro, ON, dry_run=True)
     assert_absent(name)
@@ -81,8 +84,34 @@ def test_a_deploy_that_stopped_part_way_is_removed(
     assert ran.returncode != 0
     assert "no built-in profile is named cnsa3" in ran.stdout
     assert "/opt/hyperi-tls" in harness.exec_in(name, INSTALLED).stdout
+    harness.exec_in(name, "touch /etc/hyperi-tls/site.pem")
     harness.converge(distro)
+    assert harness.exec_in(name, INSTALLED).stdout.split() == ["/etc/hyperi-tls"]
+    harness.exec_in(name, "rm /etc/hyperi-tls/site.pem; rmdir /etc/hyperi-tls")
     assert_absent(name)
+
+
+@pytest.mark.parametrize(
+    ("link", "target"),
+    [
+        ("/var/log/hyperi-tls/records.ndjson", "/etc/shadow"),
+        ("/var/log/hyperi-tls", "/etc/ssl"),
+    ],
+    ids=["records", "folder"],
+)
+def test_a_deploy_stops_at_a_link_in_place_of_the_records(
+    representative: tuple[Mapping, str], link: str, target: str
+) -> None:
+    distro, name = representative
+    look = f"stat -c '%U:%G %a' {target}"
+    before = harness.exec_in(name, look).stdout
+    harness.exec_in(name, f"mkdir -p /var/log/hyperi-tls; rm -rf {link}")
+    harness.exec_in(name, f"ln -s {target} {link}")
+    ran = harness.converge(distro, ON, check=False)
+    harness.exec_in(name, "rm -rf /var/log/hyperi-tls")
+    assert ran.returncode != 0
+    assert "is link" in ran.stdout or "exists as a link" in ran.stdout
+    assert harness.exec_in(name, look).stdout == before != ""
 
 
 def test_a_profile_name_that_is_not_a_name_fails_the_deploy(
