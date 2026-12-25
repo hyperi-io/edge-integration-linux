@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.7](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.6...v4.0.7) (2026-12-25)
+
+### Bug Fixes
+
+* **security:** replace control characters in a forwarded syslog tag ([5be922c](https://github.com/hyperi-io/edge-integration-linux/commit/5be922c760f65916eabc61059afef8e1f7af78e7))
+
 ## [4.0.6](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.5...v4.0.6) (2026-12-10)
 
 ### Bug Fixes
