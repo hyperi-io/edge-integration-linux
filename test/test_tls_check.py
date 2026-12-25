@@ -108,6 +108,17 @@ def test_this_host_s_libraries_say_what_they_offer() -> None:
     assert "ed25519" in facts["os-openssl", "tls.signatures"]["available"]
 
 
+def test_a_library_with_an_untrusted_config_is_unreadable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def untrusted(_: str) -> None:
+        raise check.Unreadable("untrusted")
+
+    monkeypatch.setattr(check, "check_config", untrusted)
+    facts = check.read_facts(SHARED, {})
+    assert {fact.get("unreadable") for fact in facts} == {"untrusted"}
+
+
 @pytest.mark.parametrize(
     ("trusted", "loads", "says"),
     [(False, True, "untrusted"), (True, False, "error")],
@@ -396,6 +407,8 @@ def test_a_config_brings_each_file_it_includes(
         check.check_config(str(main))
 
     monkeypatch.setattr(check, "untrusted_part", lambda _: None)
+    with pytest.raises(check.Unreadable, match="error"):
+        check.check_config(str(main))
     (folder / "pipe.cnf").unlink()
     monkeypatch.setattr(check, "MAX_INCLUDES", 3)
     with pytest.raises(check.Unreadable, match="too_large"):

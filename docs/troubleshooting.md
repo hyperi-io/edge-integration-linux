@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Most failures name themselves: the role checks its inputs and the host before it changes anything, and fails with a message that says what to set. Find the message below. When a run succeeds and records still do not arrive, walk the path at the end of this page.
+Most failures name themselves: the role checks its inputs and the host before it changes anything, and fails with a message that says what to set. The TLS check is the exception. Its needs and its profile are checked after the packages are installed, and a failure there stops the run before auditd and rsyslog are set up. Find the message below. When a run succeeds and records still do not arrive, walk the path at the end of this page.
 
 | Message contains | Cause | Fix |
 |---|---|---|
@@ -14,7 +14,7 @@ Most failures name themselves: the role checks its inputs and the host before it
 | `must be an absolute path` | A TLS file path is relative, or holds quotes or whitespace. | Use an absolute path with neither. |
 | `hyperi_audit_tls_permitted_peer must be set` | The receiver is addressed by IP, and the certificate check needs a name. | Set it to the name in the receiver's certificate. |
 | `relp and relp-tls need rsyslog 7 or later` | The host runs rsyslog 5 or 6. | Use `syslog-tls` or `tcp` for that host. |
-| `could not parse versions` | `rsyslogd -v` or `auditctl -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
+| `could not parse versions` | `rsyslogd -v` or `ausearch -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
 | `hyperi_audit_compliance needs` | The host's python3, rsyslog or systemd is too old for the TLS check. | Set `hyperi_audit_compliance: false` for that host. |
 | `not run:` and `can be changed by an account` | Another account can change that file or folder, so the TLS check won't run with it. | Give the path to root and take write access from everyone else. |
 | `not run: /etc/machine-id is empty` | The host has no id to report under. | Run `systemd-machine-id-setup`. |

@@ -157,7 +157,7 @@
         mode: "0644"
       register: hyperi_audit_compliance_config
 
-    - name: Have the host rotate the records, and put them back after a boot without them
+    - name: Have the host rotate the records file, and recreate it at a boot without one
       ansible.builtin.copy:
         src: "{{ item.src }}"
         dest: "{{ item.dest }}"

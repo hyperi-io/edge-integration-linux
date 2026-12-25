@@ -143,6 +143,9 @@ def check_config(path):
                     if name.lower().endswith((".cnf", ".conf"))
                 ]
                 continue
+            # Opening a pipe would wait for a writer.
+            if not stat.S_ISREG(found.st_mode):
+                raise Unreadable("error")
             if found.st_size > MAX_CONFIG:
                 raise Unreadable("too_large")
             text = read_text(path)

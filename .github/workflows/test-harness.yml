@@ -35,7 +35,7 @@ jobs:
           .venv/bin/ruff format --check . ../roles/hyperi_audit
           .venv/bin/ruff check . ../roles/hyperi_audit
           .venv/bin/ty check . ../roles/hyperi_audit
-      - name: Filters, reference rulesets, the TLS judge and the TLS reader
+      - name: Filters, reference rulesets (each level holding the one below), the TLS judge and reader
         working-directory: test
         run: uv run --locked --group lint pytest test_filters.py test_reference.py test_tls_judge.py test_tls_check.py --tb=short
       - name: shellcheck

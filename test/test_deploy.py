@@ -307,7 +307,8 @@ def test_a_changed_auditd_conf_applies_on_a_locked_kernel() -> None:
 
 
 def test_a_deploy_with_another_profile_runs_the_check(received: list[str]) -> None:
-    sudo("systemctl", "stop", TIMER)
+    # Starting a stopped timer would run the check by itself.
+    assert sudo("systemctl", "is-active", TIMER).strip() == "active"
     deploy(profile="cnsa2-strict")
     assert " hyperi-tls: {" in wait_for(received, "TLS compliance, cnsa2-strict:")
 

@@ -19,7 +19,7 @@ A change to role behaviour updates the docs in the same pull request. Do not edi
 
 ### What this is
 
-One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and configures auditd and rsyslog on Linux hosts, renders an audit ruleset per host from a Jinja template, and points rsyslog at a syslog receiver. It is not a receiver, not an audisp plugin and not an agent: the receiver is someone else's software, and nothing of ours stays running on the host. The one thing of ours a host runs is the hourly TLS check, off by default ([what runs on the host](docs/tls-compliance.md#what-runs-on-the-host)).
+One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and configures auditd and rsyslog on Linux hosts, renders an audit ruleset per host from a Jinja template, and points rsyslog at a syslog receiver. It is not a receiver, not an audisp plugin and not an agent: the receiver is someone else's software, and nothing of ours stays running on the host. The TLS check, off by default, runs each hour and exits ([what runs on the host](docs/tls-compliance.md#what-runs-on-the-host)).
 
 ### Where things live
 

@@ -89,7 +89,7 @@ Per-connection logging is the largest event source the ruleset has. On a busy ho
 
 ## auditd.conf
 
-The role edits `/etc/audit/auditd.conf` line by line and leaves every other line alone. An unknown key or value there stops `auditd` from starting, so the two version-dependent values are chosen from the `auditctl -v` the role reads on the host.
+The role edits `/etc/audit/auditd.conf` line by line and leaves every other line alone. An unknown key or value there stops `auditd` from starting, so the two version-dependent values are chosen from the `ausearch -v` the role reads on the host.
 
 | Setting | Value | Why |
 |---|---|---|

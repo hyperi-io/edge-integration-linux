@@ -20,7 +20,7 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 | File | Checks |
 |---|---|
 | `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. Each current distro and Ubuntu 20.04 then runs the TLS check on its own `/usr/bin/python3`. All shared cases give the right records, two scans reach the receiver and a program another account can write is rejected. Off EL a forged record doesn't reach the receiver. |
-| `test_compliance.py` | On one current distro: the TLS check is off by default, `--check` reaches the end, a site profile installs, a wrong one fails the deploy and leaves the one before, and turning the check off removes it, part-installed or whole. |
+| `test_compliance.py` | On one current distro: the TLS check is off by default and a site's own `/etc/hyperi-tls` stays, `--check` reaches the end, a site profile installs, a wrong one fails the deploy and leaves the one before, and turning the check off removes it, part-installed or whole. |
 | `test_tls_judge.py`, `test_tls_check.py` | The TLS judge and reader as plain functions, with no container. |
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and each bad input in `INVALID` fails with the right message. |
 | `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, how the rules are fitted to the host's system calls and programs, and which rules a host can't hold. |
@@ -52,7 +52,7 @@ It renders six level and overlay combinations with `render.yml` and loads each r
 env HYPERI_AUDIT_DEPLOY_TESTS=1 uv run --locked pytest -m kernel test_deploy.py
 ```
 
-A first deploy has to load and lock every rule the host can load, and restart rsyslog and auditd. A repeat deploy has to restart nothing. After a hand edit to `auditd.conf`, a deploy has to put the value back and restart auditd on the locked kernel. With the TLS check on, it checks the deploy runs the check and leaves an hourly timer, the unit runs in its sandbox, rotation loses no record and lost records come back at boot. No other account can change or forge a record, the check's own account can't put a link in the file's place and the check stays quiet beside hyperi-agent. Last, it turns the check off.
+A first deploy has to load and lock every rule the host can load, and restart rsyslog and auditd. A repeat deploy has to restart nothing. After a hand edit to `auditd.conf`, a deploy has to put the value back and restart auditd on the locked kernel. With the TLS check on, it checks the deploy runs the check and leaves an hourly timer, the unit runs in its sandbox, rotation loses no record and a boot recreates a lost records file. No other account can change or forge a record, the check's own account can't put a link in the file's place and the check stays quiet beside hyperi-agent. Last, it turns the check off.
 
 ## CI
 

@@ -81,6 +81,6 @@ Any local user can write a syslog line under any tag. With the check on, the for
 
 A host that relays syslog for others drops their `hyperi-tls` lines too. Leave the check off there, or have those hosts send straight to the receiver.
 
-A local user can also open their own connection to the receiver and send any line they like. `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual` closes that, as long as the receiver demands a client certificate and ordinary users can't read the key ([transport](transport.md)). A root user on the host can still write what they like. Audit rules on `/opt/hyperi-tls`, `/etc/hyperi-tls`, `/var/lib/hyperi-tls` and `/var/log/hyperi-tls` record it.
+A local user can also open their own connection to the receiver and send any line they like. `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual` closes that, as long as the receiver demands a client certificate and ordinary users can't read the key ([transport](transport.md)). A root user on the host can still write what they like. Audit rules on `/opt/hyperi-tls`, `/etc/hyperi-tls`, `/var/lib/hyperi-tls` and `/var/log/hyperi-tls` record a change to the check's own files, and not a line sent straight to the receiver.
 
 On a host whose audit rules an earlier run locked, those audit rules load at the next reboot.

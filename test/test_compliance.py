@@ -35,7 +35,12 @@ def test_off_by_default_and_a_dry_run_installs_nothing(
     representative: tuple[Mapping, str],
 ) -> None:
     distro, name = representative
+    # A site's own folder of the same name stays.
+    harness.exec_in(name, "mkdir /etc/hyperi-tls && touch /etc/hyperi-tls/site.pem")
     harness.converge(distro)
+    left = harness.exec_in(name, INSTALLED + "; ls /etc/hyperi-tls").stdout
+    assert left.split() == ["/etc/hyperi-tls", "site.pem"]
+    harness.exec_in(name, "rm /etc/hyperi-tls/site.pem; rmdir /etc/hyperi-tls")
     assert_absent(name)
     harness.converge(distro, ON, dry_run=True)
     assert_absent(name)
