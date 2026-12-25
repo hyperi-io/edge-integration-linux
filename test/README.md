@@ -26,12 +26,13 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 | `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, and which rules a host can't hold. |
 | `test_transports.py` | On Debian 13, Ubuntu 24.04 and Rocky 9: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. `relp` is also delivered through the receiver's `imrelp` listener. |
 
-The harness does not cover four things, and a passing run says nothing about them:
+The harness does not cover five things, and a passing run says nothing about them:
 
 - No rule is loaded, so nothing here shows a rule loads or fires. The kernel tests cover that.
-- The service tasks never run, because the containers have no init. `test_deploy.py` covers restarts and the locked-kernel path on Ubuntu alone. No CI job restarts auditd through the `RefuseManualStop` drop-in on EL, where the unit needs it.
+- The service tasks never run, because the containers have no init. `test_deploy.py` covers restarts and the locked-kernel path on Ubuntu alone, and forces neither a stale rules file nor two loads at once. No CI job restarts auditd through the `RefuseManualStop` drop-in on EL, where the unit needs it.
 - auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote. `test_deploy.py` starts it with that file on Ubuntu alone.
-- The TLS transports stop at config validity. A handshake needs certificates on both ends, and `anon` needs ciphers current crypto policies turn off.
+- `anon` and `relp-tls` stop at config validity. `syslog-tls` in `server` mode is delivered.
+- On EL 7 and later journald takes local logs, and the containers run none. The check that a tag can't start a second line skips those distros.
 
 `matrix.yml` lists each distro: `family` (`el`, `deb` or `suse`) picks the bake Dockerfile in `images/`, `eol` marks the best-effort bucket, which converges with the pinned legacy Ansible from [deploying to legacy targets](../docs/deploying-to-legacy-targets.md), `platform: linux/amd64` skips an image on an arm64 host, and `python` points Ansible at another interpreter. Set `HYPERCI_DOCKERHUB_MIRROR` to pull Docker Hub images through a mirror.
 
