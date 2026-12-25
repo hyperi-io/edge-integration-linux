@@ -56,6 +56,7 @@ def pid(unit: str) -> str:
 def test_first_deploy_locks_the_rules_and_restarts_rsyslog() -> None:
     assert "enabled 2" not in sudo("auditctl", "-s"), "the kernel is already locked"
     before = pid("rsyslog"), pid("auditd")
+    assert before[0] != "0", "rsyslog has to run before the deploy"
     said = deploy()
     assert "enabled 2" in sudo("auditctl", "-s")
     # The role counts the rules the kernel holds, and warns when some are missing.

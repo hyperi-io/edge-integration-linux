@@ -2,7 +2,7 @@
 
 Docker test harness for the hyperi_audit Ansible role.
 
-Two suites test the role, because no single environment can. The Docker harness converges the role on every distro in the matrix and proves the forwarding path, but containers share the host's kernel audit and cannot load a rule. The kernel tests load every rendered ruleset into a disposable VM's kernel and fire the detections.
+Two suites test the role, because no single environment can. The Docker harness converges the role on every distro in the matrix and proves the forwarding path, but containers share the host's kernel audit and cannot load a rule. The kernel tests load every rendered ruleset into a disposable VM's kernel, fire the detections and deploy the role to that VM.
 
 ## The Docker harness
 
@@ -20,7 +20,7 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 | File | Checks |
 |---|---|
 | `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. |
-| `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and 16 bad inputs each fail with the right message. |
+| `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and each bad input in `INVALID` fails with the right message. |
 | `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, and which rules a host can't hold. |
 | `test_transports.py` | On Debian 13, Ubuntu 24.04 and Rocky 9: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. `relp` is also delivered through the receiver's `imrelp` listener. |
 
@@ -41,9 +41,9 @@ The harness does not cover four things, and a passing run says nothing about the
 env HYPERI_AUDIT_KERNEL_TESTS=1 uv run --locked pytest -m kernel test_kernel.py
 ```
 
-It renders six level and overlay combinations with `render.yml` and loads each rule on its own. A rejection fails the test unless the host lacks what the rule names: a missing path, no SELinux, or a syscall newer than its `auditctl`. It then fires ten detections at each level, as the login user with a login uid set, and checks each key logs where it should and stays silent where it should not. Last, it runs `lab/semantics.sh` and checks the kernel decides rule order the way the template assumes.
+It renders six level and overlay combinations with `render.yml` and loads each rule on its own. A rejection fails the test unless the host lacks what the rule names: a missing path, no SELinux, or a syscall newer than its `auditctl`. It then fires each trigger in `DETECTIONS` at each level, as the login user with a login uid set, and checks each key logs where it should and stays silent where it should not. Last, it runs `lab/semantics.sh` and checks the kernel decides rule order the way the template assumes.
 
-`test_deploy.py` applies `site.yml` to the machine it runs on, services included. Run it after `test_kernel.py`, in a disposable VM with passwordless `sudo`. It leaves the role installed, forwarding to `127.0.0.1`, and the kernel audit locked until reboot:
+`test_deploy.py` applies `site.yml` to the machine it runs on, services included. Run it after `test_kernel.py`, in a disposable Ubuntu VM with passwordless `sudo`. It leaves the role installed, forwarding to `127.0.0.1`, and the kernel audit locked until reboot:
 
 ```sh
 env HYPERI_AUDIT_DEPLOY_TESTS=1 uv run --locked pytest -m kernel test_deploy.py
