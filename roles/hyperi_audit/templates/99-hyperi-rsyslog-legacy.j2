@@ -40,7 +40,8 @@ $ActionQueueFileName hyperi_audit
 $ActionQueueMaxDiskSpace 1g
 $ActionQueueSaveOnShutdown on
 $ActionResumeRetryCount -1
-if $programname == 'auditd' then @@{{ legacy_addr }}:{{ hyperi_audit_port_audit }}
+# Any local user can log under the tag auditd, so the input has to match too.
+if $inputname == 'imfile' and $programname == 'auditd' then @@{{ legacy_addr }}:{{ hyperi_audit_port_audit }}
 # rsyslog 5 has no stop: ~ discards, and & applies it to the filter above.
 & ~
 

@@ -6,6 +6,8 @@ The default transport is plain TCP to ports 12201 and 12205. Audit records hold 
 
 The endpoint opens no listening port. It connects out to the receiver, and on SELinux hosts the role labels the receiver ports `syslogd_port_t` so rsyslog may do that.
 
+Any local user picks the tag and text of what they log, so a line in the syslog stream proves nothing about who sent it. Over plain TCP they can also connect to the receiver and send any line, audit records included. `mutual` TLS stops that, as long as root alone can read the key. A control character in a tag goes out escaped, a newline as `#010`. rsyslog escapes the message itself as it arrives. If you have turned that off (`$EscapeControlCharactersOnReceive off`), a newline in a message still starts a second line at the receiver.
+
 ## The role adds rules, and its control lines govern the host
 
 The role writes one file, `/etc/audit/rules.d/hyperi-audit.rules`, and leaves the distro's files and yours in `rules.d` alone. `augenrules` merges them all and keeps the last `-b`, `-f`, `--backlog_wait_time` and `-e` it reads, which are the role's, because its file sorts after `audit.rules` and every `NN-*.rules`. Those settings then apply to the whole merged ruleset:

@@ -8,6 +8,7 @@ down, one at a time. amd64-only images skip on an arm64 host.
 import json
 import os
 import platform
+import re
 import subprocess
 import time
 import uuid
@@ -342,7 +343,7 @@ def assert_delivered_once(
     interval: int = 3,
     settle: int = 6,
     tag: str = " auditd",
-) -> None:
+) -> str:
     """Wait for the marker at the receiver, then require one copy on the listener.
 
     A second copy, or one on another listener, means the audit stream also
@@ -356,6 +357,9 @@ def assert_delivered_once(
         interval: Seconds between polls.
         settle: Seconds to wait after the first copy before counting.
         tag: What the line must carry, the syslog tag among it.
+
+    Returns:
+        The line, after the listener's name.
     """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline and marker_text not in receiver_log():
@@ -370,6 +374,32 @@ def assert_delivered_once(
         f"marker arrived on the wrong listener, expected {listener}: {lines[0]}"
     )
     assert tag in lines[0], f"marker lost its tag, expected {tag}: {lines[0]}"
+    return lines[0][len(listener) + 1 :]
+
+
+def assert_a_tag_cannot_start_a_line(
+    distro: Mapping, listener: str = "syslog", stamp: str = r"\w{3} [ \d]\d [\d:]{8}"
+) -> None:
+    """Log under tags with a newline, as any local user can, and require one line.
+
+    Args:
+        distro: The matrix entry of a running container.
+        listener: The receiver input the line must arrive on.
+        stamp: What the line's timestamp must match.
+    """
+    # On EL 7 and later journald owns /dev/log, and a container runs no journald.
+    if distro["family"] == "el" and distro["id"] != "oraclelinux-6":
+        return
+    for start in ("a", "auditd"):
+        text = marker(distro, f"TAG_{start}")
+        tag = f"$(printf '{start}\\n<133>{'b' * 40}')"
+        logged = exec_in(uut_name(distro), f'logger -t "{tag}" {text}')
+        assert logged.returncode == 0, logged.stderr
+        line = assert_delivered_once(text, listener, tag="")
+        # rsyslog cuts a tag at 32 characters, then writes the newline in decimal.
+        cut = 32 - len(f"{start}\n<133>")
+        wanted = rf"<13>{stamp} \S+ {start}#010<133>b{{{cut}}} .*{text}"
+        assert re.fullmatch(wanted, line), f"expected {wanted}: {line}"
 
 
 def assert_not_delivered(marker_text: str, wait: int = 20) -> None:
