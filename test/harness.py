@@ -330,6 +330,7 @@ def assert_delivered_once(
     timeout: int = 60,
     interval: int = 3,
     settle: int = 6,
+    tag: str = " auditd",
 ) -> None:
     """Wait for the marker at the receiver, then require one copy on the listener.
 
@@ -343,6 +344,7 @@ def assert_delivered_once(
         timeout: Seconds to wait for the first copy.
         interval: Seconds between polls.
         settle: Seconds to wait after the first copy before counting.
+        tag: What the line must carry, the syslog tag among it.
     """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline and marker_text not in receiver_log():
@@ -356,7 +358,7 @@ def assert_delivered_once(
     assert lines[0].startswith(f"{listener} "), (
         f"marker arrived on the wrong listener, expected {listener}: {lines[0]}"
     )
-    assert " auditd" in lines[0], f"marker lost its auditd tag: {lines[0]}"
+    assert tag in lines[0], f"marker lost its tag, expected {tag}: {lines[0]}"
 
 
 def assert_not_delivered(marker_text: str, wait: int = 20) -> None:
