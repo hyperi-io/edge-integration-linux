@@ -27,7 +27,7 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 The harness does not cover four things, and a passing run says nothing about them:
 
 - No rule is loaded, so nothing here shows a rule loads or fires. The kernel tests cover that.
-- The service tasks never run, because the containers have no init. `test_deploy.py` covers restarts, the `RefuseManualStop` drop-in and the locked-kernel path, on Ubuntu alone.
+- The service tasks never run, because the containers have no init. `test_deploy.py` covers restarts and the locked-kernel path, on Ubuntu alone. Nothing here covers the `RefuseManualStop` drop-in, which only EL's unit needs.
 - auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote. `test_deploy.py` starts it with that file, on Ubuntu alone.
 - The TLS transports stop at config validity. A handshake needs certificates on both ends, and `anon` needs ciphers current crypto policies turn off.
 
@@ -43,7 +43,7 @@ env HYPERI_AUDIT_KERNEL_TESTS=1 uv run --locked pytest -m kernel test_kernel.py
 
 It renders six level and overlay combinations with `render.yml` and loads each rule on its own. A rejection fails the test unless the host lacks what the rule names: a missing path, no SELinux, or a syscall newer than its `auditctl`. It then fires ten detections at each level, as the login user with a login uid set, and checks each key logs where it should and stays silent where it should not. Last, it runs `lab/semantics.sh` and checks the kernel decides rule order the way the template assumes.
 
-`test_deploy.py` applies `site.yml` to the machine it runs on, services included. It checks a first deploy locks the rules and restarts rsyslog, and a repeat one restarts nothing. It leaves the kernel audit locked until reboot, so run it after `test_kernel.py`.
+`test_deploy.py` applies `site.yml` to the machine it runs on, services included, and skips unless `HYPERI_AUDIT_DEPLOY_TESTS=1`. It checks a first deploy loads every rule, locks them and restarts rsyslog, a repeat one restarts nothing, and a changed `auditd.conf` still applies on the locked kernel. The machine keeps the role's config, and its kernel audit stays locked until reboot, so run it after `test_kernel.py`.
 
 ## CI
 
@@ -56,7 +56,7 @@ It renders six level and overlay combinations with `render.yml` and loads each r
 | `harness (current)` | `./run.sh -m 'not eol'`, required |
 | `harness (eol)` | `./run.sh -m eol`, best-effort and allowed to fail |
 
-The jobs run on GitHub-hosted runners. Setting the repository variable `GH_RUNNER_MODE` to `self-hosted` moves `lint` and `harness` to self-hosted runners, except on pull requests from forks.
+The `kernel` job runs on GitHub-hosted runners. `lint` and `harness` take their runner from the org variable `HYPERCI_RUNNERS`, and a pull request from a fork gets its public entry.
 
 ## The lab
 

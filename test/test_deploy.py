@@ -1,7 +1,8 @@
 """The whole role on a real host: services restart, rules load, the kernel locks.
 
 This deploys to the machine it runs on and leaves its audit rules locked until
-reboot, so it runs last, in a disposable VM, with HYPERI_AUDIT_KERNEL_TESTS=1.
+reboot, so it runs last, in a disposable VM, with HYPERI_AUDIT_DEPLOY_TESTS=1.
+The tests run in order, each on the host the one before left.
 """
 
 import json
@@ -14,8 +15,8 @@ import harness
 pytestmark = [
     pytest.mark.kernel,
     pytest.mark.skipif(
-        os.environ.get("HYPERI_AUDIT_KERNEL_TESTS") != "1",
-        reason="deploys to this host (HYPERI_AUDIT_KERNEL_TESTS=1)",
+        os.environ.get("HYPERI_AUDIT_DEPLOY_TESTS") != "1",
+        reason="deploys to this host (HYPERI_AUDIT_DEPLOY_TESTS=1)",
     ),
 ]
 
@@ -47,23 +48,37 @@ def deploy() -> str:
     ).stdout
 
 
-def rsyslog_pid() -> str:
-    """Return the running rsyslog's main pid."""
-    return sudo("systemctl", "show", "-p", "MainPID", "--value", "rsyslog").strip()
+def pid(unit: str) -> str:
+    """Return a running service's main pid."""
+    return sudo("systemctl", "show", "-p", "MainPID", "--value", unit).strip()
 
 
 def test_first_deploy_locks_the_rules_and_restarts_rsyslog() -> None:
     assert "enabled 2" not in sudo("auditctl", "-s"), "the kernel is already locked"
-    before = rsyslog_pid()
-    deploy()
+    before = pid("rsyslog"), pid("auditd")
+    said = deploy()
     assert "enabled 2" in sudo("auditctl", "-s")
+    # The role counts the rules the kernel holds, and warns when some are missing.
+    assert "Kernel holds" in said
+    assert "WARNING: Kernel holds" not in said
     assert "key=T1059_root_tmp" in sudo("auditctl", "-l")
-    assert rsyslog_pid() not in ("0", before), "rsyslog did not restart"
+    after = pid("rsyslog"), pid("auditd")
+    assert "0" not in after
+    assert after[0] != before[0], "rsyslog did not restart"
+    assert after[1] != before[1], "auditd did not restart"
     assert json.loads(sudo("cat", STAMP)).keys() == {"auditd", "rsyslog"}
 
 
 def test_repeat_deploy_on_a_locked_kernel_restarts_nothing() -> None:
     assert "enabled 2" in sudo("auditctl", "-s"), "needs the first deploy"
-    before = rsyslog_pid()
+    before = pid("rsyslog"), pid("auditd")
     deploy()
-    assert rsyslog_pid() == before
+    assert (pid("rsyslog"), pid("auditd")) == before
+
+
+def test_a_changed_auditd_conf_applies_on_a_locked_kernel() -> None:
+    sudo("sed", "-i", "s/^freq = 200/freq = 100/", "/etc/audit/auditd.conf")
+    before = pid("auditd")
+    deploy()
+    assert pid("auditd") not in ("0", before), "auditd did not restart"
+    assert "freq = 200" in sudo("cat", "/etc/audit/auditd.conf")
