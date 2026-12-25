@@ -16,7 +16,8 @@ def assert_a_tag_cannot_start_a_line(name: str, marker: str) -> None:
     """Log under a tag with a newline, as any local user can, and require one line."""
     logged = harness.exec_in(name, f"logger -t \"$(printf 'a\\n<133>b')\" {marker}")
     assert logged.returncode == 0, logged.stderr
-    harness.assert_delivered_once(marker, "syslog", tag=" a#012<133>b")
+    # rsyslog's escape-cc writes the byte in decimal.
+    harness.assert_delivered_once(marker, "syslog", tag=" a#010<133>b")
 
 
 @pytest.mark.parametrize("distro", harness.DISTROS, ids=lambda d: d["id"])
