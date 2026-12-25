@@ -7,7 +7,7 @@ hyperi_audit_compliance: true
 hyperi_audit_compliance_profile: cnsa2
 ```
 
-The host needs systemd, rsyslog 7 or later and python3 3.6 or later. Every current distro in [supported distributions](supported-distros.md) has them, and the end-of-life ones aren't tested with it.
+The host needs systemd, rsyslog 8 or later and python3 3.6 or later. Every current distro in [supported distributions](supported-distros.md) has them, and the end-of-life ones aren't tested with it.
 
 ## What it reports
 

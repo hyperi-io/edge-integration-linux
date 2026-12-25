@@ -181,6 +181,7 @@ def test_the_check_runs_in_its_sandbox_and_its_records_arrive(
         ("space", " hyperi-tls"),
         ("tab", "\thyperi-tls"),
         ("colon", ": hyperi-tls"),
+        ("cut", f"{'#' * 32}x: hyperi-tls"),
     ],
 )
 def test_the_receiver_never_gets_a_forged_record(
@@ -224,7 +225,8 @@ def test_rotation_loses_no_record(received: list[str]) -> None:
     (summary,) = sudo("cat", RECORDS).splitlines()
     wait_for(received, summary)
     wait_for(received, '{"pad":2000,')
-    pads = [line for line in received if '{"pad":' in line]
+    # sudo logs the command above, which has the text of a record in it.
+    pads = [line for line in received if ' hyperi-tls: {"pad":' in line]
     assert len(pads) == 2000
 
 

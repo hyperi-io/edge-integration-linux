@@ -18,9 +18,9 @@
   ansible.builtin.assert:
     that:
       - hyperi_audit_host_python.stdout is version('3.6', '>=')
-      - not hyperi_audit_rsyslog_legacy | bool
+      - hyperi_audit_rsyslog_version is version('8', '>=')
     fail_msg: >-
-      hyperi_audit_compliance needs python3 3.6 or later and rsyslog 7 or later, and this host
+      hyperi_audit_compliance needs python3 3.6 or later and rsyslog 8 or later, and this host
       has {{ hyperi_audit_host_python.stdout }} and {{ hyperi_audit_rsyslog_version }}
     quiet: true
 

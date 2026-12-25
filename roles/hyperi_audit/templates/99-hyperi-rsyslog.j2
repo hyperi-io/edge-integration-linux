@@ -46,7 +46,9 @@ template(name="hyperi_syslog" type="string" string="<%PRI%>%TIMESTAMP{{ ':::date
 {% if hyperi_audit_compliance_on | bool %}
 # The receiver knows the TLS check's records by their tag, so a line that starts
 # with it, after any space or symbol a receiver may skip, stays on this host.
-if not re_match(tolower($syslogtag & $msg), "^[^a-z]*hyperi-tls") then {
+# hyperi_sent is the end of hyperi_syslog, because the cut can drop part of a tag.
+template(name="hyperi_sent" type="string" string="%syslogtag:1:32:space-cc%%msg:::sp-if-no-1st-sp%%msg%")
+if not re_match(tolower(exec_template("hyperi_sent")), "^[^a-z]*hyperi-tls") then {
   {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog', ' template="hyperi_syslog"') }}
 }
 {% else %}
