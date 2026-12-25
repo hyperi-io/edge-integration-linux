@@ -27,6 +27,13 @@
           ansible.builtin.systemd:
             daemon_reload: true
 
+    # A unit can load the merged file as it stands, so it has to be current first.
+    - name: Merge the rules
+      ansible.builtin.command:
+        argv: [augenrules]
+      changed_when: true
+      when: not hyperi_audit_immutable | bool
+
     # auditd.conf is read at daemon start, so this applies even on a locked kernel.
     - name: Restart auditd
       ansible.builtin.service:
@@ -41,7 +48,9 @@
         argv: [systemctl, start, audit-rules.service]
       changed_when: false
       failed_when: false
-      when: hyperi_audit_init.stdout == 'systemd'
+      when:
+        - hyperi_audit_init.stdout == 'systemd'
+        - not hyperi_audit_immutable | bool
 
     # By now the rules can be loaded, and their final -e 2 locks the kernel.
     # audit 3.x's augenrules fails a load on a locked kernel.
@@ -52,7 +61,7 @@
       changed_when: false
       failed_when: false
 
-    # A locked kernel refuses new rules until reboot.
+    # A restart doesn't always load them, and a locked kernel refuses them until reboot.
     - name: Load the audit rules
       ansible.builtin.command:
         argv: [augenrules, --load]
