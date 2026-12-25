@@ -26,6 +26,7 @@
     argv: "{{ ['find', '-L'] + hyperi_audit_probe_dirs + ['-maxdepth', '0', '-type', 'd'] }}"
   register: hyperi_audit_dir_find
   changed_when: false
+  check_mode: false
   failed_when: false
   vars:
     hyperi_audit_probe_dirs: "{{ hyperi_audit_watch_dirs + hyperi_audit_user_homes + hyperi_audit_user_homes | map('regex_replace', '$', '/.ssh') | list }}"
@@ -44,6 +45,7 @@
     label: "{{ item.key }}"
   register: hyperi_audit_ausyscall
   changed_when: false
+  check_mode: false
   failed_when: false
 
 - name: Record the syscall tables
@@ -73,6 +75,7 @@
     argv: "{{ ['sh', '-c', 'for p in \"$@\"; do readlink -m -- \"$p\" || printf \"%s\\n\" \"$p\"; done', 'sh'] + hyperi_audit_exec_watched }}"
   register: hyperi_audit_readlink
   changed_when: false
+  check_mode: false
 
 - name: Record where each watched executable resolves to
   ansible.builtin.set_fact:

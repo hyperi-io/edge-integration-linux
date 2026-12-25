@@ -39,7 +39,15 @@ global(
 module(load="omrelp")
 {% endif %}
 
+{% if hyperi_audit_compliance_on | bool %}
+# Any local user can log a line under any tag, so one that claims the TLS
+# check's tag stays on this host. The receiver knows its records by that tag.
+if not ($syslogtag startswith_i "hyperi-tls") then {
+  {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog') }}
+}
+{% else %}
 *.* {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog') }}
+{% endif %}
 
 # The audit stream has its own ruleset, so its lines never reach the *.* action.
 module(load="imfile")
@@ -47,3 +55,11 @@ input(type="imfile" File="/var/log/audit/audit.log" Tag="auditd" ruleset="hyperi
 ruleset(name="hyperi_audit") {
   {{ fwd(hyperi_audit_port_audit, 'hyperi_audit') }}
 }
+{% if hyperi_audit_compliance_on | bool %}
+
+# The TLS check's records, from a file its own account and root alone can write.
+input(type="imfile" File="/var/log/hyperi-tls/records.ndjson" Tag="hyperi-tls:" Severity="notice" ruleset="hyperi_compliance" PersistStateInterval="1")
+ruleset(name="hyperi_compliance") {
+  {{ fwd(hyperi_audit_port_syslog, 'hyperi_compliance') }}
+}
+{% endif %}

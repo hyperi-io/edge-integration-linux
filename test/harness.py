@@ -233,6 +233,7 @@ def converge(
     distro: Mapping,
     extra_vars: Mapping[str, object] | None = None,
     check: bool = True,
+    dry_run: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     """Apply the role in config-only mode over the community.docker connection.
 
@@ -242,6 +243,7 @@ def converge(
             their type. The receiver defaults to the harness receiver unless
             the caller names it, under either variable name.
         check: Raise when the play fails. Off for tests that expect a failure.
+        dry_run: Pass --check, so nothing changes.
 
     Returns:
         The completed ansible-playbook process.
@@ -261,6 +263,8 @@ def converge(
     legacy = bool(distro.get("eol"))
     playbook = LEGACY_PLAYBOOK if legacy else ["ansible-playbook"]
     cmd = [*playbook, "-i", f"{name},", "converge.yml", "-e", json.dumps(variables)]
+    if dry_run:
+        cmd.append("--check")
     return run(cmd, check=check, cwd=HERE, env=ansible_env(legacy=legacy))
 
 
@@ -330,6 +334,7 @@ def assert_delivered_once(
     timeout: int = 60,
     interval: int = 3,
     settle: int = 6,
+    tag: str = " auditd",
 ) -> None:
     """Wait for the marker at the receiver, then require one copy on the listener.
 
@@ -343,6 +348,7 @@ def assert_delivered_once(
         timeout: Seconds to wait for the first copy.
         interval: Seconds between polls.
         settle: Seconds to wait after the first copy before counting.
+        tag: What the line must carry, the syslog tag among it.
     """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline and marker_text not in receiver_log():
@@ -356,7 +362,7 @@ def assert_delivered_once(
     assert lines[0].startswith(f"{listener} "), (
         f"marker arrived on the wrong listener, expected {listener}: {lines[0]}"
     )
-    assert " auditd" in lines[0], f"marker lost its auditd tag: {lines[0]}"
+    assert tag in lines[0], f"marker lost its tag, expected {tag}: {lines[0]}"
 
 
 def assert_not_delivered(marker_text: str, wait: int = 20) -> None:

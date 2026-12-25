@@ -1,11 +1,16 @@
-"""The whole role on a real host: services restart, rules load, the kernel locks.
+"""The whole role on a real host: services restart, rules load, the TLS check runs.
 
 This deploys to the machine it runs on and leaves its audit rules locked until
 reboot, so it runs last, in a disposable VM, with HYPERI_AUDIT_KERNEL_TESTS=1.
+The tests run in order, each on the host the one before left.
 """
 
 import json
 import os
+import socketserver
+import threading
+import time
+from collections.abc import Iterator
 
 import pytest
 
@@ -20,17 +25,21 @@ pytestmark = [
 ]
 
 STAMP = "/var/lib/hyperi_audit/applied.json"
+RECORDS = "/var/log/hyperi-tls/records.ndjson"
+CHECK = "hyperi-tls.service"
 
 
-def sudo(*args: str) -> str:
+def sudo(*args: str, check: bool = True) -> str:
     """Run a command as root and return its output."""
-    return harness.run(["sudo", *args], timeout=120).stdout
+    return harness.run(["sudo", *args], timeout=120, check=check).stdout
 
 
 def deploy() -> str:
     """Apply site.yml to this host, services included, and return the play's output."""
-    # Nothing listens on the receiver address: rsyslog queues and the role succeeds.
-    variables = {"hyperi_audit_receiver_address": "127.0.0.1"}
+    variables = {
+        "hyperi_audit_receiver_address": "127.0.0.1",
+        "hyperi_audit_compliance": True,
+    }
     return harness.run(
         [
             "ansible-playbook",
@@ -52,14 +61,130 @@ def rsyslog_pid() -> str:
     return sudo("systemctl", "show", "-p", "MainPID", "--value", "rsyslog").strip()
 
 
-def test_first_deploy_locks_the_rules_and_restarts_rsyslog() -> None:
+def condition_met() -> str:
+    """Return whether systemd ran the check when last asked, as yes or no."""
+    shown = sudo("systemctl", "show", "-p", "ConditionResult", "--value", CHECK)
+    return shown.strip()
+
+
+@pytest.fixture(scope="module")
+def received() -> Iterator[list[str]]:
+    """Listen on the syslog port and collect every line that arrives.
+
+    Nothing listens on the audit port, so rsyslog queues that stream.
+    """
+    lines: list[str] = []
+
+    class Handler(socketserver.StreamRequestHandler):
+        def handle(self) -> None:
+            lines.extend(line.decode("utf-8", "replace") for line in self.rfile)
+
+    class Server(socketserver.ThreadingTCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    with Server(("127.0.0.1", 12205), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield lines
+        server.shutdown()
+
+
+def wait_for(lines: list[str], text: str, timeout: int = 60) -> str:
+    """Return the first line with text in it, once it has arrived."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        found = next((line for line in list(lines) if text in line), None)
+        if found:
+            return found
+        time.sleep(0.5)
+    raise AssertionError(f"{text} never arrived, last of {len(lines)}: {lines[-3:]}")
+
+
+def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) -> None:
     assert "enabled 2" not in sudo("auditctl", "-s"), "the kernel is already locked"
     before = rsyslog_pid()
     deploy()
     assert "enabled 2" in sudo("auditctl", "-s")
-    assert "key=T1059_root_tmp" in sudo("auditctl", "-l")
+    rules = sudo("auditctl", "-l")
+    assert "key=T1059_root_tmp" in rules
+    assert "dir=/opt/hyperi-tls" in rules
+    assert "dir=/var/log/hyperi-tls" in rules
     assert rsyslog_pid() not in ("0", before), "rsyslog did not restart"
     assert json.loads(sudo("cat", STAMP)).keys() == {"auditd", "rsyslog"}
+    assert sudo("systemctl", "is-active", "hyperi-tls.timer").strip() == "active"
+    assert sudo("systemctl", "is-enabled", "hyperi-tls.timer").strip() == "enabled"
+    # The tests below start each scan themselves.
+    sudo("systemctl", "stop", "hyperi-tls.timer")
+
+
+def test_the_check_refuses_a_folder_another_account_can_write() -> None:
+    sudo("chmod", "o+w", "/opt")
+    sudo("systemctl", "start", CHECK, check=False)
+    assert "not run: more than root can write /opt" in sudo(
+        "journalctl", "-t", "hyperi-compliance", "-o", "cat", "--no-pager"
+    )
+    sudo("chmod", "go-w", "/opt")
+    sudo("systemctl", "reset-failed", CHECK)
+
+
+def test_the_check_runs_in_its_sandbox_and_its_records_arrive(
+    received: list[str],
+) -> None:
+    sudo("systemctl", "start", CHECK)
+    written = [json.loads(line) for line in sudo("cat", RECORDS).splitlines()]
+    assert "by HyperI started" in written[0]["message"]
+    assert any(record["compliance"]["status_id"] == 3 for record in written[1:])
+    for record in written:
+        line = json.dumps(record, separators=(",", ":"))
+        assert " hyperi-tls: {" in wait_for(received, line)
+
+
+def test_the_receiver_never_gets_a_forged_record(received: list[str]) -> None:
+    for tag in ("hyperi-tls", "HYPERI-TLS", "hyperi-tls[1]"):
+        harness.run(["logger", "-t", tag, "FORGED"])
+    harness.run(["logger", "-t", "someone", "AFTER-THE-FORGERY"])
+    wait_for(received, "AFTER-THE-FORGERY")
+    assert not [line for line in received if "FORGED" in line]
+
+
+@pytest.mark.parametrize(
+    ("account", "read"), [("syslog", True), ("nobody", False)], ids=["syslog", "nobody"]
+)
+def test_only_the_check_can_change_its_records(account: str, read: bool) -> None:
+    folder = os.path.dirname(RECORDS)
+
+    def can(script: str) -> bool:
+        cmd = ["sudo", "runuser", "-u", account, "--", "sh", "-c", script]
+        return harness.run(cmd, check=False).returncode == 0
+
+    assert can(f"cat {RECORDS}") is read
+    assert not can(f"echo x >> {RECORDS}")
+    assert not can(f"mv {RECORDS} {folder}/moved")
+    assert not can(f"rm -f {RECORDS}")
+    assert not can(f"touch {folder}/new")
+
+
+def test_rotation_loses_no_record(received: list[str]) -> None:
+    pad = f'seq -f \'{{"pad":%.0f,"x":"{"x" * 600}"}}\' 1 2000 >> {RECORDS}'
+    sudo("runuser", "-u", "hyperi-tls", "--", "sh", "-c", pad)
+    sudo("systemctl", "start", CHECK)
+    assert sudo("ls", f"{RECORDS}.1").strip()
+    (summary,) = sudo("cat", RECORDS).splitlines()
+    wait_for(received, summary)
+    wait_for(received, '{"pad":2000,')
+    pads = [line for line in received if '{"pad":' in line]
+    assert len(pads) == 2000
+
+
+def test_the_check_stays_quiet_where_hyperi_agent_runs() -> None:
+    before = sudo("cat", RECORDS)
+    sudo("systemd-run", "--unit=hyperi-agent", "sleep", "120")
+    sudo("systemctl", "start", CHECK)
+    assert condition_met() == "no"
+    assert sudo("cat", RECORDS) == before
+    sudo("systemctl", "stop", "hyperi-agent")
+    sudo("systemctl", "start", CHECK)
+    assert condition_met() == "yes"
 
 
 def test_repeat_deploy_on_a_locked_kernel_restarts_nothing() -> None:

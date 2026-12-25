@@ -1,0 +1,491 @@
+"""Report what TLS this host's own libraries offer by default.
+
+Each library starts a client session into a local socket pair, and its
+ClientHello lists what it offers once its config and the system crypto policy
+apply. The records go to a file rsyslog reads. No network and no child process.
+Standard library only, for Python 3.6 and later, started with python3 -I.
+"""
+
+import ctypes
+import glob
+import hashlib
+import json
+import os
+import re
+import socket
+import stat
+import struct
+import sys
+import time
+import uuid
+
+PROGRAM = os.path.dirname(os.path.abspath(__file__))
+CONFIG = "/etc/hyperi-tls/config.json"
+STATE = "/var/lib/hyperi-tls/state.json"
+RECORDS = "/var/log/hyperi-tls/records.ndjson"
+UNITS = "/etc/systemd/system/hyperi-tls.*"
+ROTATE_BYTES = 1024 * 1024
+MAX_CONFIG = 4 * 1024 * 1024
+INTERVAL_SECS = 3600
+
+NAME = "edge-integration-linux"
+URL = "https://hyperi.io/open-source/edge-integration-linux/"
+
+# Where a package puts a library. A copy in /usr/local is not the OS's.
+LIBRARIES = ("/usr/lib64", "/usr/lib/{}-linux-gnu", "/usr/lib", "/lib64", "/lib")
+OPENSSL = ("libssl.so.4", "libssl.so.3", "libssl.so.1.1")
+GNUTLS = ("libgnutls.so.30",)
+# From OpenSSL's ssl.h and crypto.h.
+SSL_CTRL_SET_GROUPS_LIST, SSL_CTRL_SET_SIGALGS_LIST = 92, 98
+OPENSSL_VERSION = 0
+# From GnuTLS's gnutls.h.
+GNUTLS_CLIENT, GNUTLS_NONBLOCK, GNUTLS_CRD_CERTIFICATE = 2, 8, 1
+# TLS extension numbers, from IANA.
+GROUPS, SIGNATURES, VERSIONS = 10, 13, 43
+# Signals a client puts in the cipher list, which are not ciphers.
+NOT_CIPHERS = {0x00FF, 0x5600}
+
+
+class Unreadable(Exception):
+    """Settings nothing could read, with the contract's word for why."""
+
+
+# --- Who can change what this reads ------------------------------------------
+
+
+def untrusted_part(path):
+    """Return the first part of path an account other than root can write.
+
+    Args:
+        path: An absolute path. Each folder above it and each link on the way
+            is looked at too.
+
+    Returns:
+        The part, or None when root alone can write them all.
+    """
+    todo, seen = [os.path.abspath(path)], set()
+    while todo:
+        part = todo.pop()
+        if part in seen:
+            continue
+        seen.add(part)
+        found = os.lstat(part)
+        folder = os.path.dirname(part)
+        if found.st_uid != 0:
+            return part
+        if stat.S_ISLNK(found.st_mode):
+            todo.append(os.path.join(os.path.realpath(folder), os.readlink(part)))
+        elif found.st_mode & 0o022:
+            return part
+        todo.append(folder)
+    return None
+
+
+def included(path):
+    """Return an OpenSSL config file and each file it includes."""
+    todo, found = [path], []
+    while todo and len(found) < 64:
+        path = todo.pop()
+        if path in found or not os.path.exists(path):
+            continue
+        found.append(path)
+        if os.path.isdir(path):
+            todo += glob.glob(glob.escape(path) + "/*")
+            continue
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read(MAX_CONFIG)
+        todo += re.findall(r"^\s*\.include\s*=?\s*(/\S+)", text, re.MULTILINE)
+    return found
+
+
+def check_config(paths):
+    """Raise Unreadable when an account other than root can write one of paths."""
+    try:
+        if any(untrusted_part(path) for path in paths if os.path.exists(path)):
+            raise Unreadable("untrusted")
+    except PermissionError:
+        raise Unreadable("permission_denied") from None
+
+
+# --- What a library offers ----------------------------------------------------
+
+
+def codes(data, start):
+    """Return the 16-bit numbers in data from start on."""
+    count = (len(data) - start) // 2
+    return struct.unpack_from(f"!{count}H", data, start)
+
+
+def read_hello(hello):
+    """Return the versions, ciphers, groups and signatures in a ClientHello."""
+    # The record and handshake headers take 9 bytes, the version 2 and the random 32.
+    body, at = hello[9:], 34
+    at += 1 + body[at]
+    size = struct.unpack_from("!H", body, at)[0]
+    ciphers = codes(body[at + 2 : at + 2 + size], 0)
+    at += 2 + size
+    at += 1 + body[at]
+    end = at + 2 + struct.unpack_from("!H", body, at)[0]
+    at += 2
+    found = {}
+    while at < end:
+        kind, size = struct.unpack_from("!HH", body, at)
+        found[kind] = body[at + 4 : at + 4 + size]
+        at += 4 + size
+    # Without the extension a client names its highest version alone.
+    versions = codes(found[VERSIONS], 1) if VERSIONS in found else codes(body[:2], 0)
+    lists = {
+        "tls.versions": versions,
+        "tls.ciphers": [code for code in ciphers if code not in NOT_CIPHERS],
+        "tls.groups": codes(found[GROUPS], 2) if GROUPS in found else (),
+        "tls.signatures": codes(found[SIGNATURES], 2) if SIGNATURES in found else (),
+    }
+    return {
+        check: [f"0x{code:04X}" for code in values] for check, values in lists.items()
+    }
+
+
+def say_hello(connect):
+    """Return what a library writes when connect starts a session on a socket."""
+    ours, theirs = socket.socketpair()
+    with ours, theirs:
+        ours.setblocking(False)
+        theirs.setblocking(False)
+        connect(theirs.fileno())
+        return ours.recv(65536)
+
+
+def declare(lib, name, result, *arguments):
+    """Return a C function with its types set, as ctypes cuts a pointer to an int."""
+    function = getattr(lib, name)
+    function.restype, function.argtypes = result, arguments
+    return function
+
+
+def decoded(text):
+    """Return a C string as text."""
+    return (text or b"").decode("ascii", "replace")
+
+
+def ask_openssl(lib, names):
+    """Return an OpenSSL library's version, config path, offer and reach."""
+    pointer, number, text = ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p
+    version = declare(lib, "OpenSSL_version", text, number)
+    config = declare(lib, "CONF_get1_default_config_file", text)
+    control = declare(
+        lib, "SSL_CTX_ctrl", ctypes.c_long, pointer, number, ctypes.c_long, text
+    )
+    method = declare(lib, "TLS_method", pointer)
+    context = declare(lib, "SSL_CTX_new", pointer, pointer)
+    session = declare(lib, "SSL_new", pointer, pointer)
+    set_fd = declare(lib, "SSL_set_fd", number, pointer, number)
+    connect = declare(lib, "SSL_connect", number, pointer)
+
+    said = decoded(version(OPENSSL_VERSION)).split()
+    target = {"version": said[1] if len(said) > 1 else "", "path": decoded(config())}
+    check_config(included(target["path"]))
+    ctx = context(method())
+    ssl = session(ctx) if ctx else None
+    if not ssl:
+        raise Unreadable("error")
+
+    def start(fd):
+        set_fd(ssl, fd)
+        connect(ssl)
+
+    hello = say_hello(start)
+    # Settings the library takes, whatever the host's config picks.
+    takes = {
+        "tls.groups": (SSL_CTRL_SET_GROUPS_LIST, names["groups"]),
+        "tls.signatures": (SSL_CTRL_SET_SIGALGS_LIST, names["signatures"]),
+    }
+    available = {
+        check: [
+            name
+            for name, row in known.items()
+            if any(
+                control(ctx, command, 0, spelling.encode("ascii")) == 1
+                for spelling in [name, *row.get("also", [])]
+            )
+        ]
+        for check, (command, known) in takes.items()
+    }
+    return target, hello, available
+
+
+def ask_gnutls(lib, _names):
+    """Return a GnuTLS library's version, config path and offer."""
+    pointer, number, text = ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p
+    version = declare(lib, "gnutls_check_version", text, text)
+    target = {"version": decoded(version(None)), "path": ""}
+    # Since 3.6.10.
+    if hasattr(lib, "gnutls_get_system_config_file"):
+        target["path"] = decoded(declare(lib, "gnutls_get_system_config_file", text)())
+        check_config([target["path"]])
+    init = declare(lib, "gnutls_init", number, pointer, ctypes.c_uint)
+    priority = declare(lib, "gnutls_set_default_priority", number, pointer)
+    allocate = declare(lib, "gnutls_certificate_allocate_credentials", number, pointer)
+    credentials = declare(
+        lib, "gnutls_credentials_set", number, pointer, number, pointer
+    )
+    set_fd = declare(lib, "gnutls_transport_set_int2", None, pointer, number, number)
+    handshake = declare(lib, "gnutls_handshake", number, pointer)
+
+    session, store = pointer(), pointer()
+    # Without credentials GnuTLS offers no cipher that needs a certificate.
+    if (
+        init(ctypes.byref(session), GNUTLS_CLIENT | GNUTLS_NONBLOCK) != 0
+        or priority(session) != 0
+        or allocate(ctypes.byref(store)) != 0
+        or credentials(session, GNUTLS_CRD_CERTIFICATE, store) != 0
+    ):
+        raise Unreadable("error")
+
+    def start(fd):
+        set_fd(session, fd, fd)
+        handshake(session)
+
+    return target, say_hello(start), {}
+
+
+def load(soname):
+    """Return a library from a folder root alone can write, or None without one."""
+    for folder in LIBRARIES:
+        path = os.path.join(folder.format(os.uname().machine), soname)
+        if not os.path.exists(path):
+            continue
+        if untrusted_part(path):
+            raise Unreadable("untrusted")
+        try:
+            return ctypes.CDLL(path)
+        except OSError:
+            # On a 64-bit EL host /usr/lib holds the 32-bit libraries.
+            continue
+    return None
+
+
+def ask(uid, soname, call, shared):
+    """Return the facts on one library, or none where it isn't installed."""
+    target = {"id": uid, "name": shared["checks"]["targets"][uid]}
+    target.update({"kind": "os", "role": "client"})
+    try:
+        lib = load(soname)
+        if lib is None:
+            return []
+        about, hello, available = call(lib, shared["names"])
+        target.update(about)
+        offered = read_hello(hello)
+    except Unreadable as e:
+        return unread(target, str(e))
+    except (AttributeError, IndexError, OSError, struct.error):
+        return unread(target, "error")
+    facts = []
+    for check, values in offered.items():
+        fact = {"target": target, "check": check, "method": "api", "values": values}
+        if check in available:
+            fact["available"] = available[check]
+        facts.append(fact)
+    return facts
+
+
+def unread(target, why):
+    """Return each fact on a target as unreadable, with one reason."""
+    checks = ("tls.versions", "tls.ciphers", "tls.groups", "tls.signatures")
+    return [
+        {"target": target, "check": check, "method": "api", "unreadable": why}
+        for check in checks
+    ]
+
+
+def read_facts(shared):
+    """Return the facts on every TLS library the host has."""
+    facts = []
+    for uid, sonames, call in (
+        ("os-openssl", OPENSSL, ask_openssl),
+        ("os-gnutls", GNUTLS, ask_gnutls),
+    ):
+        for soname in sonames:
+            facts += ask(uid, soname, call, shared)
+    if not any(fact["target"]["id"] == "os-openssl" for fact in facts):
+        name = shared["checks"]["targets"]["os-openssl"]
+        facts += unread({"id": "os-openssl", "name": name, "kind": "os"}, "not_found")
+    return facts
+
+
+# --- The host, the files and the records --------------------------------------
+
+
+def read_text(path):
+    """Return a UTF-8 file."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return f.read(MAX_CONFIG)
+
+
+def device(clean):
+    """Return who this host is."""
+    release = dict(
+        re.findall(r'^(\w+)="?([^"\n]*)"?$', read_text("/etc/os-release"), re.MULTILINE)
+    )
+    label = " ".join((release.get("NAME", "Linux"), release.get("VERSION_ID", "")))
+    uid = read_text("/etc/machine-id").strip()
+    if not uid:
+        raise SystemExit("not run: /etc/machine-id is empty, so the host has no id")
+    return {
+        "hostname": clean(os.uname().nodename),
+        "uid": uid,
+        "os": {"name": clean(label.strip()), "type": "linux"},
+    }
+
+
+def product_record(case, stamp, start):
+    """Return the record that says what sends this host's logs."""
+    product = dict(case["product"], vendor_name="HyperI", url_string=URL)
+    says = "started" if start else "is running"
+    out = {
+        "activity_id": 3 if start else 99,
+        "category_uid": 6,
+        "class_name": "Application Lifecycle",
+        "class_uid": 6002,
+        "type_uid": 600203 if start else 600299,
+        "time": stamp,
+        "severity_id": 1,
+        "message": "{} {} by HyperI {}, {}".format(
+            product["name"], product["version"], says, URL
+        ),
+        "metadata": {"version": "1.10.0", "product": product},
+        "app": product,
+        "device": case["device"],
+    }
+    if not start:
+        out["activity_name"] = "Running"
+    return out
+
+
+def last_state():
+    """Return the last scan's state, or None."""
+    try:
+        return json.loads(read_text(STATE))
+    except (OSError, ValueError, RecursionError):
+        return None
+
+
+def write_records(records):
+    """Add the records to the file rsyslog reads, moving a full one aside."""
+    # rsyslog reads a file it has open to its end after a rename.
+    if os.path.exists(RECORDS) and os.path.getsize(RECORDS) >= ROTATE_BYTES:
+        os.replace(RECORDS, RECORDS + ".1")
+    lines = "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in records)
+    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW
+    with os.fdopen(os.open(RECORDS, flags, 0o640), "w", encoding="ascii") as f:
+        f.write(lines)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def write_state(state):
+    """Put the state in place whole."""
+    fresh = STATE + ".new"
+    with open(fresh, "w", encoding="ascii") as f:
+        json.dump(state, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(fresh, STATE)
+
+
+def program_files():
+    """Return every file that decides what this program does."""
+    inside = [os.path.join(top, n) for top, _, ns in os.walk(PROGRAM) for n in ns]
+    units = glob.glob(UNITS) + glob.glob(UNITS + "/*")
+    return [*sorted(inside), CONFIG, *sorted(units)]
+
+
+def digest(paths):
+    """Return the SHA-256 of the files' contents, in order."""
+    total = hashlib.sha256()
+    for path in paths:
+        with open(path, "rb") as f:
+            total.update(hashlib.sha256(f.read()).digest())
+    return total.hexdigest()
+
+
+def scan(judge, shared, schemas, config):
+    """Run one scan and write its records, then its state."""
+    before = last_state()
+    # Two scans a full second apart never give one check two records with one time.
+    if before and os.path.getmtime(STATE) > time.time() - 1:
+        time.sleep(1)
+    code = sorted(glob.glob(os.path.join(PROGRAM, "*.py")))
+    data = sorted(glob.glob(os.path.join(PROGRAM, "compliance", "*.json")))
+    boot = read_text("/proc/sys/kernel/random/boot_id").strip()
+    case = {
+        "set": "tls",
+        "now": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        # A changed program or config is a new start, as a boot is.
+        "boot": f"{boot}.{digest([*code, *data, CONFIG])[:16]}",
+        "interval_secs": INTERVAL_SECS,
+        "scan_uid": uuid.uuid4().hex,
+        "checker_hash": digest(code),
+        "product": {"name": NAME, "version": config["version"]},
+        "device": device(judge.clean),
+        "profile": config["profile"],
+        "state": before,
+        "facts": read_facts(shared),
+    }
+    records, state = judge.run_scan(case, shared, schemas)
+    summary = records[-1]
+    # Every record goes at start and once a day, and the product record with them.
+    if state and state["full"] == summary["time"]:
+        start = summary["report"]["reason"] == "start"
+        records.insert(0, product_record(case, summary["time"], start))
+    write_records(records)
+    if state:
+        write_state(state)
+
+
+def main(argv):
+    """Check that root alone can change this program, then scan.
+
+    Args:
+        argv: ``--check-profile`` says whether the profile can be used, and
+            scans nothing.
+
+    Returns:
+        The exit code.
+    """
+    for path in program_files():
+        part = untrusted_part(path)
+        if part:
+            print(f"not run: more than root can write {part}", file=sys.stderr)
+            return 2
+    # python3 -I leaves the program's own folder off the path.
+    sys.path.insert(0, PROGRAM)
+    import hyperi_tls_judge as judge
+
+    folder = os.path.join(PROGRAM, "compliance")
+    shared = json.loads(read_text(os.path.join(folder, "compliance.json")))
+    schemas = {
+        name: json.loads(read_text(os.path.join(folder, name + ".schema.json")))
+        for name in ("profile", "checks", "state")
+    }
+    config = json.loads(read_text(CONFIG))
+    if argv == ["--check-profile"]:
+        doc = config["profile"]
+        if isinstance(doc, str) and doc not in shared["profiles"]:
+            print(f"no built-in profile is named {judge.clean(doc)}")
+            return 1
+        doc = shared["profiles"][doc] if isinstance(doc, str) else doc
+        try:
+            judge.load_profile(doc, shared, schemas["profile"])
+        except judge.ProfileError as e:
+            print(e)
+            return 1
+        return 0
+    if os.geteuid() == 0:
+        print("not run: this needs an account with no rights", file=sys.stderr)
+        return 2
+    scan(judge, shared, schemas, config)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

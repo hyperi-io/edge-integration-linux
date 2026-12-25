@@ -500,6 +500,16 @@
 {{ wdir('/etc/rsyslog.d', 'wa', 'T1685_logging -k T1562.006_logging') }}
 {{ wdir('/etc/syslog-ng', 'wa', 'T1685_logging', optional=true) }}
 -w /etc/syslog.conf -p wa -k T1685_logging
+{% if hyperi_audit_compliance_on | default(false) | bool %}
+## The TLS check: its program and profile, then its state and records, which its
+## own account writes every hour.
+{% for path in ['/opt/hyperi-tls', '/etc/hyperi-tls'] %}
+-a always,exit -F arch=b64 -F perm=wa -F dir={{ path }} -k T1685_logging -k T1562.006_logging
+{% endfor %}
+{% for path in ['/var/lib/hyperi-tls', '/var/log/hyperi-tls'] %}
+-a always,exit -F arch=b64 -F perm=wa -F dir={{ path }} -F uid!={{ hyperi_audit_compliance_account.uid | default(0) }} -k T1685_logging -k T1562.006_logging
+{% endfor %}
+{% endif %}
 ## setenforce 0 writes /sys/fs/selinux/enforce, which no /etc watch sees.
 -a always,exit -F arch=b64 -F path=/usr/sbin/setenforce -F perm=x -k T1685_selinux -k T1562.001_selinux
 {% if lvl >= 2 %}

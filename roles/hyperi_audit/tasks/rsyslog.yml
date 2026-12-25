@@ -15,6 +15,7 @@
     argv: [grep, -Eq, "{{ hyperi_audit_include_re }}", /etc/rsyslog.conf]
   register: hyperi_audit_dropin_included
   changed_when: false
+  check_mode: false
   failed_when: hyperi_audit_dropin_included.rc > 1
   vars:
     # An active line that pulls in every .conf file, so a commented-out or
@@ -27,6 +28,7 @@
     argv: [grep, -Eq, '^\s*\$WorkDirectory', /etc/rsyslog.conf]
   register: hyperi_audit_workdir
   changed_when: false
+  check_mode: false
   failed_when: hyperi_audit_workdir.rc > 1
   when: hyperi_audit_rsyslog_legacy | bool
 
@@ -59,6 +61,7 @@
     argv: [rsyslogd, -N1]
   register: hyperi_audit_rsyslog_check
   changed_when: false
+  check_mode: false
   failed_when: >-
     hyperi_audit_rsyslog_check.rc != 0
     and (hyperi_audit_rsyslog_check.stdout ~ hyperi_audit_rsyslog_check.stderr) is search('(?i)error')

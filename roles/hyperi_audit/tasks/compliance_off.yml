@@ -1,0 +1,32 @@
+---
+- name: Look for an installed TLS check
+  ansible.builtin.stat:
+    path: /etc/systemd/system/hyperi-tls.timer
+  register: hyperi_audit_compliance_found
+
+- name: Remove the TLS check
+  when: hyperi_audit_compliance_found.stat.exists
+  block:
+    - name: Stop the timer
+      ansible.builtin.systemd:
+        name: hyperi-tls.timer
+        enabled: false
+        state: stopped
+      when: hyperi_audit_start_services | bool
+
+    # The records and the account stay, as rsyslog may still have some to send.
+    - name: Remove the check's files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/hyperi-tls.timer
+        - /etc/systemd/system/hyperi-tls.service
+        - /opt/hyperi-tls
+        - /etc/hyperi-tls
+        - /var/lib/hyperi-tls
+
+    - name: Reload systemd without the units
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: hyperi_audit_start_services | bool

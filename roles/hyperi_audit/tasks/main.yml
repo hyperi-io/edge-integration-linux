@@ -8,6 +8,14 @@
     - name: Install rsyslog, auditd and the transport modules
       ansible.builtin.import_tasks: install.yml
 
+    - name: Install the TLS check
+      ansible.builtin.import_tasks: compliance.yml
+      when: hyperi_audit_compliance_on | bool
+
+    - name: Remove the TLS check where it is off
+      ansible.builtin.import_tasks: compliance_off.yml
+      when: not hyperi_audit_compliance_on | bool
+
     - name: Configure the rsyslog forwarder
       ansible.builtin.import_tasks: rsyslog.yml
       when: hyperi_audit_forward | bool

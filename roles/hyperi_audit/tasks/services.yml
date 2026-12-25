@@ -4,6 +4,7 @@
     argv: [ps, -p, "1", -o, comm=]
   register: hyperi_audit_init
   changed_when: false
+  check_mode: false
 
 - name: Enable rsyslog and auditd at boot
   ansible.builtin.service:
@@ -27,6 +28,7 @@
     label: "{{ item.key }}"
   register: hyperi_audit_config_sums
   changed_when: false
+  check_mode: false
   failed_when: false
 
 - name: Read the fingerprints last applied
@@ -54,4 +56,11 @@
 
 - name: Restart the services whose config changed
   ansible.builtin.include_tasks: restart.yml
-  when: hyperi_audit_restart_auditd | bool or hyperi_audit_restart_rsyslog | bool
+  when:
+    - hyperi_audit_restart_auditd | bool or hyperi_audit_restart_rsyslog | bool
+    - not ansible_check_mode
+
+- name: Say what a real run would restart
+  ansible.builtin.debug:
+    msg: "A real run would restart auditd: {{ hyperi_audit_restart_auditd }}, rsyslog: {{ hyperi_audit_restart_rsyslog }}"
+  when: ansible_check_mode

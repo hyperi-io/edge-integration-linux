@@ -4,6 +4,7 @@
     argv: [semanage, port, -l]
   register: hyperi_audit_seports
   changed_when: false
+  check_mode: false
 
 # A port already labelled any type is left alone: relabelling 6514 away from
 # syslog_tls_port_t would change policy for everything else using it.
@@ -21,9 +22,13 @@
     argv: [semodule, -l]
   register: hyperi_audit_semodules
   changed_when: false
+  check_mode: false
 
 - name: Build and load the audit log read policy
-  when: hyperi_audit_semodules.stdout is not search('(?m)^rsyslog_read_audit_logs(\\s|$)')
+  when:
+    - hyperi_audit_semodules.stdout is not search('(?m)^rsyslog_read_audit_logs(\\s|$)')
+    # Each step needs the build directory, which a dry run doesn't create.
+    - not ansible_check_mode
   block:
     - name: Check for the SELinux policy build tooling
       ansible.builtin.stat:

@@ -1,0 +1,48 @@
+# Source: edge-integration-linux, roles/hyperi_audit. License: Apache-2.0.
+[Unit]
+Description=Report this host's TLS compliance
+Documentation=https://hyperi.io/open-source/edge-integration-linux/
+# hyperi-agent makes the same report where it runs. The second path is cgroup v1's.
+ConditionPathExists=!/sys/fs/cgroup/system.slice/hyperi-agent.service
+ConditionPathExists=!/sys/fs/cgroup/systemd/system.slice/hyperi-agent.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/hyperi-tls/hyperi_tls_check.py
+User=hyperi-tls
+Group=hyperi-tls
+UMask=0027
+StateDirectory=hyperi-tls
+StateDirectoryMode=0700
+LogsDirectory=hyperi-tls
+LogsDirectoryMode=0750
+
+# It prints only when it can't run. The name keeps clear of the records' own tag.
+SyslogIdentifier=hyperi-compliance
+SyslogLevel=err
+
+TimeoutStartSec=60
+MemoryMax=256M
+TasksMax=8
+LimitCORE=0
+Nice=10
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM

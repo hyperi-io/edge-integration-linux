@@ -30,6 +30,7 @@
     argv: [rsyslogd, -v]
   register: hyperi_audit_rsyslogd_v
   changed_when: false
+  check_mode: false
 
 # ausearch, not auditctl: auditctl needs CAP_AUDIT_CONTROL even to print its version.
 - name: Read the auditd version
@@ -37,6 +38,7 @@
     argv: [ausearch, -v]
   register: hyperi_audit_auditctl_v
   changed_when: false
+  check_mode: false
 
 - name: Record the versions
   ansible.builtin.set_fact:
@@ -46,8 +48,8 @@
 - name: Fail when a version could not be read
   ansible.builtin.assert:
     that:
-      - hyperi_audit_rsyslog_version | length > 0
-      - hyperi_audit_auditd_version | length > 0
+      - hyperi_audit_rsyslog_version | default('', true) | length > 0
+      - hyperi_audit_auditd_version | default('', true) | length > 0
     fail_msg: >-
       could not parse versions from `rsyslogd -v` ({{ hyperi_audit_rsyslogd_v.stdout_lines | first | default('') }})
       or `ausearch -v` ({{ hyperi_audit_auditctl_v.stdout_lines | first | default('') }})

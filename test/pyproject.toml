@@ -41,9 +41,13 @@ convention = "google"
 [tool.pytest.ini_options]
 addopts = "-ra -v"
 testpaths = ["."]
+pythonpath = ["../roles/hyperi_audit/files/hyperi_tls"]
 python_files = ["test_*.py"]
 norecursedirs = ["collections", ".venv", "images", "receiver"]
 markers = [
     "eol: end-of-life distro target, run as a best-effort CI job",
     "kernel: loads audit rules into the host kernel (HYPERI_AUDIT_KERNEL_TESTS=1)",
 ]
+
+[tool.ty.environment]
+extra-paths = ["../roles/hyperi_audit/files/hyperi_tls"]
