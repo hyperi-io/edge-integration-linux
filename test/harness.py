@@ -360,7 +360,7 @@ def assert_delivered_once(
         timeout: Seconds to wait for the first copy.
         interval: Seconds between polls.
         settle: Seconds to wait after the first copy before counting.
-        tag: What the line must carry, the syslog tag among it.
+        tag: Text the line must have, by default the audit stream's tag.
 
     Returns:
         The line, after the listener's name.
@@ -369,10 +369,11 @@ def assert_delivered_once(
     while time.monotonic() < deadline and marker_text not in receiver_log():
         time.sleep(interval)
     time.sleep(settle)
-    lines = [x for x in receiver_log().splitlines() if marker_text in x]
+    received = receiver_log().splitlines()
+    lines = [x for x in received if marker_text in x]
     assert len(lines) == 1, (
         f"marker {marker_text} arrived {len(lines)} times, expected exactly 1\n"
-        + "\n".join(lines)
+        + "\n".join(lines or ["the last lines received:", *received[-10:]])
     )
     assert lines[0].startswith(f"{listener} "), (
         f"marker arrived on the wrong listener, expected {listener}: {lines[0]}"
