@@ -87,6 +87,7 @@
     - {path: /opt/hyperi-tls, owner: root, group: root, mode: "0755"}
     - {path: /opt/hyperi-tls/compliance, owner: root, group: root, mode: "0755"}
     - {path: /etc/hyperi-tls, owner: root, group: root, mode: "0755"}
+    - {path: /etc/tmpfiles.d, owner: root, group: root, mode: "0755"}
     - {path: /var/log/hyperi-tls, owner: root, group: hyperi-tls, mode: "0750"}
     - {path: /var/lib/hyperi-tls, owner: hyperi-tls, group: hyperi-tls, mode: "0700"}
   loop_control:
@@ -101,7 +102,9 @@
     hyperi_audit_release: >-
       {{ (lookup('ansible.builtin.file', role_path ~ '/../../CHANGELOG.md')
           | regex_findall('(?m)^#+ \[?([0-9]+\.[0-9]+\.[0-9]+)'))[0] }}
-    hyperi_audit_compliance_settings: "{{ {'version': hyperi_audit_release, 'profile': hyperi_audit_compliance_profile} | to_nice_json }}\n"
+    hyperi_audit_compliance_settings:
+      version: "{{ hyperi_audit_release }}"
+      profile: "{{ hyperi_audit_compliance_profile }}"
   block:
     # The account can write this file and can't replace it.
     - name: Create the records file
@@ -109,6 +112,11 @@
         content: ""
         dest: /var/log/hyperi-tls/records.ndjson
         force: false
+        mode: "0640"
+
+    - name: Give the records file to the check's account
+      ansible.builtin.file:
+        path: /var/log/hyperi-tls/records.ndjson
         owner: hyperi-tls
         group: hyperi-tls
         mode: "0640"
@@ -134,25 +142,31 @@
     - name: Check the profile can be used
       ansible.builtin.command:
         argv: [runuser, -u, hyperi-tls, --, /usr/bin/python3, -I, -B, /opt/hyperi-tls/hyperi_tls_check.py, --check-profile]
-        stdin: "{{ hyperi_audit_compliance_settings }}"
+        # Ansible before 2.19 turns JSON text back into a mapping unless the filter is here.
+        stdin: "{{ hyperi_audit_compliance_settings | to_nice_json }}"
       changed_when: false
 
     - name: Write the check's config
       ansible.builtin.copy:
-        content: "{{ hyperi_audit_compliance_settings }}"
+        content: "{{ hyperi_audit_compliance_settings | to_nice_json }}"
         dest: /etc/hyperi-tls/config.json
         owner: root
         group: root
         mode: "0644"
       register: hyperi_audit_compliance_config
 
-    - name: Have logrotate rotate the records
+    - name: Have the host rotate the records, and put them back after a boot without them
       ansible.builtin.copy:
-        src: hyperi-tls.logrotate
-        dest: /etc/logrotate.d/hyperi-tls
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
         owner: root
         group: root
         mode: "0644"
+      loop:
+        - {src: hyperi-tls.logrotate, dest: /etc/logrotate.d/hyperi-tls}
+        - {src: hyperi-tls.tmpfiles, dest: /etc/tmpfiles.d/hyperi-tls.conf}
+      loop_control:
+        label: "{{ item.dest }}"
 
     - name: Write the check's service and timer
       ansible.builtin.copy:
@@ -164,15 +178,23 @@
       loop: [hyperi-tls.service, hyperi-tls.timer]
       register: hyperi_audit_compliance_units
 
-    # A restarted timer is past its boot delay, so it runs the changed check soon after.
     - name: Start the timer
       ansible.builtin.systemd:
         name: hyperi-tls.timer
         enabled: true
-        state: >-
-          {{ 'restarted' if hyperi_audit_compliance_program is changed or hyperi_audit_compliance_config is changed
-             or hyperi_audit_compliance_units is changed else 'started' }}
+        state: "{{ 'restarted' if hyperi_audit_compliance_units is changed else 'started' }}"
         daemon_reload: true
       when:
         - hyperi_audit_start_services | bool
+        - not (ansible_check_mode and hyperi_audit_compliance_units is changed)
+
+    # The next hour can be 70 minutes away.
+    - name: Run the changed check now
+      ansible.builtin.systemd:
+        name: hyperi-tls.service
+        state: started
+        no_block: true
+      when:
+        - hyperi_audit_start_services | bool
+        - hyperi_audit_compliance_program is changed or hyperi_audit_compliance_config is changed or hyperi_audit_compliance_units is changed
         - not (ansible_check_mode and hyperi_audit_compliance_units is changed)

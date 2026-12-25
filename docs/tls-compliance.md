@@ -7,7 +7,7 @@ hyperi_audit_compliance: true
 hyperi_audit_compliance_profile: cnsa2
 ```
 
-The host needs systemd 239 or later, rsyslog 8 or later and python3 3.6 or later, or the deploy fails and says which is missing. Every current distro in [supported distributions](supported-distros.md) has them, and the end-of-life ones aren't tested with it.
+The host needs systemd 239 or later, rsyslog 8 or later and python3 3.6 or later, or the deploy fails and says which is missing. Every current distro in [supported distributions](supported-distros.md) has them, and Ubuntu 20.04 is the only end-of-life one tested with it.
 
 Expect failures at first. No current distro meets `cnsa2` with its stock settings, as each still offers older versions, ciphers and groups for compatibility. The settings are in `openssl.cnf`, GnuTLS's `/etc/gnutls/config` and, on Red Hat's family, the system crypto policy.
 
@@ -29,7 +29,7 @@ A host with two OpenSSLs reports the worse result of the two for each check. ope
 
 They leave on the syslog port, over the transport you chose, tagged `hyperi-tls`. The body is one JSON object, an OCSF Compliance Finding, described in [record.schema.json](../roles/hyperi_audit/files/compliance/schema/record.schema.json). `compliance.status_id` holds the result: 1 pass, 2 warning, 3 fail, 0 unknown, 99 not applicable.
 
-The first scan runs within about 10 minutes of the deploy. To run one now and see it:
+A deploy that installs or changes the check also runs it. To run it yourself and see the summary:
 
 ```sh
 sudo systemctl start hyperi-tls.service
@@ -81,6 +81,6 @@ Any local user can write a syslog line under any tag. With the check on, the for
 
 A host that relays syslog for others drops their `hyperi-tls` lines too. Leave the check off there, or have those hosts send straight to the receiver.
 
-That user can also open their own connection to the receiver and send any line they like. `syslog-tls` with `hyperi_audit_tls_mode: mutual` closes that, as long as the receiver demands a client certificate and root alone can read the key ([transport](transport.md)). A root user on the host can still write what they like, and the audit rules on those four folders record it.
+A local user can also open their own connection to the receiver and send any line they like. `syslog-tls` with `hyperi_audit_tls_mode: mutual` closes that, as long as the receiver demands a client certificate and root alone can read the key ([transport](transport.md)). A root user on the host can still write what they like, and the audit rules on those four folders record it.
 
 On a host whose audit rules an earlier run locked, those audit rules load at the next reboot.

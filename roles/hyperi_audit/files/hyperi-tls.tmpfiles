@@ -1,0 +1,4 @@
+# Source: edge-integration-linux, roles/hyperi_audit. License: Apache-2.0.
+# Puts these back at boot on a host that keeps /var/log in memory.
+d /var/log/hyperi-tls 0750 root hyperi-tls -
+f /var/log/hyperi-tls/records.ndjson 0640 hyperi-tls hyperi-tls -

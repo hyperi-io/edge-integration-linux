@@ -421,6 +421,8 @@ def merge(base, more):
 
 def _check_profile(doc, rule):
     """Raise a ProfileError that names the first mistake in the profile."""
+    if not isinstance(doc, dict):
+        raise ProfileError("the profile is not valid")
     known = rule["properties"]
     odd = sorted(str(key) for key in doc if key not in known)
     if odd:
@@ -892,6 +894,7 @@ def run_scan(case, shared, schemas):
         else:
             checks = {check["id"]: check for check in shared["checks"]["checks"]}
     except (ProfileError, ChecksError) as e:
+        doc = doc if isinstance(doc, dict) else {}
         return [_refused(case, doc, title, start, counts, e)], before
     reference = {
         "name": profile.name,

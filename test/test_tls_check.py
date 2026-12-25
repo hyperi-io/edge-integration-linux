@@ -76,11 +76,12 @@ def test_a_hello_with_no_extensions_names_its_highest_version() -> None:
     }
 
 
+@pytest.mark.parametrize("gone", [1, 4], ids=["in-a-list", "in-a-header"])
 def test_a_hello_cut_short_is_an_error_for_every_check(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, gone: int
 ) -> None:
     monkeypatch.setattr(check, "load", lambda _: object())
-    cut = client_hello([0x1302], {43: b"\x02\x03\x04"})[:-4]
+    cut = client_hello([0x1302], {43: b"\x02\x03\x04"})[:-gone]
     facts = check.ask(
         "os-openssl",
         "libssl.so.3",
@@ -92,17 +93,18 @@ def test_a_hello_cut_short_is_an_error_for_every_check(
 
 
 def test_this_host_s_libraries_say_what_they_offer() -> None:
-    own = {"groups": {"P-256": {"code": "0x0017"}}}
+    own = {"groups": {"P-521": {"code": "0x0019"}, "secp256r1": {"code": "0x0017"}}}
     facts = {
         (fact["target"]["id"], fact["check"]): fact
-        for fact in check.read_facts(SHARED, {"names": own})
+        for fact in check.read_facts(SHARED, own)
     }
     assert not [fact for fact in facts.values() if "unreadable" in fact]
-    for library in ("os-openssl", "os-gnutls"):
+    has_gnutls = check.load("libgnutls.so.30") is not None
+    for library in ("os-openssl", "os-gnutls") if has_gnutls else ("os-openssl",):
         assert "0x0304" in facts[library, "tls.versions"]["values"]
         assert "0x1302" in facts[library, "tls.ciphers"]["values"]
     can = facts["os-openssl", "tls.groups"]["available"]
-    assert {"x25519", "secp384r1", "P-256"} <= set(can)
+    assert {"x25519", "secp256r1", "P-521"} <= set(can)
     assert "ed25519" in facts["os-openssl", "tls.signatures"]["available"]
 
 
@@ -187,9 +189,20 @@ def test_a_scan_writes_its_records_then_its_state(
     config["profile"] = "cnsa2-strict"
     assert scan()[-1]["report"]["reason"] == "start"
 
+    # A mistake in the config is the judge's to name, whatever it is.
+    for profile in ({"schema": 1, "name": "a", "version": "1", "names": []}, 7):
+        config["profile"] = profile
+        (wrong,) = scan()
+        assert wrong["compliance"]["status_code"] == "profile_error"
+
+    config["profile"] = "cnsa2"
     state = (host / "STATE").read_text(encoding="utf-8")
-    (host / "RECORDS").unlink()
-    with pytest.raises(FileNotFoundError):
+
+    def full_disk(_records: list) -> None:
+        raise OSError("no space left")
+
+    monkeypatch.setattr(check, "write_records", full_disk)
+    with pytest.raises(OSError, match="no space left"):
         check.scan(judge, SHARED, schemas, config)
     assert (host / "STATE").read_text(encoding="utf-8") == state
 
@@ -211,7 +224,7 @@ def test_the_product_record_is_the_contract_s_example(start: bool) -> None:
     ("text", "name"),
     [
         ("web1.example\n", "web1.example"),
-        ("\n# a comment\n  web1  \nweb2\n", "web1"),
+        ("\n # a comment\n  web1 # web\nweb2\n", "web1"),
         ("", None),
         ("localhost\n", None),
         ("Localhost.localdomain\n", None),
@@ -363,7 +376,7 @@ def test_a_config_brings_each_file_it_includes(
     policy.write_text(f"  .include = {tmp_path}/openssl.cnf\n", encoding="utf-8")
     main = tmp_path / "openssl.cnf"
     main.write_text(
-        f".include {policy}\n.include {folder}\n.include {tmp_path}/none\n",
+        f".include {policy}\n.include {str(folder)[1:]}\n.include {tmp_path}/none\n",
         encoding="utf-8",
     )
     looked_at: list[str] = []
@@ -379,12 +392,18 @@ def test_a_config_brings_each_file_it_includes(
     with pytest.raises(check.Unreadable, match="untrusted"):
         check.check_config(str(main))
 
-    def denied(path: str) -> None:
-        raise PermissionError(path)
-
-    monkeypatch.setattr(check, "untrusted_part", denied)
-    with pytest.raises(check.Unreadable, match="permission_denied"):
+    monkeypatch.setattr(check, "untrusted_part", lambda _: None)
+    (folder / "pipe").unlink()
+    monkeypatch.setattr(check, "MAX_INCLUDES", 3)
+    with pytest.raises(check.Unreadable, match="too_large"):
         check.check_config(str(main))
+
+    # Not even its name can be looked up.
+    folder.chmod(0)
+    policy.write_text(f".include {folder}/a.cnf\n", encoding="utf-8")
+    with pytest.raises(check.Unreadable, match="permission_denied"):
+        check.check_config(str(policy))
+    folder.chmod(0o700)
 
 
 def test_a_state_that_is_not_json_counts_as_none(

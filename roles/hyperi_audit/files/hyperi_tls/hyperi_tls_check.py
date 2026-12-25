@@ -25,6 +25,7 @@ STATE = "/var/lib/hyperi-tls/state.json"
 RECORDS = "/var/log/hyperi-tls/records.ndjson"
 UNITS = "/etc/systemd/system/hyperi-tls.*"
 MAX_CONFIG = 4 * 1024 * 1024
+MAX_INCLUDES = 256
 INTERVAL_SECS = 3600
 
 NAME = "edge-integration-linux"
@@ -115,22 +116,28 @@ def check_config(path):
     """Raise Unreadable unless root alone can write a config and all it includes.
 
     Each file is looked at before it is opened. OpenSSL's `.include` names a file
-    or a folder.
+    or a folder, from the working folder, which is / in a unit.
     """
-    todo, seen = [path], set()
+    todo, seen = [path] if path else [], set()
     try:
-        while todo and len(seen) < 64:
-            path = todo.pop()
-            if path in seen or not os.path.exists(path):
+        while todo:
+            path = os.path.join("/", todo.pop())
+            if path in seen:
                 continue
             seen.add(path)
+            if len(seen) > MAX_INCLUDES:
+                raise Unreadable("too_large")
+            try:
+                mode = os.stat(path).st_mode
+            except (FileNotFoundError, NotADirectoryError):
+                continue
             if untrusted_part(path):
                 raise Unreadable("untrusted")
-            if os.path.isdir(path):
+            if stat.S_ISDIR(mode):
                 todo += [os.path.join(path, name) for name in os.listdir(path)]
                 continue
             text = read_text(path)
-            todo += re.findall(r"^\s*\.include\s*=?\s*(/\S+)", text, re.MULTILINE)
+            todo += re.findall(r"^\s*\.include\s*=?\s*([^\s=]\S*)", text, re.MULTILINE)
     except PermissionError:
         raise Unreadable("permission_denied") from None
 
@@ -158,6 +165,8 @@ def read_hello(hello):
     found = {}
     while at < end:
         kind, size = struct.unpack_from("!HH", body, at)
+        if at + 4 + size > len(body):
+            raise struct.error("the hello is cut short")
         found[kind] = body[at + 4 : at + 4 + size]
         at += 4 + size
     # Without the extension a client names its highest version alone.
@@ -287,10 +296,12 @@ def load(soname):
     """Return a library from a folder root alone can write, or None without one."""
     for folder in LIBRARIES:
         path = os.path.join(folder, soname)
+        if not os.path.exists(path):
+            continue
+        if untrusted_part(path):
+            raise Unreadable("untrusted")
         # On a 64-bit EL host /usr/lib holds the 32-bit libraries.
-        if os.path.exists(path) and native(path):
-            if untrusted_part(path):
-                raise Unreadable("untrusted")
+        if native(path):
             return ctypes.CDLL(path)
     return None
 
@@ -328,17 +339,16 @@ def unread(target, why):
     ]
 
 
-def read_facts(shared, profile):
+def read_facts(shared, added):
     """Return the facts on every TLS library the host has.
 
     Args:
         shared: compliance/compliance.json.
-        profile: The profile, as a mapping with names of its own can add some to
-            what each library is asked for.
+        added: Names the profile adds to what each library is asked for. The
+            contract's own come first, as they do in the judge.
     """
-    added = profile.get("names", {}) if isinstance(profile, dict) else {}
     names = {
-        key: dict(shared["names"][key], **added.get(key, {}))
+        key: dict(added.get(key, {}), **shared["names"][key])
         for key in ("groups", "signatures")
     }
     facts = []
@@ -375,8 +385,9 @@ def host_name():
     """Return the name set on this host, not one the network gave it."""
     lines = []
     with contextlib.suppress(OSError):
-        lines = [line.strip() for line in read_text("/etc/hostname").splitlines()]
-    name = next((line for line in lines if line and not line.startswith("#")), "")
+        lines = read_text("/etc/hostname").splitlines()
+    words = [line.split() for line in lines if not line.lstrip().startswith("#")]
+    name = next((word[0] for word in words if word), "")
     # systemd too takes a localhost name as none set.
     none = not name or re.search(r"(^|\.)localhost(\.localdomain)?\Z", name.lower())
     return os.uname().nodename if none else name
@@ -548,8 +559,15 @@ def about_scan(version):
     }
 
 
+def wait_a_second():
+    """Wait until no record has this second's time, as a check has one a second."""
+    if os.path.getmtime(RECORDS) > time.time() - 1:
+        time.sleep(1)
+
+
 def refuse(code, detail):
     """Send the one record that says what stopped the check."""
+    wait_a_second()
     # The version is in a file that can be the one someone else can write.
     version = "unknown"
     if not refusal([CONFIG]):
@@ -593,21 +611,25 @@ def check_profile(judge, shared, schemas, config):
 
 def scan(judge, shared, schemas, config):
     """Run one scan and write its records, then its state."""
+    wait_a_second()
     before = last_state()
-    # Two scans a full second apart never give one check two records with one time.
-    if before and os.path.getmtime(STATE) > time.time() - 1:
-        time.sleep(1)
     code = sorted(glob.glob(os.path.join(PROGRAM, "*.py")))
     data = sorted(glob.glob(os.path.join(PROGRAM, "compliance", "*.json")))
     # The kernel refuses a read of /proc/sys with a buffer of megabytes.
     boot = read_text("/proc/sys/kernel/random/boot_id", 64).strip()
+    profile, added = config["profile"], {}
+    if isinstance(profile, dict):
+        # The judge names the mistake in the summary.
+        with contextlib.suppress(judge.ProfileError):
+            judge.load_profile(profile, shared, schemas["profile"])
+            added = profile.get("names", {})
     case = {
         # A changed program or config is a new start, as a boot is.
         "boot": f"{boot}.{digest([*code, *data, CONFIG])[:16]}",
         "checker_hash": digest(code),
-        "profile": config["profile"],
+        "profile": profile,
         "state": before,
-        "facts": read_facts(shared, config["profile"]),
+        "facts": read_facts(shared, added),
     }
     case.update(about_scan(config["version"]))
     records, state = judge.run_scan(case, shared, schemas)
@@ -647,8 +669,6 @@ def main(argv):
     try:
         scan(*load_contract(), json.loads(read_text(CONFIG)))
     except Exception as e:
-        # The records can be out already, and no two summaries have one time.
-        time.sleep(1)
         refuse("error", f"the check stopped on an error ({type(e).__name__})")
         raise
     return 0

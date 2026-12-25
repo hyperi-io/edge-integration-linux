@@ -21,6 +21,7 @@
     - /etc/systemd/system/hyperi-tls.timer
     - /etc/systemd/system/hyperi-tls.service
     - /etc/logrotate.d/hyperi-tls
+    - /etc/tmpfiles.d/hyperi-tls.conf
     - /opt/hyperi-tls
     - /etc/hyperi-tls
     - /var/lib/hyperi-tls

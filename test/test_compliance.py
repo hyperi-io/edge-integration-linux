@@ -15,9 +15,13 @@ SITE_PROFILE = {
 }
 INSTALLED = (
     "ls -d /opt/hyperi-tls /etc/hyperi-tls /var/lib/hyperi-tls"
-    " /etc/logrotate.d/hyperi-tls /etc/systemd/system/hyperi-tls.* 2>/dev/null"
+    " /etc/logrotate.d/hyperi-tls /etc/tmpfiles.d/hyperi-tls.conf"
+    " /etc/systemd/system/hyperi-tls.* 2>/dev/null"
 )
-LEFT = "getent passwd hyperi-tls; ls -d /var/log/hyperi-tls 2>/dev/null"
+LEFT = (
+    "getent passwd hyperi-tls; getent group hyperi-tls;"
+    " ls -d /var/log/hyperi-tls 2>/dev/null"
+)
 
 
 def assert_absent(name: str) -> None:

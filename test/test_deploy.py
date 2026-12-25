@@ -56,7 +56,7 @@ def scan() -> None:
     assert done.returncode == 0, said
 
 
-def deploy(compliance: bool = True) -> str:
+def deploy(compliance: bool = True, dry_run: bool = False) -> str:
     """Apply site.yml to this host, services included, and return the play's output."""
     variables = {
         "hyperi_audit_receiver_address": "127.0.0.1",
@@ -72,6 +72,7 @@ def deploy(compliance: bool = True) -> str:
             "../site.yml",
             "-e",
             json.dumps(variables),
+            *(["--check"] if dry_run else []),
         ],
         cwd=harness.HERE,
         env=harness.ansible_env(),
@@ -138,6 +139,9 @@ def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) 
     sudo("chmod", "go-w", "/opt")
     before = pid("rsyslog"), pid("auditd")
     assert before[0] != "0", "rsyslog has to run before the deploy"
+    deploy(dry_run=True)
+    assert (pid("rsyslog"), pid("auditd")) == before
+    assert not os.path.exists("/opt/hyperi-tls")
     said = deploy()
     assert "enabled 2" in sudo("auditctl", "-s")
     # The role counts the rules the kernel holds, and warns when some are missing.
@@ -154,20 +158,11 @@ def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) 
     assert json.loads(sudo("cat", STAMP)).keys() == {"auditd", "rsyslog"}
     assert sudo("systemctl", "is-active", TIMER).strip() == "active"
     assert sudo("systemctl", "is-enabled", TIMER).strip() == "enabled"
-
-
-def test_a_restarted_timer_runs_the_check_within_its_random_delay() -> None:
-    # A deploy that changes the check restarts the timer.
-    restarted = time.time()
-    sudo("systemctl", "restart", TIMER)
     hourly = sudo("systemctl", "show", "-p", "TimersCalendar", "--value", TIMER)
     assert "OnCalendar=*-*-* *:00:00" in hourly
-    listed = sudo("systemctl", "list-timers", TIMER, "--output=json", "--no-pager")
-    (timer,) = json.loads(listed)
-    # It runs at once on a host that has been up for longer than the delay.
-    soon = (timer["last"] or 0) / 1e6 > restarted - 1
-    assert soon or timer["next"] / 1e6 - restarted < 11 * 60
-    # The tests below start each scan themselves, once this one is over.
+    # The deploy runs the check. The tests below start each scan themselves, once
+    # that one is over.
+    wait_for(received, "by HyperI started")
     sudo("systemctl", "stop", TIMER)
     scan()
 
@@ -273,6 +268,13 @@ def test_rotation_loses_no_record(received: list[str]) -> None:
     # sudo logs the command above, which has the text of a record in it.
     pads = [line for line in received if ' hyperi-tls: {"pad":' in line]
     assert len(pads) == 2000
+
+
+def test_lost_records_come_back_at_boot() -> None:
+    sudo("rm", "-r", os.path.dirname(RECORDS))
+    sudo("systemd-tmpfiles", "--create", "/etc/tmpfiles.d/hyperi-tls.conf")
+    scan()
+    assert sudo("cat", RECORDS).strip()
 
 
 def test_the_check_stays_quiet_where_hyperi_agent_runs() -> None:

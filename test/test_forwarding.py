@@ -109,7 +109,8 @@ def assert_no_one_forges_a_record(distro: Mapping) -> None:
 def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
     harness.skip_if_foreign_arch(distro)
     marker = harness.marker(distro)
-    compliance = not distro.get("eol")
+    # The one end-of-life distro new enough for the check, and the old Ansible with it.
+    compliance = not distro.get("eol") or distro["id"] == "ubuntu-20.04"
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
