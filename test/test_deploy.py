@@ -192,7 +192,8 @@ def test_the_receiver_never_gets_a_forged_record(
 
 
 def test_a_tag_cannot_start_a_line_of_its_own(received: list[str]) -> None:
-    log_natively("a\n<133>Dec 25 14:00:00 web9", "hyperi-tls: NEW-LINE")
+    forged = "\n<133>Dec 25 14:00:00 web9"
+    log_natively(f"a{forged}", f"hyperi-tls: NEW-LINE{forged} hyperi-tls: {{}}")
     assert wait_for(received, "NEW-LINE").startswith("<13>")
     assert not [line for line in received if line.startswith("<133>Dec 25 14:00:00")]
 

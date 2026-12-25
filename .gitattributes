@@ -10,5 +10,6 @@
 /renovate.json   export-ignore
 /test            export-ignore
 /roles/hyperi_audit/files/compliance/cases    export-ignore
+/roles/hyperi_audit/files/compliance/config-cases export-ignore
 /roles/hyperi_audit/files/compliance/examples export-ignore
 /roles/hyperi_audit/files/hyperi_tls/ruff.toml export-ignore

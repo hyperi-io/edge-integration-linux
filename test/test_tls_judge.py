@@ -33,7 +33,7 @@ def test_case_gives_the_shared_records(path: Path) -> None:
 
 
 def test_there_are_cases() -> None:
-    assert len(CASES) == 71
+    assert len(CASES) == 75
 
 
 @pytest.mark.parametrize(
@@ -46,6 +46,7 @@ def test_there_are_cases() -> None:
         ({"b": 1}, {"type": "object", "additionalProperties": False}),
         ([], {"type": "array", "minItems": 1}),
         ("a", {"oneOf": [{"type": "string"}, {"enum": ["a"]}]}),
+        ("a", {"anyOf": [{"type": "integer"}, {"enum": ["b"]}]}),
         ("a", {"not": {"type": "string"}}),
     ],
     ids=[
@@ -56,6 +57,7 @@ def test_there_are_cases() -> None:
         "extra-key",
         "too-few",
         "two-of-one-of",
+        "none-of-any-of",
         "not",
     ],
 )

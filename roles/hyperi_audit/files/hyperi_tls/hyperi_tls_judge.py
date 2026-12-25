@@ -91,6 +91,7 @@ _KNOWN = {
     "$ref",
     "$schema",
     "additionalProperties",
+    "anyOf",
     "const",
     "default",
     "description",
@@ -189,6 +190,8 @@ def mistakes(value, rule, root, path=()):
     if "enum" in rule and not any(_same(value, option) for option in rule["enum"]):
         yield path
     if "not" in rule and fits(value, rule["not"], root):
+        yield path
+    if "anyOf" in rule and not any(fits(value, r, root) for r in rule["anyOf"]):
         yield path
     if "oneOf" in rule and sum(fits(value, r, root) for r in rule["oneOf"]) != 1:
         yield path
@@ -754,7 +757,7 @@ class Scan:
             },
         }
 
-    def check(self, check, target, method, reason, verdict, lost=False):
+    def check(self, check, target, method, reason, verdict, severity=1):
         """Return the record of one check on one target.
 
         Args:
@@ -763,15 +766,11 @@ class Scan:
             method: Where the value came from.
             reason: Why the record is sent.
             verdict: What the check found.
-            lost: Whether the last scan could still tell, which makes an unknown
-                matter as much as a failure.
+            severity: How much it matters.
 
         Returns:
             The record.
         """
-        failed = SEVERITY[check.get("severity", "high")]
-        unsure = failed if lost else 2
-        severity = {FAIL: failed, WARN: 2, UNKNOWN: unsure}.get(verdict.result, 1)
         says = SAYS[verdict.result]
         if verdict.code == "removed":
             says = "{target}, {title}: is no longer checked"
@@ -797,17 +796,25 @@ class Scan:
         }
         return out
 
-    def summary(self, title, start, verdict, counts, said):
-        """Return the record that closes the scan."""
+    def summary(self, title, start, verdict, counts, said, severity=4):
+        """Return the record that closes the scan, or says why there was none."""
         uid = self.uid("summary", self.case["set"] + ".summary")
-        severity = {PASS: 1, OTHER: 1, FAIL: 4}.get(verdict.result, 2)
-        if verdict.code in (ProfileError.code, ChecksError.code):
-            severity = 4
         reason = "start" if start else "interval"
         out = self.record(uid, title + " summary", reason, verdict, severity, said)
         out["report"]["interval_secs"] = self.case["interval_secs"]
         out["report"].update(counts)
         return out
+
+
+def matters(check, verdict, lost):
+    """Return the severity of a verdict.
+
+    An unknown the last scan could still tell matters as much as a failure. A
+    not_set doesn't, as an OS update can give it on every host at once.
+    """
+    failed = SEVERITY[check.get("severity", "high")]
+    unsure = failed if lost and verdict.code != "not_set" else 2
+    return {FAIL: failed, WARN: 2, UNKNOWN: unsure}.get(verdict.result, 1)
 
 
 def judge_all(case, checks, profile, names, today):
@@ -883,7 +890,7 @@ def run_scan(case, shared, schemas):
     scan = Scan(case, reference)
     old = before["results"] if before else {}
     daily = not start and now - parse_time(before["full"]) >= FULL_EVERY
-    sent, results, worst = [], {}, OTHER
+    sent, results, worst, top = [], {}, OTHER, 1
     for fact, check, verdict in judge_all(case, checks, profile, names, now.date()):
         target = fact["target"]
         counts["checks"] += 1
@@ -899,16 +906,16 @@ def run_scan(case, shared, schemas):
         }
         results[row] = result
         was = old.get(row, {})
+        severity = matters(check, verdict, was.get("status_id", 0) != 0)
+        top = max(top, severity)
         reason = "start" if start else "daily" if daily else ""
         if not start and any(
             was.get(key) != result[key] for key in ("status_id", "status_code", "seen")
         ):
             reason = "change"
         if reason:
-            lost = was.get("status_id", 0) != 0
-            sent.append(
-                scan.check(check, target, fact["method"], reason, verdict, lost)
-            )
+            method = fact["method"]
+            sent.append(scan.check(check, target, method, reason, verdict, severity))
     for row, was in old.items():
         if row not in results:
             target_id, check_id = row.split("/")
@@ -923,7 +930,7 @@ def run_scan(case, shared, schemas):
         "{unreadable} could not be checked, {not_in_use} not applicable"
     ).format(about=about, **counts)
     closing = Verdict(worst, {PASS: "met", OTHER: "none_apply"}.get(worst, worst))
-    sent.append(scan.summary(title, start, closing, counts, said))
+    sent.append(scan.summary(title, start, closing, counts, said, top))
     full = sent[-1]["time"] if start or daily else before["full"]
     state = {"schema": 1, "boot": case["boot"], "full": full, "results": results}
     return sent, state
