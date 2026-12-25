@@ -9,17 +9,17 @@
   receiver is unreachable, and survive an rsyslog restart.
 #}
 {% macro queue(name) %}queue.type="LinkedList" queue.size="10000" queue.filename="{{ name }}" queue.maxDiskSpace="1g" queue.saveOnShutdown="on" action.resumeRetryCount="-1"{% endmacro %}
-{% macro fwd(port, name) -%}
+{% macro fwd(port, name, template='') -%}
 {% if transport in ['relp', 'relp-tls'] -%}
 action(type="omrelp" target="{{ hyperi_audit_receiver_address }}" port="{{ port }}"
 {%- if transport == 'relp-tls' %} tls="on"
 {%- if mode == 'mutual' %} tls.authMode="name" tls.caCert="{{ hyperi_audit_tls_ca_file }}" tls.myCert="{{ hyperi_audit_tls_client_cert }}" tls.myPrivKey="{{ hyperi_audit_tls_client_key }}" tls.permittedPeer="{{ hyperi_audit_tls_peer }}"{% endif %}
-{%- endif %} {{ queue(name) }})
+{%- endif %}{{ template }} {{ queue(name) }})
 {%- else -%}
 action(type="omfwd" target="{{ hyperi_audit_receiver_address }}" port="{{ port }}" protocol="tcp"
 {%- if transport == 'syslog-tls' %} StreamDriver="gtls" StreamDriverMode="1" StreamDriverAuthMode="{{ auth }}"
 {%- if mode != 'anon' %} StreamDriverPermittedPeers="{{ hyperi_audit_tls_peer }}"{% endif %}
-{%- endif %} {{ queue(name) }})
+{%- endif %}{{ template }} {{ queue(name) }})
 {%- endif %}
 {%- endmacro %}
 {% if transport == 'syslog-tls' %}
@@ -39,14 +39,17 @@ global(
 module(load="omrelp")
 {% endif %}
 
+# Any local user picks their own tag, and a newline in one would start a second
+# line at the receiver. This is rsyslog's default format with the tag escaped.
+template(name="hyperi_syslog" type="string" string="<%PRI%>%TIMESTAMP{{ ':::date-rfc3339' if transport in ['relp', 'relp-tls'] else '' }}% %HOSTNAME% %syslogtag:1:32:escape-cc%%msg:::sp-if-no-1st-sp%%msg%")
 {% if hyperi_audit_compliance_on | bool %}
-# Any local user can log a line under any tag, so one that claims the TLS
-# check's tag stays on this host. The receiver knows its records by that tag.
-if not ($syslogtag startswith_i "hyperi-tls") then {
-  {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog') }}
+# The receiver knows the TLS check's records by their tag, so a line that starts
+# with it, after any space or symbol a receiver may skip, stays on this host.
+if not re_match(tolower($syslogtag & $msg), "^[^a-z]*hyperi-tls") then {
+  {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog', ' template="hyperi_syslog"') }}
 }
 {% else %}
-*.* {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog') }}
+*.* {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog', ' template="hyperi_syslog"') }}
 {% endif %}
 
 # The audit stream has its own ruleset, so its lines never reach the *.* action.

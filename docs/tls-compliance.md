@@ -75,6 +75,8 @@ The records file moves aside at 1 MiB, and one old file is kept. If rsyslog is s
 
 ## Trusting the records
 
-Any local user can write a syslog line under any tag. The forwarder keeps lines that claim the tag `hyperi-tls` on the host, so at the receiver that tag means the records file. A root user on the host can still write what they like, and the audit rules on those four folders record it.
+Any local user can write a syslog line under any tag. The forwarder keeps lines that claim the tag `hyperi-tls` on the host, so in what rsyslog sends, that tag means the records file.
+
+That user can also open their own connection to the receiver and send any line they like. `syslog-tls` with `hyperi_audit_tls_mode: mutual` closes that, as long as the receiver demands a client certificate and root alone can read the key ([transport](transport.md)). A root user on the host can still write what they like, and the audit rules on those four folders record it.
 
 On a host whose audit rules an earlier run locked, those audit rules load at the next reboot.

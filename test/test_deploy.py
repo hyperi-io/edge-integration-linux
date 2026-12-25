@@ -7,7 +7,9 @@ The tests run in order, each on the host the one before left.
 
 import json
 import os
+import socket
 import socketserver
+import struct
 import threading
 import time
 from collections.abc import Iterator
@@ -100,8 +102,20 @@ def wait_for(lines: list[str], text: str, timeout: int = 60) -> str:
     raise AssertionError(f"{text} never arrived, last of {len(lines)}: {lines[-3:]}")
 
 
+def log_natively(tag: str, message: str) -> None:
+    """Log to journald as this user, in the protocol that takes any byte in a tag."""
+    entry = b"PRIORITY=5\n"
+    for key, value in (("SYSLOG_IDENTIFIER", tag), ("MESSAGE", message)):
+        data = value.encode()
+        entry += key.encode() + b"\n" + struct.pack("<Q", len(data)) + data + b"\n"
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as journal:
+        journal.sendto(entry, "/run/systemd/journal/socket")
+
+
 def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) -> None:
     assert "enabled 2" not in sudo("auditctl", "-s"), "the kernel is already locked"
+    # GitHub's runners let every account write /opt, and the check refuses that.
+    sudo("chmod", "go-w", "/opt")
     before = rsyslog_pid()
     deploy()
     assert "enabled 2" in sudo("auditctl", "-s")
@@ -139,12 +153,30 @@ def test_the_check_runs_in_its_sandbox_and_its_records_arrive(
         assert " hyperi-tls: {" in wait_for(received, line)
 
 
-def test_the_receiver_never_gets_a_forged_record(received: list[str]) -> None:
-    for tag in ("hyperi-tls", "HYPERI-TLS", "hyperi-tls[1]"):
-        harness.run(["logger", "-t", tag, "FORGED"])
-    harness.run(["logger", "-t", "someone", "AFTER-THE-FORGERY"])
-    wait_for(received, "AFTER-THE-FORGERY")
-    assert not [line for line in received if "FORGED" in line]
+@pytest.mark.parametrize(
+    ("name", "tag"),
+    [
+        ("plain", "hyperi-tls"),
+        ("upper", "HYPERI-TLS"),
+        ("pid", "hyperi-tls[1]"),
+        ("space", " hyperi-tls"),
+        ("tab", "\thyperi-tls"),
+        ("colon", ": hyperi-tls"),
+    ],
+)
+def test_the_receiver_never_gets_a_forged_record(
+    received: list[str], name: str, tag: str
+) -> None:
+    log_natively(tag, f"FORGED-{name}")
+    log_natively("someone", f"AFTER-{name}")
+    wait_for(received, f"AFTER-{name}")
+    assert not [line for line in received if f"FORGED-{name}" in line]
+
+
+def test_a_tag_cannot_start_a_line_of_its_own(received: list[str]) -> None:
+    log_natively("a\n<133>Dec 25 14:00:00 web9", "hyperi-tls: NEW-LINE")
+    assert wait_for(received, "NEW-LINE").startswith("<13>")
+    assert not [line for line in received if line.startswith("<133>Dec 25 14:00:00")]
 
 
 @pytest.mark.parametrize(
