@@ -1,4 +1,4 @@
-"""The role's filters that explain a shortfall in the rules the kernel holds."""
+"""The role's filters that fit the rules to a host and explain any it can't hold."""
 
 import importlib.util
 from pathlib import Path

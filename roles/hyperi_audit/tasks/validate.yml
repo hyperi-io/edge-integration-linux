@@ -29,7 +29,7 @@
     fail_msg: "hyperi_audit_compliance must be true or false, and hyperi_audit_compliance_profile a profile's name or a mapping"
     quiet: true
 
-# With forwarding off nothing would send the records, and hyperi-agent makes the report.
+# With forwarding off nothing would send the records.
 - name: Record whether this host runs the TLS check
   ansible.builtin.set_fact:
     hyperi_audit_compliance_on: "{{ hyperi_audit_compliance | bool and hyperi_audit_forward | bool }}"

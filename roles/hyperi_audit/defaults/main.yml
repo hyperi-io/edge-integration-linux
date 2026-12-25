@@ -49,7 +49,7 @@ hyperi_audit_port_audit: "12201"
 hyperi_audit_port_syslog: "12205"
 
 # true reports each hour what TLS the host's own libraries offer, judged against
-# a profile. Needs python3 3.6 or later, and forwarding on.
+# a profile. Needs forwarding on, systemd 239, rsyslog 8 and python3 3.6 or later.
 hyperi_audit_compliance: false
 
 # cnsa2 | cnsa2-strict, or a profile of your own as a mapping. The format is in

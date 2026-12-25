@@ -2,7 +2,7 @@
 [Unit]
 Description=Report this host's TLS compliance
 Documentation=https://hyperi.io/open-source/edge-integration-linux/
-# hyperi-agent makes the same report where it runs. The second path is cgroup v1's.
+# hyperi-agent can make the same report where it runs. The second path is cgroup v1's.
 ConditionPathExists=!/sys/fs/cgroup/system.slice/hyperi-agent.service
 ConditionPathExists=!/sys/fs/cgroup/systemd/system.slice/hyperi-agent.service
 

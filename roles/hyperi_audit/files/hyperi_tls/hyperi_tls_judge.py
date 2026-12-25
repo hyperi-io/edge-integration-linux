@@ -1,3 +1,4 @@
+# Source: edge-integration-linux, roles/hyperi_audit.
 """Judge what a reader found against a reporting profile, and give the records.
 
 The judge takes facts, a profile, the time and the last state. It reads no file

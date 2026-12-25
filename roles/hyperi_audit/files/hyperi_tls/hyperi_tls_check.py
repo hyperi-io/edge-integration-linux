@@ -1,3 +1,4 @@
+# Source: edge-integration-linux, roles/hyperi_audit.
 """Report what TLS this host's own libraries offer by default.
 
 Each library starts a client session into a local socket pair, and its
