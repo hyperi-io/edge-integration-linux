@@ -372,6 +372,8 @@ def test_a_config_brings_each_file_it_includes(
     folder = tmp_path / "conf.d"
     folder.mkdir()
     (folder / "a.cnf").touch()
+    (folder / "B.CONF").touch()
+    (folder / "notes.txt").touch()
     policy = tmp_path / "policy"
     policy.write_text(f"  .include = {tmp_path}/openssl.cnf\n", encoding="utf-8")
     main = tmp_path / "openssl.cnf"
@@ -382,28 +384,40 @@ def test_a_config_brings_each_file_it_includes(
     looked_at: list[str] = []
     monkeypatch.setattr(check, "untrusted_part", looked_at.append)
     check.check_config(str(main))
-    assert set(looked_at) == {str(p) for p in (main, policy, folder, folder / "a.cnf")}
+    read = (main, policy, folder, folder / "a.cnf", folder / "B.CONF")
+    assert set(looked_at) == {str(p) for p in read}
 
     # Nothing is opened before it has been looked at, as a pipe there would hang.
-    os.mkfifo(folder / "pipe")
+    os.mkfifo(folder / "pipe.cnf")
     monkeypatch.setattr(
-        check, "untrusted_part", lambda p: p if p.endswith("pipe") else None
+        check, "untrusted_part", lambda p: p if p.endswith("pipe.cnf") else None
     )
     with pytest.raises(check.Unreadable, match="untrusted"):
         check.check_config(str(main))
 
     monkeypatch.setattr(check, "untrusted_part", lambda _: None)
-    (folder / "pipe").unlink()
+    (folder / "pipe.cnf").unlink()
     monkeypatch.setattr(check, "MAX_INCLUDES", 3)
     with pytest.raises(check.Unreadable, match="too_large"):
         check.check_config(str(main))
 
+    for line, says in (
+        (".pragma = includedir:/srv\n.include x.cnf\n", "error"),
+        ('.include "/srv/x.cnf"\n', "error"),
+        ("#" * 64, "too_large"),
+    ):
+        policy.write_text(line, encoding="utf-8")
+        monkeypatch.setattr(check, "MAX_CONFIG", 60)
+        with pytest.raises(check.Unreadable, match=says):
+            check.check_config(str(policy))
+
+    def denied(path: str) -> None:
+        raise PermissionError(path)
+
     # Not even its name can be looked up.
-    folder.chmod(0)
-    policy.write_text(f".include {folder}/a.cnf\n", encoding="utf-8")
+    monkeypatch.setattr(check.os, "stat", denied)
     with pytest.raises(check.Unreadable, match="permission_denied"):
         check.check_config(str(policy))
-    folder.chmod(0o700)
 
 
 def test_a_state_that_is_not_json_counts_as_none(

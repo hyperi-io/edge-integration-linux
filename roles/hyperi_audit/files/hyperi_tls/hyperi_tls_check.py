@@ -26,6 +26,8 @@ RECORDS = "/var/log/hyperi-tls/records.ndjson"
 UNITS = "/etc/systemd/system/hyperi-tls.*"
 MAX_CONFIG = 4 * 1024 * 1024
 MAX_INCLUDES = 256
+# What an OpenSSL config can say that leaves an include's real path unknown.
+UNCLEAR = re.compile(r"^\s*(\.pragma.*includedir|\.include.*[$\"'\\])", re.MULTILINE)
 INTERVAL_SECS = 3600
 
 NAME = "edge-integration-linux"
@@ -116,27 +118,35 @@ def check_config(path):
     """Raise Unreadable unless root alone can write a config and all it includes.
 
     Each file is looked at before it is opened. OpenSSL's `.include` names a file
-    or a folder, from the working folder, which is / in a unit.
+    or a folder of .cnf and .conf files, from the working folder, which is /.
     """
     todo, seen = [path] if path else [], set()
     try:
         while todo:
-            path = os.path.join("/", todo.pop())
+            path = os.path.normpath(os.path.join("/", todo.pop()))
             if path in seen:
                 continue
             seen.add(path)
             if len(seen) > MAX_INCLUDES:
                 raise Unreadable("too_large")
             try:
-                mode = os.stat(path).st_mode
+                found = os.stat(path)
             except (FileNotFoundError, NotADirectoryError):
                 continue
             if untrusted_part(path):
                 raise Unreadable("untrusted")
-            if stat.S_ISDIR(mode):
-                todo += [os.path.join(path, name) for name in os.listdir(path)]
+            if stat.S_ISDIR(found.st_mode):
+                todo += [
+                    os.path.join(path, name)
+                    for name in os.listdir(path)
+                    if name.lower().endswith((".cnf", ".conf"))
+                ]
                 continue
+            if found.st_size > MAX_CONFIG:
+                raise Unreadable("too_large")
             text = read_text(path)
+            if UNCLEAR.search(text):
+                raise Unreadable("error")
             todo += re.findall(r"^\s*\.include\s*=?\s*([^\s=]\S*)", text, re.MULTILINE)
     except PermissionError:
         raise Unreadable("permission_denied") from None
@@ -657,6 +667,7 @@ def main(argv):
     if os.geteuid() == 0:
         print("not run: this needs an account with no rights", file=sys.stderr)
         return 2
+    os.chdir("/")
     untrusted = refusal(program_files() + ([] if only_profile else setting_files()))
     if untrusted:
         detail = refused_detail(untrusted)

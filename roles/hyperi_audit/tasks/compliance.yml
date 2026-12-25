@@ -113,6 +113,7 @@
         dest: /var/log/hyperi-tls/records.ndjson
         force: false
         mode: "0640"
+      register: hyperi_audit_compliance_records
 
     - name: Give the records file to the check's account
       ansible.builtin.file:
@@ -120,6 +121,7 @@
         owner: hyperi-tls
         group: hyperi-tls
         mode: "0640"
+      when: not (ansible_check_mode and hyperi_audit_compliance_records is changed)
 
     - name: Install the check
       ansible.builtin.copy:
@@ -188,11 +190,11 @@
         - hyperi_audit_start_services | bool
         - not (ansible_check_mode and hyperi_audit_compliance_units is changed)
 
-    # The next hour can be 70 minutes away.
+    # The next hour can be 70 minutes away. A run of the old check can be under way.
     - name: Run the changed check now
       ansible.builtin.systemd:
         name: hyperi-tls.service
-        state: started
+        state: restarted
         no_block: true
       when:
         - hyperi_audit_start_services | bool

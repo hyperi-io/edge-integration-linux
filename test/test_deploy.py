@@ -56,11 +56,14 @@ def scan() -> None:
     assert done.returncode == 0, said
 
 
-def deploy(compliance: bool = True, dry_run: bool = False) -> str:
+def deploy(
+    compliance: bool = True, dry_run: bool = False, profile: str = "cnsa2"
+) -> str:
     """Apply site.yml to this host, services included, and return the play's output."""
     variables = {
         "hyperi_audit_receiver_address": "127.0.0.1",
         "hyperi_audit_compliance": compliance,
+        "hyperi_audit_compliance_profile": profile,
     }
     return harness.run(
         [
@@ -301,6 +304,12 @@ def test_a_changed_auditd_conf_applies_on_a_locked_kernel() -> None:
     deploy()
     assert pid("auditd") not in ("0", before), "auditd did not restart"
     assert "freq = 200" in sudo("cat", "/etc/audit/auditd.conf")
+
+
+def test_a_deploy_with_another_profile_runs_the_check(received: list[str]) -> None:
+    sudo("systemctl", "stop", TIMER)
+    deploy(profile="cnsa2-strict")
+    assert " hyperi-tls: {" in wait_for(received, "TLS compliance, cnsa2-strict:")
 
 
 def test_turning_the_check_off_removes_it_from_a_running_host() -> None:
