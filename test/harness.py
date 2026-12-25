@@ -385,7 +385,7 @@ def assert_delivered_once(
 def assert_a_tag_cannot_start_a_line(
     distro: Mapping, listener: str = "syslog", stamp: str = r"\w{3} [ \d]\d [\d:]{8}"
 ) -> None:
-    """Log under tags with a newline, as any local user can, and require one line.
+    """Log under a plain tag and two with a newline, and require one line for each.
 
     Args:
         distro: The matrix entry of a running container.
@@ -395,15 +395,18 @@ def assert_a_tag_cannot_start_a_line(
     # On EL 7 and later journald owns /dev/log, and a container runs no journald.
     if distro["family"] == "el" and distro["id"] != "oraclelinux-6":
         return
+    # rsyslog cuts a tag at 32 characters, then puts a space for the newline.
+    tags = {"plain": ("plain", "plain: ")}
     for start in ("a", "auditd"):
-        text = marker(distro, f"TAG_{start}")
+        cut = 32 - len(f"{start}\n<133>")
         tag = f"$(printf '{start}\\n<133>{'b' * 40}')"
+        tags[start] = (tag, f"{start} <133>b{{{cut}}} .*")
+    for name, (tag, arrives) in tags.items():
+        text = marker(distro, f"TAG_{name}")
         logged = exec_in(uut_name(distro), f'logger -t "{tag}" {text}')
         assert logged.returncode == 0, logged.stderr
         line = assert_delivered_once(text, listener, tag="")
-        # rsyslog cuts a tag at 32 characters, then puts a space for the newline.
-        cut = 32 - len(f"{start}\n<133>")
-        wanted = rf"<13>{stamp} \S+ {start} <133>b{{{cut}}} .*{text}"
+        wanted = rf"<13>{stamp} \S+ {arrives}{text}"
         assert re.fullmatch(wanted, line), f"expected {wanted}: {line}"
 
 
