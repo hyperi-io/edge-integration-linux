@@ -2,8 +2,9 @@
 
 QEMU runs inside a container on that host with /dev/kvm passed through. Each VM
 is reached through an ssh ProxyJump to the host, because the VM's ssh port is
-published on the host's loopback only. Set AUDITLAB_DOCKER_CONTEXT,
-AUDITLAB_JUMP (user@host) and AUDITLAB_CACHE (an absolute path on that host).
+published on the host's loopback only. Set AUDITLAB_JUMP (user@host) and
+AUDITLAB_CACHE (an absolute path on that host). AUDITLAB_DOCKER_CONTEXT names the
+docker context, and docker picks the daemon itself when it is unset.
 """
 
 import argparse
@@ -62,6 +63,12 @@ DISTROS: dict[str, Distro] = {
         "sha256sum",
         2203,
     ),
+    "opensuse-leap-15.6": Distro(
+        "https://download.opensuse.org/distribution/leap/15.6/appliances/openSUSE-Leap-15.6-Minimal-VM.x86_64-Cloud.qcow2",
+        "https://download.opensuse.org/distribution/leap/15.6/appliances/openSUSE-Leap-15.6-Minimal-VM.x86_64-Cloud.qcow2.sha256",
+        "sha256sum",
+        2205,
+    ),
     "esh": Distro(
         "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2",
         "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS",
@@ -97,8 +104,9 @@ cloud-localds "/cache/vm/$NAME/seed.img" /tmp/user-data /tmp/meta-data
 
 def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     """Run a docker command against the remote context."""
+    context = ["--context", CONTEXT] if CONTEXT else []
     return subprocess.run(
-        ["docker", "--context", CONTEXT, *args],
+        ["docker", *context, *args],
         check=check,
         capture_output=True,
         encoding="utf-8",
@@ -298,7 +306,7 @@ def cmd_down(args: argparse.Namespace) -> int:
 
 def main() -> int:
     """Parse arguments and dispatch."""
-    for name in ("AUDITLAB_DOCKER_CONTEXT", "AUDITLAB_JUMP", "AUDITLAB_CACHE"):
+    for name in ("AUDITLAB_JUMP", "AUDITLAB_CACHE"):
         _setting(name)
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="sub", required=True)
