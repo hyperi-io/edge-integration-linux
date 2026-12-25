@@ -158,14 +158,18 @@ def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) 
 
 def test_a_restarted_timer_runs_the_check_within_its_random_delay() -> None:
     # A deploy that changes the check restarts the timer.
+    restarted = time.time()
     sudo("systemctl", "restart", TIMER)
     hourly = sudo("systemctl", "show", "-p", "TimersCalendar", "--value", TIMER)
     assert "OnCalendar=*-*-* *:00:00" in hourly
     listed = sudo("systemctl", "list-timers", TIMER, "--output=json", "--no-pager")
     (timer,) = json.loads(listed)
-    assert timer["next"] / 1e6 - time.time() < 11 * 60
-    # The tests below start each scan themselves.
+    # It runs at once on a host that has been up for longer than the delay.
+    soon = (timer["last"] or 0) / 1e6 > restarted - 1
+    assert soon or timer["next"] / 1e6 - restarted < 11 * 60
+    # The tests below start each scan themselves, once this one is over.
     sudo("systemctl", "stop", TIMER)
+    scan()
 
 
 def test_the_check_refuses_a_folder_another_account_can_write(
@@ -197,7 +201,11 @@ def test_the_check_runs_in_its_sandbox_and_its_records_arrive(
     assert any(check["status_id"] == 3 for check in checks)
     libraries = {record["target"]["id"] for record in written if "target" in record}
     assert libraries == {"os-openssl", "os-gnutls"}
-    assert not [check for check in checks if check["status_id"] == 0]
+    assert not [
+        record
+        for record in written
+        if "target" in record and record["compliance"]["status_id"] == 0
+    ]
     for record in written:
         line = json.dumps(record, separators=(",", ":"))
         assert " hyperi-tls: {" in wait_for(received, line)
