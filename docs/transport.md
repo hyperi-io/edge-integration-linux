@@ -17,7 +17,7 @@ EdgeStream Hub takes syslog over UDP, TCP and TLS, so use `tcp` or `syslog-tls` 
 
 RELP needs rsyslog 7 or later. On the rsyslog 5 and 6 hosts of the el6 era the role fails a RELP run and says to use `syslog-tls` or `tcp`. `syslog-tls` works there through the old directive syntax, which the role writes for you.
 
-The role sends audit to `hyperi_audit_port_audit` (default 12201) and syslog to `hyperi_audit_port_syslog` (default 12205). Point each at a listener of its own for the transport you picked. On one port a local user's line tagged `auditd` looks like an audit record. 6514 is the usual syslog over TLS port and 20514 the usual RELP port. On SELinux hosts the role labels any port that has no SELinux type yet as `syslogd_port_t`, so rsyslog can connect out on it.
+The role sends audit to `hyperi_audit_port_audit` (default 12201) and syslog to `hyperi_audit_port_syslog` (default 12205). Point each at a listener of its own for the transport you picked, and open both on the receiver first. On one port a local user's line tagged `auditd` looks like an audit record. 6514 is the usual syslog over TLS port and 20514 the usual RELP port. On SELinux hosts the role labels any port that has no SELinux type yet as `syslogd_port_t`, so rsyslog can connect out on it.
 
 ## TLS trust is set by `hyperi_audit_tls_mode`
 
