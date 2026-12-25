@@ -72,6 +72,9 @@ def test_transport(
             harness.start_rsyslog(name)
             harness.seed_marker(name, marker)
             harness.assert_delivered_once(marker, listener="relp")
+            harness.assert_a_tag_cannot_start_a_line(
+                distro, "relp", r"\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-][\d:]{5})"
+            )
     finally:
         harness.teardown_uut(distro)
 

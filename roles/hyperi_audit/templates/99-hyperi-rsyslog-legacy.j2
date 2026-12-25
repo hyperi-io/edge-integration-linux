@@ -40,13 +40,18 @@ $ActionQueueFileName hyperi_audit
 $ActionQueueMaxDiskSpace 1g
 $ActionQueueSaveOnShutdown on
 $ActionResumeRetryCount -1
-if $programname == 'auditd' then @@{{ legacy_addr }}:{{ hyperi_audit_port_audit }}
+# Any local user can log under the tag auditd, so the input has to match too.
+if $inputname == 'imfile' and $programname == 'auditd' then @@{{ legacy_addr }}:{{ hyperi_audit_port_audit }}
 # rsyslog 5 has no stop: ~ discards, and & applies it to the filter above.
 & ~
 
+# Any local user picks their own tag, and a newline in one would start a second
+# line at the receiver. This is rsyslog's default format with a space for each
+# control character: escape-cc crashes rsyslog below 8.11 on a tag it has to cut.
+$template hyperi_syslog,"<%PRI%>%TIMESTAMP% %HOSTNAME% %syslogtag:1:32:space-cc%%msg:::sp-if-no-1st-sp%%msg%"
 $ActionQueueType LinkedList
 $ActionQueueFileName hyperi_syslog
 $ActionQueueMaxDiskSpace 1g
 $ActionQueueSaveOnShutdown on
 $ActionResumeRetryCount -1
-*.* @@{{ legacy_addr }}:{{ hyperi_audit_port_syslog }}
+*.* @@{{ legacy_addr }}:{{ hyperi_audit_port_syslog }};hyperi_syslog

@@ -11,11 +11,13 @@ Both streams travel as plain TCP syslog unless you pick otherwise. RELP adds ack
 
 Every transport gets the same disk-assisted queue per stream, so a receiver outage spools records to disk, up to 1 GB a stream. Past that cap rsyslog drops new records. TCP syslog can lose the records in flight when a connection breaks, and RELP resends anything the receiver did not acknowledge.
 
+The syslog stream goes out in rsyslog's built-in forward format with a space for each control character in a tag. A default forward template of your own (`$ActionForwardDefaultTemplate`) doesn't change it, but does change the audit stream over TCP.
+
 EdgeStream Hub takes syslog over UDP, TCP and TLS, so use `tcp` or `syslog-tls` with it. RELP ingest is not in EdgeStream Hub yet, tracked in [issue #2](https://github.com/hyperi-io/edge-integration-linux/issues/2). Any rsyslog `imrelp` listener, syslog-ng or other RELP receiver takes `relp` and `relp-tls`.
 
 RELP needs rsyslog 7 or later. On the rsyslog 5 and 6 hosts of the el6 era the role fails a RELP run and says to use `syslog-tls` or `tcp`. `syslog-tls` works there through the old directive syntax, which the role writes for you.
 
-The role sends audit to `hyperi_audit_port_audit` (default 12201) and syslog to `hyperi_audit_port_syslog` (default 12205). Point both at the listener for the transport you picked: 6514 is the usual syslog over TLS port and 20514 the usual RELP port. On SELinux hosts the role labels any port that has no SELinux type yet as `syslogd_port_t`, so rsyslog can connect out on it.
+The role sends audit to `hyperi_audit_port_audit` (default 12201) and syslog to `hyperi_audit_port_syslog` (default 12205). Point each at a listener of its own for the transport you picked, and open both on the receiver first. On one port a local user's line tagged `auditd` looks like an audit record. 6514 is the usual syslog over TLS port and 20514 the usual RELP port. On SELinux hosts the role labels any port that has no SELinux type yet as `syslogd_port_t`, so rsyslog can connect out on it.
 
 ## TLS trust is set by `hyperi_audit_tls_mode`
 
@@ -56,7 +58,7 @@ all:
     hyperi_audit_transport: "syslog-tls"
     hyperi_audit_tls_mode: "anon"
     hyperi_audit_port_audit: "6514"
-    hyperi_audit_port_syslog: "6514"
+    hyperi_audit_port_syslog: "6515"
 ```
 
 Encrypted, checking the receiver's certificate:
@@ -69,7 +71,7 @@ all:
     hyperi_audit_tls_mode: "server"
     hyperi_audit_tls_ca_file: "/etc/pki/hyperi/ca.pem"
     hyperi_audit_port_audit: "6514"
-    hyperi_audit_port_syslog: "6514"
+    hyperi_audit_port_syslog: "6515"
 ```
 
 Acknowledged and encrypted to a RELP receiver, with a client certificate:
@@ -84,7 +86,7 @@ all:
     hyperi_audit_tls_client_cert: "/etc/pki/hyperi/client.pem"
     hyperi_audit_tls_client_key: "/etc/pki/hyperi/client.key"
     hyperi_audit_port_audit: "20514"
-    hyperi_audit_port_syslog: "20514"
+    hyperi_audit_port_syslog: "20515"
 ```
 
 The rendered config lands in `/etc/rsyslog.d/99-hyperi-rsyslog.conf`. The role runs `rsyslogd -N1` on it and fails the run on a parse error.

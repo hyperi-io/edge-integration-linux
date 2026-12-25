@@ -8,6 +8,7 @@ down, one at a time. amd64-only images skip on an arm64 host.
 import json
 import os
 import platform
+import re
 import subprocess
 import time
 import uuid
@@ -341,7 +342,8 @@ def assert_delivered_once(
     timeout: int = 60,
     interval: int = 3,
     settle: int = 6,
-) -> None:
+    tag: str = " auditd",
+) -> str:
     """Wait for the marker at the receiver, then require one copy on the listener.
 
     A second copy, or one on another listener, means the audit stream also
@@ -354,20 +356,54 @@ def assert_delivered_once(
         timeout: Seconds to wait for the first copy.
         interval: Seconds between polls.
         settle: Seconds to wait after the first copy before counting.
+        tag: Text the line must have, by default the audit stream's tag.
+
+    Returns:
+        The line, after the listener's name.
     """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline and marker_text not in receiver_log():
         time.sleep(interval)
     time.sleep(settle)
-    lines = [x for x in receiver_log().splitlines() if marker_text in x]
+    received = receiver_log().splitlines()
+    lines = [x for x in received if marker_text in x]
     assert len(lines) == 1, (
         f"marker {marker_text} arrived {len(lines)} times, expected exactly 1\n"
-        + "\n".join(lines)
+        + "\n".join(lines or ["the last lines received:", *received[-10:]])
     )
     assert lines[0].startswith(f"{listener} "), (
         f"marker arrived on the wrong listener, expected {listener}: {lines[0]}"
     )
-    assert " auditd" in lines[0], f"marker lost its auditd tag: {lines[0]}"
+    assert tag in lines[0], f"marker lost its tag, expected {tag}: {lines[0]}"
+    return lines[0][len(listener) + 1 :]
+
+
+def assert_a_tag_cannot_start_a_line(
+    distro: Mapping, listener: str = "syslog", stamp: str = r"\w{3} [ \d]\d [\d:]{8}"
+) -> None:
+    """Log under a plain tag and two with a newline, and require one line for each.
+
+    Args:
+        distro: The matrix entry of a running container.
+        listener: The receiver input the line must arrive on.
+        stamp: What the line's timestamp must match.
+    """
+    # On EL 7 and later journald owns /dev/log, and a container runs no journald.
+    if distro["family"] == "el" and distro["id"] != "oraclelinux-6":
+        return
+    # rsyslog cuts a tag at 32 characters, then puts a space for the newline.
+    tags = {"plain": ("plain", "plain: ")}
+    for start in ("a", "auditd"):
+        cut = 32 - len(f"{start}\n<133>")
+        tag = f"$(printf '{start}\\n<133>{'b' * 40}')"
+        tags[start] = (tag, f"{start} <133>b{{{cut}}} .*")
+    for name, (tag, arrives) in tags.items():
+        text = marker(distro, f"TAG_{name}")
+        logged = exec_in(uut_name(distro), f'logger -t "{tag}" {text}')
+        assert logged.returncode == 0, logged.stderr
+        line = assert_delivered_once(text, listener, tag="")
+        wanted = rf"<13>{stamp} \S+ {arrives}{text}"
+        assert re.fullmatch(wanted, line), f"expected {wanted}: {line}"
 
 
 def assert_not_delivered(marker_text: str, wait: int = 20) -> None:
