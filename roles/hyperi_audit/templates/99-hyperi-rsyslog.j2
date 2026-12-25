@@ -9,17 +9,17 @@
   receiver is unreachable, and survive an rsyslog restart.
 #}
 {% macro queue(name) %}queue.type="LinkedList" queue.size="10000" queue.filename="{{ name }}" queue.maxDiskSpace="1g" queue.saveOnShutdown="on" action.resumeRetryCount="-1"{% endmacro %}
-{% macro fwd(port, name) -%}
+{% macro fwd(port, name, template='') -%}
 {% if transport in ['relp', 'relp-tls'] -%}
 action(type="omrelp" target="{{ hyperi_audit_receiver_address }}" port="{{ port }}"
 {%- if transport == 'relp-tls' %} tls="on"
 {%- if mode == 'mutual' %} tls.authMode="name" tls.caCert="{{ hyperi_audit_tls_ca_file }}" tls.myCert="{{ hyperi_audit_tls_client_cert }}" tls.myPrivKey="{{ hyperi_audit_tls_client_key }}" tls.permittedPeer="{{ hyperi_audit_tls_peer }}"{% endif %}
-{%- endif %} {{ queue(name) }})
+{%- endif %}{{ template }} {{ queue(name) }})
 {%- else -%}
 action(type="omfwd" target="{{ hyperi_audit_receiver_address }}" port="{{ port }}" protocol="tcp"
 {%- if transport == 'syslog-tls' %} StreamDriver="gtls" StreamDriverMode="1" StreamDriverAuthMode="{{ auth }}"
 {%- if mode != 'anon' %} StreamDriverPermittedPeers="{{ hyperi_audit_tls_peer }}"{% endif %}
-{%- endif %} {{ queue(name) }})
+{%- endif %}{{ template }} {{ queue(name) }})
 {%- endif %}
 {%- endmacro %}
 {% if transport == 'syslog-tls' %}
@@ -39,7 +39,11 @@ global(
 module(load="omrelp")
 {% endif %}
 
-*.* {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog') }}
+# Any local user picks their own tag, and a newline in one would start a second
+# line at the receiver. This is rsyslog's default format with a space for each
+# control character: escape-cc crashes rsyslog below 8.11 on a tag it has to cut.
+template(name="hyperi_syslog" type="string" string="<%PRI%>%TIMESTAMP{{ ':::date-rfc3339' if transport in ['relp', 'relp-tls'] else '' }}% %HOSTNAME% %syslogtag:1:32:space-cc%%msg:::sp-if-no-1st-sp%%msg%")
+*.* {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog', ' template="hyperi_syslog"') }}
 
 # The audit stream has its own ruleset, so its lines never reach the *.* action.
 module(load="imfile")

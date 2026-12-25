@@ -33,5 +33,6 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         harness.assert_rsyslog_config_valid(name)
         harness.seed_marker(name, marker)
         harness.assert_delivered_once(marker)
+        harness.assert_a_tag_cannot_start_a_line(distro)
     finally:
         harness.teardown_uut(distro)
