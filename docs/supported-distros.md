@@ -7,7 +7,7 @@ The role supports current Linux releases and end-of-life ones back to RHEL and C
 | Release | Bucket | Test image | Notes |
 |---|---|---|---|
 | Ubuntu 26.04, 24.04 | current | `ubuntu:26.04`, `ubuntu:24.04` | |
-| Debian 13, 12 | current | `debian:13`, `debian:12` | Debian 13 ships audit 4, which loads rules from a separate unit. The role runs `augenrules --load` itself. |
+| Debian 13, 12 | current | `debian:13`, `debian:12` | Debian 13 ships audit 4, which loads rules from a separate unit. The role loads them itself unless the restart already has. |
 | Rocky 9, 10 | current | `rockylinux/rockylinux:9`, `:10` | |
 | AlmaLinux 9 | current | `almalinux:9` | |
 | Amazon Linux 2023 | current | `amazonlinux:2023` | |

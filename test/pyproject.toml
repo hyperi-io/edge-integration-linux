@@ -45,5 +45,5 @@ python_files = ["test_*.py"]
 norecursedirs = ["collections", ".venv", "images", "receiver"]
 markers = [
     "eol: end-of-life distro target, run as a best-effort CI job",
-    "kernel: loads audit rules into the host kernel (HYPERI_AUDIT_KERNEL_TESTS=1)",
+    "kernel: loads audit rules into the host kernel (HYPERI_AUDIT_KERNEL_TESTS=1, or HYPERI_AUDIT_DEPLOY_TESTS=1)",
 ]

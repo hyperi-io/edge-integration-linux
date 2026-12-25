@@ -27,19 +27,48 @@
           ansible.builtin.systemd:
             daemon_reload: true
 
+    # A unit can load the merged file as it stands, so it has to be current first.
+    - name: Merge the rules
+      ansible.builtin.command:
+        argv: [augenrules]
+      changed_when: true
+      when: not hyperi_audit_immutable | bool
+
     # auditd.conf is read at daemon start, so this applies even on a locked kernel.
     - name: Restart auditd
       ansible.builtin.service:
         name: auditd
         state: restarted
 
-    # audit 4.x loads rules from a separate oneshot unit, so the restart above
-    # does not reload them. A locked kernel refuses new rules until reboot.
+    # Where audit 4.x has this unit, the restart can start it without waiting, and
+    # two loads at once can lock half a ruleset. systemctl joins the running one,
+    # where the systemd module returns at once.
+    - name: Wait for the rule load the restart started
+      ansible.builtin.command:  # noqa: command-instead-of-module
+        argv: [systemctl, start, audit-rules.service]
+      changed_when: false
+      failed_when: false
+      when:
+        - hyperi_audit_init.stdout == 'systemd'
+        - not hyperi_audit_immutable | bool
+
+    # The restart may have loaded the rules, and their final -e 2 locks the kernel.
+    # audit 3.x's augenrules fails a load on a locked kernel.
+    - name: Check whether the rules are loaded and locked
+      ansible.builtin.command:
+        argv: [timeout, "10", auditctl, -s]
+      register: hyperi_audit_status_restarted
+      changed_when: false
+      failed_when: false
+
+    # A restart doesn't always load them, and a locked kernel refuses them until reboot.
     - name: Load the audit rules
       ansible.builtin.command:
         argv: [augenrules, --load]
       changed_when: true
-      when: not hyperi_audit_immutable | bool
+      when:
+        - not hyperi_audit_immutable | bool
+        - hyperi_audit_status_restarted.stdout is not search('enabled[ =]2')
 
   always:
     - name: Remove the RefuseManualStop drop-in

@@ -78,11 +78,11 @@ CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on y
 | Turn `-i` into an auditd version check | Leave `-i` first | It skips what the running kernel does not know, which a version check cannot see. |
 | Add an `auditd.conf` value without a version gate | Gate it on `hyperi_audit_auditd_version` | An unknown value stops auditd starting. |
 | Trust a passing harness for a ruleset change | Run `test_kernel.py` in a VM | No container loads a rule. |
-| Run `test_kernel.py` on your workstation | Run it in a VM or let CI run it | It runs `auditctl -D` through `sudo` on the kernel under it. |
+| Run `test_kernel.py` or `test_deploy.py` on your workstation | Run it in a VM or let CI run it | The first flushes your kernel's audit rules. The second applies the whole role to your machine and locks the rules until reboot. |
 
 ### Where this sits
 
 - Outbound to EdgeStream Hub, HyperI's syslog receiver: the role sends to its syslog listeners, UDP, TCP and TLS, so a transport change here has to match what EdgeStream Hub accepts. RELP waits on EdgeStream Hub adding RELP ingest ([issue #2](https://github.com/hyperi-io/edge-integration-linux/issues/2)).
 - Outbound to `hyperi-io/renovate-config`: `renovate.json` extends its preset, so its rules decide how harness dependencies get updated.
-- Outbound to hyperi-ci's runner variables: the workflow reads `GH_RUNNER_MODE` and `HYPERCI_DOCKERHUB_MIRROR`, and runs on GitHub-hosted runners when they are unset.
+- Outbound to hyperi-ci's runner variables: `HYPERCI_RUNNERS` is a JSON map that picks the runner for `lint`, `harness` and the release job, and has to be set. `HYPERCI_DOCKERHUB_MIRROR` can be unset.
 - Inbound: deployments take the role from a clone or the release tarball, and no repo builds on it in code.
