@@ -52,7 +52,7 @@ all:
     # hyperi_audit_tls_client_cert: "/etc/pki/hyperi/client.pem"
     # hyperi_audit_tls_client_key: "/etc/pki/hyperi/client.key"
 
-    # Receiver ports (defaults shown). For TLS, point them at the receiver's TLS
-    # listener, such as 6514.
+    # Receiver ports (defaults shown). For TLS, point each at a TLS listener of its
+    # own on the receiver, such as 6514 and 6515.
     # hyperi_audit_port_audit: "12201"
     # hyperi_audit_port_syslog: "12205"
