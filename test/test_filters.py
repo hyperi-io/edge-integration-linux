@@ -92,3 +92,50 @@ def test_unloadable_names_each_rule_the_host_cannot_hold(
 def test_rulesets_without_path_rules_need_nothing(text: str) -> None:
     assert filters.rule_dirs(text) == []
     assert filters.unloadable(text, [], selinux=False) == []
+
+
+X64 = {"b64": ["mount", "openat", "unlink"], "b32": ["mount"]}
+INSMOD = "-a always,exit -F path=/sbin/insmod -F perm=x -k mod"
+RMMOD = "-a always,exit -F path=/sbin/rmmod -F perm=x -k mod"
+KMOD = "-a always,exit -F path=/usr/bin/kmod -F perm=x -k mod"
+
+
+@pytest.mark.parametrize(
+    ("rule", "fitted"),
+    [
+        (
+            "-a always,exit -F arch=b64 -S mount -S open -S openat -k m",
+            "-a always,exit -F arch=b64 -S mount -S openat -k m",
+        ),
+        (
+            "-a always,exit -F arch=b32 -S openat -S unlink -k m",
+            "## no such syscall here: openat unlink",
+        ),
+        (
+            "-a always,exit -F arch=b64 -S unlinkat -S unlink -k m",
+            "-a always,exit -F arch=b64 -S unlink -k m",
+        ),
+        (f"{INSMOD}\n{RMMOD}\n{SUDO}", f"{KMOD}\n{SUDO}"),
+        ("-w /sbin/insmod -p x -k mod\n", "-w /usr/bin/kmod -p x -k mod\n"),
+        ("-w /sbin/insmod -p wa -k mod", "-w /sbin/insmod -p wa -k mod"),
+    ],
+    ids=[
+        "one-missing",
+        "all-missing",
+        "shared-prefix",
+        "same-target",
+        "watch",
+        "write",
+    ],
+)
+def test_a_ruleset_is_fitted_to_the_host(rule: str, fitted: str) -> None:
+    links = dict.fromkeys(["/sbin/insmod", "/sbin/rmmod"], "/usr/bin/kmod")
+    assert filters.fit_syscalls(rule, X64, links) == fitted
+    # A host whose tables could not be read keeps every syscall.
+    if " -S " in rule:
+        assert filters.fit_syscalls(rule, {}) == rule
+
+
+def test_exec_paths_lists_each_watched_program_once() -> None:
+    text = "\n".join([INSMOD, SUDO, "-w /sbin/rmmod -p x -k mod", INSMOD, f"# {RMMOD}"])
+    assert filters.exec_paths(text) == ["/sbin/insmod", "/sbin/rmmod"]

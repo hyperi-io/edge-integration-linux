@@ -114,6 +114,7 @@ def test_tls_server_mode_checks_the_peer(
         harness.seed_marker(name, marker)
         if delivered:
             harness.assert_delivered_once(marker, listener="tls")
+            harness.assert_a_tag_cannot_start_a_line(distro, "tls")
         else:
             harness.assert_not_delivered(marker)
     finally:
