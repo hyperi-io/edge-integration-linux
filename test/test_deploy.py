@@ -36,6 +36,13 @@ def sudo(*args: str, check: bool = True) -> str:
     return harness.run(["sudo", *args], timeout=120, check=check).stdout
 
 
+def scan() -> None:
+    """Run the check's unit, and show its own words when it fails."""
+    done = harness.run(["sudo", "systemctl", "start", CHECK], timeout=120, check=False)
+    said = sudo("journalctl", "-u", CHECK, "-n", "40", "-o", "cat", "--no-pager")
+    assert done.returncode == 0, said
+
+
 def deploy() -> str:
     """Apply site.yml to this host, services included, and return the play's output."""
     variables = {
@@ -131,12 +138,16 @@ def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) 
     sudo("systemctl", "stop", "hyperi-tls.timer")
 
 
-def test_the_check_refuses_a_folder_another_account_can_write() -> None:
+def test_the_check_refuses_a_folder_another_account_can_write(
+    received: list[str],
+) -> None:
     sudo("chmod", "o+w", "/opt")
     sudo("systemctl", "start", CHECK, check=False)
-    assert "not run: more than root can write /opt" in sudo(
+    why = "/opt can be changed by an account that is not an administrator"
+    assert f"not run: {why}" in sudo(
         "journalctl", "-t", "hyperi-compliance", "-o", "cat", "--no-pager"
     )
+    assert " hyperi-tls: {" in wait_for(received, f"nothing was checked, as {why}")
     sudo("chmod", "go-w", "/opt")
     sudo("systemctl", "reset-failed", CHECK)
 
@@ -144,8 +155,9 @@ def test_the_check_refuses_a_folder_another_account_can_write() -> None:
 def test_the_check_runs_in_its_sandbox_and_its_records_arrive(
     received: list[str],
 ) -> None:
-    sudo("systemctl", "start", CHECK)
-    written = [json.loads(line) for line in sudo("cat", RECORDS).splitlines()]
+    scan()
+    # The refused scan before this wrote the first line.
+    written = [json.loads(line) for line in sudo("cat", RECORDS).splitlines()[1:]]
     assert "by HyperI started" in written[0]["message"]
     assert any(record["compliance"]["status_id"] == 3 for record in written[1:])
     for record in written:
@@ -199,7 +211,7 @@ def test_only_the_check_can_change_its_records(account: str, read: bool) -> None
 def test_rotation_loses_no_record(received: list[str]) -> None:
     pad = f'seq -f \'{{"pad":%.0f,"x":"{"x" * 600}"}}\' 1 2000 >> {RECORDS}'
     sudo("runuser", "-u", "hyperi-tls", "--", "sh", "-c", pad)
-    sudo("systemctl", "start", CHECK)
+    scan()
     assert sudo("ls", f"{RECORDS}.1").strip()
     (summary,) = sudo("cat", RECORDS).splitlines()
     wait_for(received, summary)
@@ -211,11 +223,11 @@ def test_rotation_loses_no_record(received: list[str]) -> None:
 def test_the_check_stays_quiet_where_hyperi_agent_runs() -> None:
     before = sudo("cat", RECORDS)
     sudo("systemd-run", "--unit=hyperi-agent", "sleep", "120")
-    sudo("systemctl", "start", CHECK)
+    scan()
     assert condition_met() == "no"
     assert sudo("cat", RECORDS) == before
     sudo("systemctl", "stop", "hyperi-agent")
-    sudo("systemctl", "start", CHECK)
+    scan()
     assert condition_met() == "yes"
 
 

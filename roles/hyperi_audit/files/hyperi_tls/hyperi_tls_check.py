@@ -44,6 +44,12 @@ GNUTLS_CLIENT, GNUTLS_NONBLOCK, GNUTLS_CRD_CERTIFICATE = 2, 8, 1
 GROUPS, SIGNATURES, VERSIONS = 10, 13, 43
 # Signals a client puts in the cipher list, which are not ciphers.
 NOT_CIPHERS = {0x00FF, 0x5600}
+# The contract's words for why this would not run with one of its files.
+REFUSED = {
+    "writable": "can be changed by an account that is not an administrator",
+    "link": "is a link",
+    "unread": "could not be looked at",
+}
 
 
 class Unreadable(Exception):
@@ -78,6 +84,21 @@ def untrusted_part(path):
         elif found.st_mode & 0o022:
             return part
         todo.append(folder)
+    return None
+
+
+def refusal(paths):
+    """Return the first file this must not run with and why, or None.
+
+    A link is no reason of its own, as untrusted_part follows it.
+    """
+    for path in paths:
+        try:
+            part = untrusted_part(path)
+        except OSError as e:
+            return {"path": e.filename or path, "why": "unread"}
+        if part:
+            return {"path": part, "why": "writable"}
     return None
 
 
@@ -315,13 +336,18 @@ def read_facts(shared):
 # --- The host, the files and the records --------------------------------------
 
 
-def read_text(path):
-    """Return a UTF-8 file."""
+def read_text(path, limit=MAX_CONFIG):
+    """Return a UTF-8 file, up to limit characters."""
     with open(path, encoding="utf-8", errors="replace") as f:
-        return f.read(MAX_CONFIG)
+        return f.read(limit)
 
 
-def device(clean):
+def plain(text):
+    """Return text as printable ASCII, cut to what any field can hold."""
+    return re.sub(r"[^\x20-\x7e]", "?", text)[:250]
+
+
+def device():
     """Return who this host is."""
     release = dict(
         re.findall(r'^(\w+)="?([^"\n]*)"?$', read_text("/etc/os-release"), re.MULTILINE)
@@ -331,9 +357,9 @@ def device(clean):
     if not uid:
         raise SystemExit("not run: /etc/machine-id is empty, so the host has no id")
     return {
-        "hostname": clean(os.uname().nodename),
+        "hostname": plain(os.uname().nodename),
         "uid": uid,
-        "os": {"name": clean(label.strip()), "type": "linux"},
+        "os": {"name": plain(label.strip()), "type": "linux"},
     }
 
 
@@ -359,6 +385,57 @@ def product_record(case, stamp, start):
     if not start:
         out["activity_name"] = "Running"
     return out
+
+
+def refused_record(case):
+    """Return the one record of a check that would not run.
+
+    It is made here, as the judge can be the file someone else can write.
+    """
+    title = "TLS compliance"
+    host = case["device"]
+    path, why = case["untrusted"]["path"], REFUSED[case["untrusted"]["why"]]
+    detail = plain(f"{path} {why}")
+    counts = ("checks", "passed", "warned", "failed", "unreadable", "not_in_use")
+    report = {
+        "schema": 1,
+        "reason": "interval",
+        "scan_uid": case["scan_uid"],
+        "checker_hash": "",
+        "interval_secs": case["interval_secs"],
+    }
+    report.update(dict.fromkeys(counts, 0))
+    return {
+        "activity_id": 2,
+        "category_uid": 2,
+        "class_name": "Compliance Finding",
+        "class_uid": 2003,
+        "type_uid": 200302,
+        "time": case["now"],
+        "severity_id": 4,
+        "message": f"{title}: nothing was checked, as {detail}",
+        "metadata": {
+            "version": "1.10.0",
+            "product": dict(case["product"], vendor_name="HyperI"),
+        },
+        "device": host,
+        "finding_info": {
+            "uid": "{}/{}/summary/tls.summary".format(
+                host["hostname"].lower(), host["uid"]
+            ),
+            "title": f"{title} summary",
+        },
+        "compliance": {
+            "control": "tls.summary",
+            "standards": [""],
+            "status_id": 0,
+            "status": "Unknown",
+            "status_code": "untrusted",
+            "status_detail": detail,
+        },
+        "profile": {"name": "", "version": "", "hash": ""},
+        "report": report,
+    }
 
 
 def last_state():
@@ -394,7 +471,9 @@ def write_state(state):
 
 def program_files():
     """Return every file that decides what this program does."""
-    inside = [os.path.join(top, n) for top, _, ns in os.walk(PROGRAM) for n in ns]
+    inside = [PROGRAM]
+    for top, folders, names in os.walk(PROGRAM):
+        inside += [os.path.join(top, name) for name in folders + names]
     units = glob.glob(UNITS) + glob.glob(UNITS + "/*")
     return [*sorted(inside), CONFIG, *sorted(units)]
 
@@ -408,6 +487,27 @@ def digest(paths):
     return total.hexdigest()
 
 
+def about_scan(version):
+    """Return what a scan says of itself and this host, whatever it finds."""
+    return {
+        "set": "tls",
+        "now": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "interval_secs": INTERVAL_SECS,
+        "scan_uid": uuid.uuid4().hex,
+        "product": {"name": NAME, "version": version},
+        "device": device(),
+    }
+
+
+def refuse(untrusted):
+    """Send the one record that says what stopped the check."""
+    # The version is in a file that can be the one someone else can write.
+    version = "unknown"
+    if not refusal([CONFIG]):
+        version = json.loads(read_text(CONFIG))["version"]
+    write_records([refused_record(dict(about_scan(version), untrusted=untrusted))])
+
+
 def scan(judge, shared, schemas, config):
     """Run one scan and write its records, then its state."""
     before = last_state()
@@ -416,21 +516,17 @@ def scan(judge, shared, schemas, config):
         time.sleep(1)
     code = sorted(glob.glob(os.path.join(PROGRAM, "*.py")))
     data = sorted(glob.glob(os.path.join(PROGRAM, "compliance", "*.json")))
-    boot = read_text("/proc/sys/kernel/random/boot_id").strip()
+    # The kernel refuses a read of /proc/sys with a buffer of megabytes.
+    boot = read_text("/proc/sys/kernel/random/boot_id", 64).strip()
     case = {
-        "set": "tls",
-        "now": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         # A changed program or config is a new start, as a boot is.
         "boot": f"{boot}.{digest([*code, *data, CONFIG])[:16]}",
-        "interval_secs": INTERVAL_SECS,
-        "scan_uid": uuid.uuid4().hex,
         "checker_hash": digest(code),
-        "product": {"name": NAME, "version": config["version"]},
-        "device": device(judge.clean),
         "profile": config["profile"],
         "state": before,
         "facts": read_facts(shared),
     }
+    case.update(about_scan(config["version"]))
     records, state = judge.run_scan(case, shared, schemas)
     summary = records[-1]
     # Every record goes at start and once a day, and the product record with them.
@@ -452,11 +548,17 @@ def main(argv):
     Returns:
         The exit code.
     """
-    for path in program_files():
-        part = untrusted_part(path)
-        if part:
-            print(f"not run: more than root can write {part}", file=sys.stderr)
-            return 2
+    only_profile = argv == ["--check-profile"]
+    if os.geteuid() == 0 and not only_profile:
+        print("not run: this needs an account with no rights", file=sys.stderr)
+        return 2
+    untrusted = refusal(program_files())
+    if untrusted:
+        why = REFUSED[untrusted["why"]]
+        print("not run: {} {}".format(untrusted["path"], why), file=sys.stderr)
+        if not only_profile:
+            refuse(untrusted)
+        return 1
     # python3 -I leaves the program's own folder off the path.
     sys.path.insert(0, PROGRAM)
     import hyperi_tls_judge as judge
@@ -468,7 +570,7 @@ def main(argv):
         for name in ("profile", "checks", "state")
     }
     config = json.loads(read_text(CONFIG))
-    if argv == ["--check-profile"]:
+    if only_profile:
         doc = config["profile"]
         if isinstance(doc, str) and doc not in shared["profiles"]:
             print(f"no built-in profile is named {judge.clean(doc)}")
@@ -480,9 +582,6 @@ def main(argv):
             print(e)
             return 1
         return 0
-    if os.geteuid() == 0:
-        print("not run: this needs an account with no rights", file=sys.stderr)
-        return 2
     scan(judge, shared, schemas, config)
     return 0
 

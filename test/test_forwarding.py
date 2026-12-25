@@ -74,8 +74,11 @@ def assert_reports_compliance(name: str) -> None:
     program = "/opt/hyperi-tls/hyperi_tls_judge.py"
     harness.exec_in(name, f"chmod o+w {program}")
     refused = harness.exec_in(name, CHECK)
-    assert refused.returncode == 2
+    assert refused.returncode == 1
     assert program in refused.stderr
+    harness.assert_delivered_once(
+        f"nothing was checked, as {program}", "syslog", settle=0, tag=" hyperi-tls:"
+    )
 
 
 def assert_a_tag_cannot_start_a_line(name: str, marker: str) -> None:

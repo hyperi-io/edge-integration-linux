@@ -6,6 +6,8 @@ from pathlib import Path
 import hyperi_tls_judge as judge
 import pytest
 
+from judge_cases import records_of
+
 FILES = Path(__file__).resolve().parent.parent / "roles/hyperi_audit/files"
 CONTRACT = FILES / "compliance"
 CASES = sorted((CONTRACT / "cases").glob("*.json"))
@@ -27,11 +29,11 @@ SCHEMAS = {
 def test_case_gives_the_shared_records(path: Path) -> None:
     case = read(path)
     want = (case.pop("records"), case.pop("state_after"))
-    assert judge.run_scan(case, SHARED, SCHEMAS) == want
+    assert records_of(case, SHARED, SCHEMAS) == want
 
 
 def test_there_are_cases() -> None:
-    assert len(CASES) == 61
+    assert len(CASES) == 71
 
 
 @pytest.mark.parametrize(

@@ -69,7 +69,7 @@ A profile only judges. It never changes what the host accepts.
 
 `hyperi-tls` is a locked system account with no shell and no home. On Ubuntu `syslog` joins its group, so rsyslog can read the records.
 
-Before each run the program checks that root alone can write its files, its units and every folder above them. Otherwise it stops, and `journalctl -t hyperi-compliance` names the path.
+Before each run the program checks that root alone can write its files, its units and every folder above them. Otherwise it checks nothing and sends one summary with the status `untrusted` that names the path, as `journalctl -t hyperi-compliance` does.
 
 The records file moves aside at 1 MiB, and one old file is kept. If rsyslog is stopped at that moment, the records it hadn't read yet are lost.
 

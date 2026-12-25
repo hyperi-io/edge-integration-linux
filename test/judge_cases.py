@@ -1,7 +1,7 @@
 """Run every shared case through the judge on the python3 that starts this.
 
 Standard library only, for the oldest python3 a host can have. Takes the folder
-with the judge and the contract folder.
+with the program and the contract folder.
 """
 
 import glob
@@ -16,11 +16,19 @@ def read(path):
         return json.load(f)
 
 
+def records_of(case, shared, schemas):
+    """Return a case's records and the state after it, as one scan gives them."""
+    import hyperi_tls_check as check
+    import hyperi_tls_judge as judge
+
+    if "untrusted" in case:
+        return [check.refused_record(case)], case.get("state")
+    return judge.run_scan(case, shared, schemas)
+
+
 def main(program, contract):
     """Print each case that gives other records, and return how many did."""
     sys.path.insert(0, program)
-    import hyperi_tls_judge as judge
-
     shared = read(os.path.join(contract, "compliance.json"))
     schemas = {
         name: read(os.path.join(contract, "schema", name + ".schema.json"))
@@ -31,7 +39,7 @@ def main(program, contract):
     for path in paths:
         case = read(path)
         want = (case.pop("records"), case.pop("state_after"))
-        if judge.run_scan(case, shared, schemas) != want:
+        if records_of(case, shared, schemas) != want:
             print("differs:", os.path.basename(path))
             wrong += 1
     print(sys.version.split()[0], len(paths) - wrong, "of", len(paths), "cases")

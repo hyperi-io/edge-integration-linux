@@ -7,6 +7,7 @@ holds its tests. Standard library only, for Python 3.6 and later.
 
 import datetime
 import hashlib
+import json
 import re
 
 AXES = ("versions", "ciphers", "groups", "signatures", "certificates")
@@ -239,6 +240,17 @@ def norm(name):
     return re.sub(r"[-. ]", "_", name.lower())
 
 
+def rsa_bits(name):
+    """Return the size in an RSA key's name, or None for any other name."""
+    size = re.match(r"rsa_([1-9][0-9]{2,4})\Z", norm(name))
+    return int(size.group(1)) if size else None
+
+
+def word(value):
+    """Return a check's value as JSON writes it, a text without its quotes."""
+    return value if isinstance(value, str) else json.dumps(value)
+
+
 def width(text):
     """Return the length of text in JSON, where a quote or a backslash takes two."""
     return len(text) + text.count('"') + text.count("\\")
@@ -308,10 +320,11 @@ def match(name, entries):
     """Return the entry that takes name, an RSA entry taking its size or larger."""
     if name in entries:
         return name
-    if not name.startswith("RSA-"):
+    bits = rsa_bits(name)
+    if bits is None:
         return None
-    sizes = [int(entry[4:]) for entry in entries if entry.startswith("RSA-")]
-    fitting = [size for size in sizes if size <= int(name[4:])]
+    sizes = [size for size in map(rsa_bits, entries) if size is not None]
+    fitting = [size for size in sizes if size <= bits]
     return f"RSA-{max(fitting)}" if fitting else None
 
 
@@ -331,9 +344,9 @@ class Names:
         """Return the IANA name for any spelling of it, or None."""
         if any(ord(c) > 127 for c in name):
             return None
-        rsa = re.match(r"rsa_([0-9]{3,5})\Z", norm(name))
-        if axis == "certificates" and rsa:
-            return "RSA-" + rsa.group(1)
+        bits = rsa_bits(name)
+        if axis == "certificates" and bits:
+            return f"RSA-{bits}"
         return self.index[axis].get(norm(name))
 
     def canonical(self, axis, values):
@@ -638,7 +651,7 @@ def shown(value, check):
     kind, wanted = only_item(check["want"])
     if kind == "present":
         return "present"
-    listed = {str(entry).lower() for entry in as_list(wanted)}
+    listed = {word(entry).lower() for entry in as_list(wanted)}
     safe = (
         only_item(check["read"])[0] in ("package", "file", "service")
         or value.lower() in listed | PLAIN_WORDS
@@ -654,7 +667,7 @@ def judge_value(fact, check):
         asked = "present" if wanted else "absent"
     else:
         lead = {"one_of": "", "none_of": "none of ", "at_least": "at least "}[kind]
-        asked = lead + joined(str(entry) for entry in as_list(wanted))
+        asked = lead + joined(word(entry) for entry in as_list(wanted))
     why = why_unreadable(fact)
     if why is None and kind != "present" and not fact["values"]:
         why = "not_set"
@@ -670,7 +683,7 @@ def judge_value(fact, check):
         outside = [v for v in values if v not in odd and version_key(v) < floor]
         wrong = bool(outside)
     else:
-        listed = {str(entry).lower() for entry in as_list(wanted)}
+        listed = {word(entry).lower() for entry in as_list(wanted)}
         outside = [v for v in values if (v.lower() in listed) == (kind == "none_of")]
         wrong = bool(outside)
     said = unique(shown(value, check) for value in values) or ["absent"]
@@ -847,10 +860,11 @@ def run_scan(case, shared, schemas):
     title = shared["checks"]["sets"].get(case["set"], case["set"])
     counts = dict([("checks", 0)] + [(key, 0) for _, key in COUNTED])
     doc = case.get("profile", {"schema": 1, "name": case["set"], "version": "0"})
+    is_there = not isinstance(doc, str) or doc in shared["profiles"]
     if isinstance(doc, str):
         doc = shared["profiles"].get(doc, {"name": doc})
     try:
-        if "schema" not in doc:
+        if not is_there:
             raise ProfileError("this reporter has no profile of that name")
         profile, names = load_profile(doc, shared, schemas["profile"])
         if "checks" in case:
