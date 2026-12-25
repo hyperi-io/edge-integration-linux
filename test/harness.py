@@ -77,21 +77,32 @@ def run(
         The completed process, stdout and stderr decoded as UTF-8.
 
     Raises:
-        RuntimeError: ``check`` is set and the command failed. The message
-            carries both output streams.
+        RuntimeError: ``check`` is set and the command failed, or it ran past
+            ``timeout``. The message carries both output streams.
     """
     # errors="replace": EOL distros' package managers emit non-UTF-8 bytes.
-    p = subprocess.run(
-        cmd,
-        timeout=timeout,
-        cwd=cwd,
-        env=env,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
+    try:
+        p = subprocess.run(
+            cmd,
+            timeout=timeout,
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+    except subprocess.TimeoutExpired as e:
+        # The exception holds bytes even in text mode, and its message neither stream.
+        out, err = (
+            (s if isinstance(s, bytes) else b"").decode("utf-8", "replace")
+            for s in (e.stdout, e.stderr)
+        )
+        raise RuntimeError(
+            f"command timed out after {timeout} s: {' '.join(cmd)}\n"
+            f"--- stdout ---\n{out}\n--- stderr ---\n{err}"
+        ) from e
     if check and p.returncode != 0:
         raise RuntimeError(
             f"command failed ({p.returncode}): {' '.join(cmd)}\n"
