@@ -52,12 +52,14 @@ Most deployments set two or three of these. Every variable is in [docs/configura
 | `hyperi_audit_use_cases` | `[]` | Overlays: `webserver`, `edge`, `container-host`. |
 | `hyperi_audit_transport` | `tcp` | `tcp`, `syslog-tls`, `relp` or `relp-tls`. |
 | `hyperi_audit_port_audit`, `hyperi_audit_port_syslog` | `12201`, `12205` | The receiver's ports for each stream. |
+| `hyperi_audit_compliance` | `false` | `true` sends hourly [TLS compliance reports](docs/tls-compliance.md). |
 
 Read [security considerations](docs/security-considerations.md) before production: the default transport is cleartext, and the role locks the host's audit rules until reboot.
 
 ## Documentation
 
 - [docs/README.md](docs/README.md) maps every page.
+- [TLS compliance reports](docs/tls-compliance.md) covers the optional hourly check of the TLS a host offers.
 - [Architecture](docs/architecture.md) and [rulesets](docs/rulesets.md) explain how it works.
 - [Deploying to a fleet](docs/deploying-to-a-fleet.md) and [legacy targets](docs/deploying-to-legacy-targets.md) cover rollout.
 - [Supported distributions](docs/supported-distros.md) lists what is tested.

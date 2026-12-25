@@ -4,7 +4,7 @@ Read this before you deploy to hosts you care about. The role runs as root, chan
 
 The default transport is plain TCP to ports 12201 and 12205. Audit records hold the commands people ran, the files they touched and every privilege change, so anyone on the path can read them and anyone in the path can alter them. On any link you do not control, set `hyperi_audit_transport: syslog-tls` with `hyperi_audit_tls_mode: server` or `mutual` ([transport](transport.md)). `anon` encrypts but authenticates nobody, so it stops a passive listener and not an active one.
 
-The endpoint opens no listening port. It connects out to the receiver, and on SELinux hosts the role labels the receiver ports `syslogd_port_t` so rsyslog may do that.
+The endpoint opens no listening port, the TLS check included. It connects out to the receiver, and on SELinux hosts the role labels the receiver ports `syslogd_port_t` so rsyslog may do that.
 
 ## The role adds rules, and its control lines govern the host
 
@@ -31,6 +31,7 @@ While auditd restarts, the kernel holds records in its backlog, and a busy host 
 | Writes the rules file `0640` and the rsyslog drop-in `0644`, both owned by root | The drop-in names the receiver and the certificate paths, never key material. |
 | Loads the SELinux module `rsyslog_read_audit_logs` | It grants `syslogd_t` read access to the audit log, and nothing more. |
 | Lifts `RefuseManualStop` for the auditd restart | Through a drop-in under `/run`, removed when the restart ends and gone at reboot. The packaged unit file is not edited. |
+| Installs a program and a systemd timer, with `hyperi_audit_compliance: true` alone | It runs as a locked account with no network and no capabilities. Root alone can write the program ([what runs on the host](tls-compliance.md#what-runs-on-the-host)). |
 
 [Uninstall](uninstall.md) reverses each of these by hand. There is no task that undoes a deploy.
 

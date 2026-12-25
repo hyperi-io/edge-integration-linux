@@ -15,6 +15,8 @@ Most failures name themselves: the role checks its inputs and the host before it
 | `hyperi_audit_tls_permitted_peer must be set` | The receiver is addressed by IP, and the certificate check needs a name. | Set it to the name in the receiver's certificate. |
 | `relp and relp-tls need rsyslog 7 or later` | The host runs rsyslog 5 or 6. | Use `syslog-tls` or `tcp` for that host. |
 | `could not parse versions` | `rsyslogd -v` or `auditctl -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
+| `hyperi_audit_compliance needs python3 3.6` | The host is too old for the TLS check. | Set `hyperi_audit_compliance: false` for that host. |
+| `is not a key of a profile`, `is not valid`, `is not a known name` | A mistake in `hyperi_audit_compliance_profile`, which the message names. | Fix it ([the format](../roles/hyperi_audit/files/compliance/README.md#profiles)). |
 | `SELinux policy build tooling is missing` | `/usr/share/selinux/devel/Makefile` is absent, so the policy module cannot build. | Install `policycoreutils-devel` or `selinux-policy-devel`, then re-run. |
 | `Check the rsyslog config parses` fails | `rsyslogd -N1` found an error in the merged rsyslog config. | Run `rsyslogd -N1` on the host and fix the line it names. A second `$IncludeConfig /etc/rsyslog.d/*.conf` added by hand is the usual one. |
 | `'_AnsiblePathHookFinder' object has no attribute 'find_spec'` | An `ansible-core` 2.12 run on Python 3.12 or later. | Run it with `uvx --python 3.10` ([legacy targets](deploying-to-legacy-targets.md)). |

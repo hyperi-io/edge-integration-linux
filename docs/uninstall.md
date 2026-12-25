@@ -11,8 +11,11 @@ No task reverses a deploy, so removal is by hand, as root on each host. Removing
 | Set `USE_AUGENRULES="yes"` in `/etc/sysconfig/auditd` (el6) | Setting it back to `"no"`. |
 | Loaded the SELinux module `rsyslog_read_audit_logs` and labelled the receiver ports | `semodule -r` and `semanage port -d`. The port labels are harmless to leave. |
 | Installed `rsyslog-gnutls` or `rsyslog-relp` for a TLS or RELP transport | Removing the package, if nothing else uses it. |
+| Installed the TLS check, where `hyperi_audit_compliance` was true | Running the role once with it `false`, then `userdel hyperi-tls` and deleting `/var/log/hyperi-tls`. |
 
-To remove it:
+If the TLS check is on, run the role with `hyperi_audit_compliance: false` first.
+
+To remove the rest:
 
 1. Delete the rules file and the forwarder:
 
@@ -37,7 +40,7 @@ To remove it:
    systemctl restart auditd rsyslog
    ```
 
-7. Delete the queue files the forwarder left in rsyslog's work directory, named `hyperi_audit*` and `hyperi_syslog*`. The `WorkDirectory` or `workDirectory` setting in `/etc/rsyslog.conf` names the directory.
+7. Delete the queue files the forwarder left in rsyslog's work directory, named `hyperi_audit*`, `hyperi_syslog*` and `hyperi_compliance*`. The `WorkDirectory` or `workDirectory` setting in `/etc/rsyslog.conf` names the directory.
 8. Check the host:
 
    ```sh

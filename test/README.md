@@ -19,7 +19,9 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 
 | File | Checks |
 |---|---|
-| `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. |
+| `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. Each current distro then runs the TLS check on its own `/usr/bin/python3`: all shared cases give the right records, two scans reach the receiver, and a program another account can write is refused. |
+| `test_compliance.py` | On one current distro: the TLS check is off by default, `--check` reaches the end, a site profile installs, a wrong one fails the deploy, and turning the check off removes it. |
+| `test_tls_judge.py`, `test_tls_check.py` | The TLS judge and reader as plain functions, with no container. |
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and 16 bad inputs each fail with the right message. |
 | `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, and which rules a host can't hold. |
 | `test_transports.py` | On Debian 13, Ubuntu 24.04 and Rocky 9: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. `relp` is also delivered through the receiver's `imrelp` listener. |
@@ -43,7 +45,7 @@ env HYPERI_AUDIT_KERNEL_TESTS=1 uv run --locked pytest -m kernel test_kernel.py
 
 It renders six level and overlay combinations with `render.yml` and loads each rule on its own. A rejection fails the test unless the host lacks what the rule names: a missing path, no SELinux, or a syscall newer than its `auditctl`. It then fires ten detections at each level, as the login user with a login uid set, and checks each key logs where it should and stays silent where it should not. Last, it runs `lab/semantics.sh` and checks the kernel decides rule order the way the template assumes.
 
-`test_deploy.py` applies `site.yml` to the machine it runs on, services included. It checks a first deploy locks the rules and restarts rsyslog, and a repeat one restarts nothing. It leaves the kernel audit locked until reboot, so run it after `test_kernel.py`.
+`test_deploy.py` applies `site.yml` to the machine it runs on, services included. It checks a first deploy locks the rules and restarts rsyslog, and a repeat one restarts nothing. With the TLS check on, it also checks the unit runs in its sandbox, rotation loses no record, no other account can change or forge one, and the check stays quiet beside hyperi-agent. It leaves the kernel audit locked until reboot, so run it after `test_kernel.py`.
 
 ## CI
 
@@ -51,7 +53,7 @@ It renders six level and overlay combinations with `render.yml` and loads each r
 
 | Job | Runs |
 |---|---|
-| `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint` |
+| `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, and the tests that need no container |
 | `kernel` | `test_kernel.py`, then `test_deploy.py`, on GitHub-hosted Ubuntu runners, which are disposable VMs |
 | `harness (current)` | `./run.sh -m 'not eol'`, required |
 | `harness (eol)` | `./run.sh -m eol`, best-effort and allowed to fail |
