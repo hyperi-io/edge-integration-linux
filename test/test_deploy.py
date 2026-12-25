@@ -162,10 +162,11 @@ def test_the_check_runs_in_its_sandbox_and_its_records_arrive(
     received: list[str],
 ) -> None:
     scan()
-    # The refused scan before this wrote the first line.
-    written = [json.loads(line) for line in sudo("cat", RECORDS).splitlines()[1:]]
-    assert "by HyperI started" in written[0]["message"]
-    assert any(record["compliance"]["status_id"] == 3 for record in written[1:])
+    # The timer can have run a scan of its own at the deploy.
+    written = [json.loads(line) for line in sudo("cat", RECORDS).splitlines()]
+    assert any("by HyperI started" in record["message"] for record in written)
+    checks = [record["compliance"] for record in written if "compliance" in record]
+    assert any(check["status_id"] == 3 for check in checks)
     for record in written:
         line = json.dumps(record, separators=(",", ":"))
         assert " hyperi-tls: {" in wait_for(received, line)
