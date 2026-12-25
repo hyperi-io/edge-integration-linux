@@ -70,7 +70,11 @@ def representative(network: str) -> Iterator[tuple[Mapping, str]]:
 def pytest_collection_modifyitems(
     config: pytest.Config, items: list[pytest.Item]
 ) -> None:
-    """Mark EOL-distro cases `eol`, so CI can run them as a separate job."""
+    """Mark EOL-distro cases `eol`, so CI can run them as a separate job.
+
+    The deploy test goes last, because it locks the kernel's audit rules.
+    """
+    items.sort(key=lambda item: item.path.name == "test_deploy.py")
     eol_ids = {d["id"] for d in harness.DISTROS if d.get("eol")}
     for item in items:
         if any(f"[{eid}" in item.nodeid for eid in eol_ids):

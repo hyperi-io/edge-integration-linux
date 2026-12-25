@@ -29,8 +29,8 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 The harness does not cover four things, and a passing run says nothing about them:
 
 - No rule is loaded, so nothing here shows a rule loads or fires. The kernel tests cover that.
-- The service tasks never run, because the containers have no init. `test_deploy.py` covers restarts and the locked-kernel path, on Ubuntu alone. Nothing here covers the `RefuseManualStop` drop-in, which only EL's unit needs.
-- auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote. `test_deploy.py` starts it with that file, on Ubuntu alone.
+- The service tasks never run, because the containers have no init. `test_deploy.py` covers restarts and the locked-kernel path on Ubuntu alone. No CI job restarts auditd through the `RefuseManualStop` drop-in on EL, where the unit needs it.
+- auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote. `test_deploy.py` starts it with that file on Ubuntu alone.
 - The TLS transports stop at config validity. A handshake needs certificates on both ends, and `anon` needs ciphers current crypto policies turn off.
 
 `matrix.yml` lists each distro: `family` (`el`, `deb` or `suse`) picks the bake Dockerfile in `images/`, `eol` marks the best-effort bucket, which converges with the pinned legacy Ansible from [deploying to legacy targets](../docs/deploying-to-legacy-targets.md), `platform: linux/amd64` skips an image on an arm64 host, and `python` points Ansible at another interpreter. Set `HYPERCI_DOCKERHUB_MIRROR` to pull Docker Hub images through a mirror.
@@ -45,7 +45,13 @@ env HYPERI_AUDIT_KERNEL_TESTS=1 uv run --locked pytest -m kernel test_kernel.py
 
 It renders six level and overlay combinations with `render.yml` and loads each rule on its own. A rejection fails the test unless the host lacks what the rule names: a missing path, no SELinux, or a syscall newer than its `auditctl`. It then fires ten detections at each level, as the login user with a login uid set, and checks each key logs where it should and stays silent where it should not. Last, it runs `lab/semantics.sh` and checks the kernel decides rule order the way the template assumes.
 
-`test_deploy.py` applies `site.yml` to the machine it runs on, services included, and skips unless `HYPERI_AUDIT_DEPLOY_TESTS=1`. It checks a first deploy loads every rule, locks them and restarts rsyslog, a repeat one restarts nothing, and a changed `auditd.conf` still applies on the locked kernel. With the TLS check on, it checks the unit runs in its sandbox, rotation loses no record, no other account can change or forge one, and the check stays quiet beside hyperi-agent. The machine keeps the role's config, and its kernel audit stays locked until reboot, so run it after `test_kernel.py`.
+`test_deploy.py` applies `site.yml` to the machine it runs on, services included. Run it after `test_kernel.py`, in a disposable VM with passwordless `sudo`. It leaves the role installed, forwarding to `127.0.0.1`, and the kernel audit locked until reboot:
+
+```sh
+env HYPERI_AUDIT_DEPLOY_TESTS=1 uv run --locked pytest -m kernel test_deploy.py
+```
+
+A first deploy has to load and lock every rule the host can load, and restart rsyslog and auditd. A repeat deploy has to restart nothing. After a hand edit to `auditd.conf`, a deploy has to put the value back and restart auditd on the locked kernel. With the TLS check on, it checks the unit runs in its sandbox, rotation loses no record, no other account can change or forge one, and the check stays quiet beside hyperi-agent.
 
 ## CI
 
@@ -54,11 +60,11 @@ It renders six level and overlay combinations with `render.yml` and loads each r
 | Job | Runs |
 |---|---|
 | `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, and the tests that need no container |
-| `kernel` | `test_kernel.py`, then `test_deploy.py`, on GitHub-hosted Ubuntu runners, which are disposable VMs |
+| `kernel` | `test_kernel.py` then `test_deploy.py` on GitHub-hosted Ubuntu runners (disposable VMs) |
 | `harness (current)` | `./run.sh -m 'not eol'`, required |
 | `harness (eol)` | `./run.sh -m eol`, best-effort and allowed to fail |
 
-The `kernel` job runs on GitHub-hosted runners. `lint` and `harness` take their runner from the org variable `HYPERCI_RUNNERS`, and a pull request from a fork gets its public entry.
+`lint` and `harness` take their runner from the org variable `HYPERCI_RUNNERS`. They use its `public` entry when the repo is public or the pull request comes from a fork, and `private` otherwise.
 
 ## The lab
 
