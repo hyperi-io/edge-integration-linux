@@ -56,6 +56,7 @@ def test_transport(
                 "hyperi_audit_tls_mode": "anon",
                 "hyperi_audit_port_audit": port,
                 "hyperi_audit_port_syslog": port,
+                "hyperi_audit_compliance": True,
             },
         )
 

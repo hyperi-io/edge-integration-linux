@@ -61,7 +61,7 @@ The transport is plain TCP unless you pick TLS or RELP ([transport](transport.md
 
 ## External dependencies
 
-The role installs nothing beyond the distro's packages, unless you turn on the [TLS reports](tls-compliance.md#what-runs-on-the-host): `rsyslog`, `audit` (`auditd` on Debian, Ubuntu and SLES), `rsyslog-gnutls` for `syslog-tls`, `rsyslog-relp` for RELP, and the SELinux policy tools on SELinux hosts. It upgrades `rsyslog` and the audit package to the distro's latest release on every run.
+The role installs nothing beyond the distro's packages, unless you turn on the [TLS reports](tls-compliance.md#what-runs-on-the-host): `rsyslog`, `audit` (`auditd` on Debian, Ubuntu and SLES), `rsyslog-gnutls` for `syslog-tls`, `rsyslog-relp` for RELP, the SELinux policy tools on SELinux hosts, and `python3` and `logrotate` for the TLS reports. It upgrades `rsyslog` and the audit package to the distro's latest release on every run.
 
 The syslog receiver is the one swappable part. Any receiver that takes syslog over TCP works, and EdgeStream Hub is HyperI's (https://hyperi-io.github.io/edgestream-hub/). Ansible runs on a control node and reaches each host over SSH, so the hosts need no agent.
 

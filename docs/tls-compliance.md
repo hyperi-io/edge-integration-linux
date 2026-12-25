@@ -7,13 +7,15 @@ hyperi_audit_compliance: true
 hyperi_audit_compliance_profile: cnsa2
 ```
 
-The host needs systemd, rsyslog 8 or later and python3 3.6 or later. Every current distro in [supported distributions](supported-distros.md) has them, and the end-of-life ones aren't tested with it.
+The host needs systemd 239 or later, rsyslog 8 or later and python3 3.6 or later, or the deploy fails and says which is missing. Every current distro in [supported distributions](supported-distros.md) has them, and the end-of-life ones aren't tested with it.
+
+Expect failures at first. No current distro meets `cnsa2` with its stock settings, as each still offers older versions, ciphers and groups for compatibility. The settings are in `openssl.cnf`, GnuTLS's `/etc/gnutls/config` and, on Red Hat's family, the system crypto policy.
 
 ## What it reports
 
 The check loads each library the OS installed, starts a client session into a socket pair inside its own process and reads the ClientHello. That hello lists what a program on this host offers when it sets nothing itself, after `openssl.cnf`, the system crypto policy and the security level have applied. Nothing goes on the network.
 
-It doesn't look at services. An nginx or PostgreSQL with TLS settings of its own can offer more or less than these defaults.
+It doesn't look at services. An nginx or PostgreSQL with TLS settings of its own can offer more or less than these defaults. Where TLS 1.3 is turned off, the hello names the highest version alone, so an older one the host still offers isn't listed.
 
 A host with two OpenSSLs reports the worse result of the two for each check. openSUSE Leap is one.
 
@@ -34,7 +36,7 @@ sudo systemctl start hyperi-tls.service
 sudo tail -n 1 /var/log/hyperi-tls/records.ndjson
 ```
 
-A host where hyperi-agent is running sends nothing, because the agent makes the same report.
+A host where hyperi-agent is running sends nothing, because the agent can make the same report. Its checks are off until you turn them on, so do that before you rely on it.
 
 ## Choosing a profile
 
@@ -52,7 +54,7 @@ hyperi_audit_compliance_profile:
       - {name: secp256r1, date: "YYYY-MM-DD"}
 ```
 
-This passes everything `cnsa2` passes and adds X25519. P-256 passes with a warning up to the date, then fails. The [format](../roles/hyperi_audit/files/compliance/README.md#profiles) has the other keys. A profile with a mistake fails the deploy and names it.
+This passes everything `cnsa2` passes and adds X25519. P-256 passes with a warning up to the date, then fails. The [format](../roles/hyperi_audit/files/compliance/README.md#profiles) has the other keys. A profile with a mistake fails the deploy, names it and leaves the installed one in place.
 
 A profile only judges. It never changes what the host accepts.
 
@@ -65,17 +67,19 @@ A profile only judges. It never changes what the host accepts.
 | `/opt/hyperi-tls` | The program and the built-in profiles | root |
 | `/etc/hyperi-tls/config.json` | The version and your profile | root |
 | `/var/lib/hyperi-tls` | The last results, as hashes | root and `hyperi-tls` |
-| `/var/log/hyperi-tls` | The records rsyslog reads | root and `hyperi-tls` |
+| `/var/log/hyperi-tls` | The records rsyslog reads | root. `hyperi-tls` can write in the records files and can't add or replace one |
 
-`hyperi-tls` is a locked system account with no shell and no home. On Ubuntu `syslog` joins its group, so rsyslog can read the records.
+`hyperi-tls` is a locked system account with no shell and no home. On Ubuntu `syslog` joins its group, so rsyslog can read the records. The account can't replace the records file, because rsyslog often runs as root and would send whatever a link there pointed at.
 
 Before each run the program checks that root alone can write its files, its units and every folder above them. Otherwise it checks nothing and sends one summary with the status `untrusted` that names the path, as `journalctl -t hyperi-compliance` does. A run that stops on an error it didn't expect sends a summary with the status `error`, and its unit fails.
 
-The records file moves aside at 1 MiB, and one old file is kept. If rsyslog is stopped at that moment, the records it hadn't read yet are lost.
+logrotate moves the records file aside at 1 MiB and keeps one old file. If rsyslog is stopped at that moment, the records it hadn't read yet are lost. Turning the check off also loses the records not sent yet.
 
 ## Trusting the records
 
-Any local user can write a syslog line under any tag. The forwarder keeps lines that claim the tag `hyperi-tls` on the host, so in what rsyslog sends, that tag means the records file.
+Any local user can write a syslog line under any tag. With the check on, the forwarder keeps lines that claim the tag `hyperi-tls` on the host, so in what rsyslog sends, that tag means the records file. This rests on rsyslog escaping control characters, which is its default ([forged log lines](security-considerations.md#forged-log-lines)). A host with the check off sends such lines like any other, so accept these records only from hosts you turned it on for.
+
+A host that relays syslog for others drops their `hyperi-tls` lines too. Leave the check off there, or have those hosts send straight to the receiver.
 
 That user can also open their own connection to the receiver and send any line they like. `syslog-tls` with `hyperi_audit_tls_mode: mutual` closes that, as long as the receiver demands a client certificate and root alone can read the key ([transport](transport.md)). A root user on the host can still write what they like, and the audit rules on those four folders record it.
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import hyperi_tls_judge as judge
 import pytest
 
-from judge_cases import records_of
+from judge_cases import records_of, same
 
 FILES = Path(__file__).resolve().parent.parent / "roles/hyperi_audit/files"
 CONTRACT = FILES / "compliance"
@@ -29,11 +29,13 @@ SCHEMAS = {
 def test_case_gives_the_shared_records(path: Path) -> None:
     case = read(path)
     want = (case.pop("records"), case.pop("state_after"))
-    assert records_of(case, SHARED, SCHEMAS) == want
+    got = records_of(case, SHARED, SCHEMAS)
+    assert got == want
+    assert same(got, want)
 
 
 def test_there_are_cases() -> None:
-    assert len(CASES) == 101
+    assert len(CASES) > 100
 
 
 @pytest.mark.parametrize(

@@ -137,5 +137,7 @@ def test_a_ruleset_is_fitted_to_the_host(rule: str, fitted: str) -> None:
 
 
 def test_exec_paths_lists_each_watched_program_once() -> None:
-    text = "\n".join([INSMOD, SUDO, "-w /sbin/rmmod -p x -k mod", INSMOD, f"# {RMMOD}"])
+    text = "\n".join(
+        [INSMOD, SUDO, "-w /sbin/rmmod -p x -k mod", INSMOD, "# -w /bin/off -p x"]
+    )
     assert filters.exec_paths(text) == ["/sbin/insmod", "/sbin/rmmod"]

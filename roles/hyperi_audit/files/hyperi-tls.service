@@ -14,8 +14,9 @@ Group=hyperi-tls
 UMask=0027
 StateDirectory=hyperi-tls
 StateDirectoryMode=0700
-LogsDirectory=hyperi-tls
-LogsDirectoryMode=0750
+# Root owns this folder, so a hijacked check can't put a link there for rsyslog
+# to follow. LogsDirectory= would give the folder to the account.
+ReadWritePaths=/var/log/hyperi-tls
 
 # It prints only when it can't run. The name keeps clear of the records' own tag.
 SyslogIdentifier=hyperi-compliance
@@ -25,6 +26,7 @@ TimeoutStartSec=60
 MemoryMax=256M
 TasksMax=8
 LimitCORE=0
+LimitFSIZE=16M
 Nice=10
 
 NoNewPrivileges=yes

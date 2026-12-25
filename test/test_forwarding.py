@@ -54,10 +54,18 @@ def assert_reports_compliance(name: str) -> None:
     assert product["message"].endswith(
         "by HyperI started, https://hyperi.io/open-source/edge-integration-linux/"
     )
+    has_gnutls = harness.exec_in(
+        name, "ls /usr/lib64/libgnutls.so.30 /usr/lib/*/libgnutls.so.30"
+    ).stdout
+    for target in ("os-openssl", "os-gnutls") if has_gnutls else ("os-openssl",):
+        found = {
+            c["compliance"]["control"]
+            for c in checks
+            if c["target"]["id"] == target and c["check"]["found"]
+        }
+        assert found == AXES, target
     openssl = [c for c in checks if c["target"]["id"] == "os-openssl"]
-    assert {c["compliance"]["control"] for c in openssl} == AXES
     for check in openssl:
-        assert check["check"]["found"], check
         assert check["target"]["version"][0].isdigit()
     assert summary["report"]["checks"] == len(checks)
     assert summary["report"]["reason"] == "start"
@@ -80,6 +88,21 @@ def assert_reports_compliance(name: str) -> None:
     line = harness.read_file(name, RECORDS).splitlines()[-1]
     assert f"nothing was checked, as {program}" in line
     harness.assert_delivered_once(line, "syslog", settle=0, tag=" hyperi-tls:")
+
+
+def assert_no_one_forges_a_record(distro: Mapping) -> None:
+    """Log under the check's tag, then name it in a line that has to arrive.
+
+    On EL journald owns /dev/log, and a container runs no journald.
+    """
+    if distro["family"] == "el":
+        return
+    name = harness.uut_name(distro)
+    forged, after = (harness.marker(distro, kind) for kind in ("FORGED", "AFTER"))
+    harness.exec_in(name, f"logger -t hyperi-tls {forged}")
+    harness.exec_in(name, f"logger -t someone about hyperi-tls {after}")
+    harness.assert_delivered_once(after, "syslog", tag=" someone:")
+    assert forged not in harness.receiver_log()
 
 
 @pytest.mark.parametrize("distro", harness.DISTROS, ids=lambda d: d["id"])
@@ -108,6 +131,7 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
             assert "-F dir=/opt/hyperi-tls" in rules
             assert_shared_cases_pass(name)
             assert_reports_compliance(name)
+            assert_no_one_forges_a_record(distro)
         harness.assert_a_tag_cannot_start_a_line(distro)
     finally:
         harness.teardown_uut(distro)

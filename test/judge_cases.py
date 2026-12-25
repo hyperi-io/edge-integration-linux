@@ -28,8 +28,13 @@ def records_of(case, shared, schemas):
     return judge.run_scan(case, shared, schemas)
 
 
+def same(got, want):
+    """Return whether two values are the same JSON, where true is not 1."""
+    return json.dumps(got, sort_keys=True) == json.dumps(want, sort_keys=True)
+
+
 def main(program, contract):
-    """Print each case that gives other records, and return how many did."""
+    """Print each case that gives other records, and return the exit code."""
     sys.path.insert(0, program)
     shared = read(os.path.join(contract, "compliance.json"))
     schemas = {
@@ -41,12 +46,12 @@ def main(program, contract):
     for path in paths:
         case = read(path)
         want = (case.pop("records"), case.pop("state_after"))
-        if records_of(case, shared, schemas) != want:
+        if not same(records_of(case, shared, schemas), want):
             print("differs:", os.path.basename(path))
             wrong += 1
     print(sys.version.split()[0], len(paths) - wrong, "of", len(paths), "cases")
-    return wrong
+    return 1 if wrong or not paths else 0
 
 
 if __name__ == "__main__":
-    sys.exit(min(main(*sys.argv[1:]), 1))
+    sys.exit(main(*sys.argv[1:]))

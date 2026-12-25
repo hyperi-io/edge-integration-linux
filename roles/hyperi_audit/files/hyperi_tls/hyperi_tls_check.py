@@ -18,14 +18,12 @@ import stat
 import struct
 import sys
 import time
-import uuid
 
 PROGRAM = os.path.dirname(os.path.abspath(__file__))
 CONFIG = "/etc/hyperi-tls/config.json"
 STATE = "/var/lib/hyperi-tls/state.json"
 RECORDS = "/var/log/hyperi-tls/records.ndjson"
 UNITS = "/etc/systemd/system/hyperi-tls.*"
-ROTATE_BYTES = 1024 * 1024
 MAX_CONFIG = 4 * 1024 * 1024
 INTERVAL_SECS = 3600
 
@@ -33,7 +31,13 @@ NAME = "edge-integration-linux"
 URL = "https://hyperi.io/open-source/edge-integration-linux/"
 
 # Where a package puts a library. A copy in /usr/local is not the OS's.
-LIBRARIES = ("/usr/lib64", "/usr/lib/{}-linux-gnu", "/usr/lib", "/lib64", "/lib")
+LIBRARIES = (
+    "/usr/lib64",
+    "/usr/lib/" + getattr(sys.implementation, "_multiarch", ""),
+    "/usr/lib",
+    "/lib64",
+    "/lib",
+)
 OPENSSL = ("libssl.so.4", "libssl.so.3", "libssl.so.1.1")
 GNUTLS = ("libgnutls.so.30",)
 # From OpenSSL's ssl.h and crypto.h.
@@ -107,28 +111,26 @@ def refusal(paths):
     return None
 
 
-def included(path):
-    """Return an OpenSSL config file and each file it includes."""
-    todo, found = [path], []
-    while todo and len(found) < 64:
-        path = todo.pop()
-        if path in found or not os.path.exists(path):
-            continue
-        found.append(path)
-        if os.path.isdir(path):
-            todo += glob.glob(glob.escape(path) + "/*")
-            continue
-        with open(path, encoding="utf-8", errors="replace") as f:
-            text = f.read(MAX_CONFIG)
-        todo += re.findall(r"^\s*\.include\s*=?\s*(/\S+)", text, re.MULTILINE)
-    return found
+def check_config(path):
+    """Raise Unreadable unless root alone can write a config and all it includes.
 
-
-def check_config(paths):
-    """Raise Unreadable when an account other than root can write one of paths."""
+    Each file is looked at before it is opened. OpenSSL's `.include` names a file
+    or a folder.
+    """
+    todo, seen = [path], set()
     try:
-        if any(untrusted_part(path) for path in paths if os.path.exists(path)):
-            raise Unreadable("untrusted")
+        while todo and len(seen) < 64:
+            path = todo.pop()
+            if path in seen or not os.path.exists(path):
+                continue
+            seen.add(path)
+            if untrusted_part(path):
+                raise Unreadable("untrusted")
+            if os.path.isdir(path):
+                todo += [os.path.join(path, name) for name in os.listdir(path)]
+                continue
+            text = read_text(path)
+            todo += re.findall(r"^\s*\.include\s*=?\s*(/\S+)", text, re.MULTILINE)
     except PermissionError:
         raise Unreadable("permission_denied") from None
 
@@ -209,7 +211,7 @@ def ask_openssl(lib, names):
 
     said = decoded(version(OPENSSL_VERSION)).split()
     target = {"version": said[1] if len(said) > 1 else "", "path": decoded(config())}
-    check_config(included(target["path"]))
+    check_config(target["path"])
     ctx = context(method())
     ssl = session(ctx) if ctx else None
     if not ssl:
@@ -231,7 +233,8 @@ def ask_openssl(lib, names):
             for name, row in known.items()
             if any(
                 control(ctx, command, 0, spelling.encode("ascii")) == 1
-                for spelling in [name, *row.get("also", [])]
+                # OpenSSL 1.1.1 knows x25519 in capitals alone.
+                for spelling in [name, name.upper(), *row.get("also", [])]
             )
         ]
         for check, (command, known) in takes.items()
@@ -247,7 +250,7 @@ def ask_gnutls(lib, _names):
     # Since 3.6.10.
     if hasattr(lib, "gnutls_get_system_config_file"):
         target["path"] = decoded(declare(lib, "gnutls_get_system_config_file", text)())
-        check_config([target["path"]])
+        check_config(target["path"])
     init = declare(lib, "gnutls_init", number, pointer, ctypes.c_uint)
     priority = declare(lib, "gnutls_set_default_priority", number, pointer)
     allocate = declare(lib, "gnutls_certificate_allocate_credentials", number, pointer)
@@ -274,23 +277,25 @@ def ask_gnutls(lib, _names):
     return target, say_hello(start), {}
 
 
+def native(path):
+    """Return whether a library has this program's word size."""
+    with open(path, "rb") as f:
+        return f.read(5)[4:] == (b"\x02" if sys.maxsize > 2**32 else b"\x01")
+
+
 def load(soname):
     """Return a library from a folder root alone can write, or None without one."""
     for folder in LIBRARIES:
-        path = os.path.join(folder.format(os.uname().machine), soname)
-        if not os.path.exists(path):
-            continue
-        if untrusted_part(path):
-            raise Unreadable("untrusted")
-        try:
+        path = os.path.join(folder, soname)
+        # On a 64-bit EL host /usr/lib holds the 32-bit libraries.
+        if os.path.exists(path) and native(path):
+            if untrusted_part(path):
+                raise Unreadable("untrusted")
             return ctypes.CDLL(path)
-        except OSError:
-            # On a 64-bit EL host /usr/lib holds the 32-bit libraries.
-            continue
     return None
 
 
-def ask(uid, soname, call, shared):
+def ask(uid, soname, call, shared, names):
     """Return the facts on one library, or none where it isn't installed."""
     target = {"id": uid, "name": shared["checks"]["targets"][uid]}
     target.update({"kind": "os", "role": "client"})
@@ -298,7 +303,7 @@ def ask(uid, soname, call, shared):
         lib = load(soname)
         if lib is None:
             return []
-        about, hello, available = call(lib, shared["names"])
+        about, hello, available = call(lib, names)
         target.update(about)
         offered = read_hello(hello)
     except Unreadable as e:
@@ -323,15 +328,26 @@ def unread(target, why):
     ]
 
 
-def read_facts(shared):
-    """Return the facts on every TLS library the host has."""
+def read_facts(shared, profile):
+    """Return the facts on every TLS library the host has.
+
+    Args:
+        shared: compliance/compliance.json.
+        profile: The profile, as a mapping with names of its own can add some to
+            what each library is asked for.
+    """
+    added = profile.get("names", {}) if isinstance(profile, dict) else {}
+    names = {
+        key: dict(shared["names"][key], **added.get(key, {}))
+        for key in ("groups", "signatures")
+    }
     facts = []
     for uid, sonames, call in (
         ("os-openssl", OPENSSL, ask_openssl),
         ("os-gnutls", GNUTLS, ask_gnutls),
     ):
         for soname in sonames:
-            facts += ask(uid, soname, call, shared)
+            facts += ask(uid, soname, call, shared, names)
     if not any(fact["target"]["id"] == "os-openssl" for fact in facts):
         name = shared["checks"]["targets"]["os-openssl"]
         facts += unread({"id": "os-openssl", "name": name, "kind": "os"}, "not_found")
@@ -355,6 +371,17 @@ def plain(text, limit=250):
     return text
 
 
+def host_name():
+    """Return the name set on this host, not one the network gave it."""
+    lines = []
+    with contextlib.suppress(OSError):
+        lines = [line.strip() for line in read_text("/etc/hostname").splitlines()]
+    name = next((line for line in lines if line and not line.startswith("#")), "")
+    # systemd too takes a localhost name as none set.
+    none = not name or re.search(r"(^|\.)localhost(\.localdomain)?\Z", name.lower())
+    return os.uname().nodename if none else name
+
+
 def device():
     """Return who this host is."""
     release = dict(
@@ -365,7 +392,7 @@ def device():
     if not uid:
         raise SystemExit("not run: /etc/machine-id is empty, so the host has no id")
     return {
-        "hostname": plain(os.uname().nodename),
+        "hostname": plain(host_name()),
         "uid": uid,
         "os": {"name": plain(label.strip()), "type": "linux"},
     }
@@ -459,14 +486,19 @@ def last_state():
 
 
 def write_records(records):
-    """Add the records to the file rsyslog reads, moving a full one aside."""
-    # rsyslog reads a file it has open to its end after a rename.
-    if os.path.exists(RECORDS) and os.path.getsize(RECORDS) >= ROTATE_BYTES:
-        os.replace(RECORDS, RECORDS + ".1")
+    """Add the records to the file rsyslog reads.
+
+    The file must be there, as this account can't create one in a folder of root's.
+    """
     lines = "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in records)
-    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW
-    with os.fdopen(os.open(RECORDS, flags, 0o640), "w", encoding="ascii") as f:
-        f.write(lines)
+    flags = os.O_RDWR | os.O_APPEND | os.O_NOFOLLOW
+    with os.fdopen(os.open(RECORDS, flags), "rb+") as f:
+        # A full disk can have cut the last write short.
+        size = f.seek(0, os.SEEK_END)
+        f.seek(max(size - 1, 0))
+        if f.read(1) not in (b"", b"\n"):
+            lines = "\n" + lines
+        f.write(lines.encode("ascii"))
         f.flush()
         os.fsync(f.fileno())
 
@@ -482,12 +514,16 @@ def write_state(state):
 
 
 def program_files():
-    """Return every file that decides what this program does."""
+    """Return this program's folder and every file in it."""
     inside = [PROGRAM]
     for top, folders, names in os.walk(PROGRAM):
         inside += [os.path.join(top, name) for name in folders + names]
-    units = glob.glob(UNITS) + glob.glob(UNITS + "/*")
-    return [*sorted(inside), CONFIG, *sorted(units)]
+    return sorted(inside)
+
+
+def setting_files():
+    """Return the files outside its folder that decide what this program does."""
+    return [CONFIG, *sorted(glob.glob(UNITS) + glob.glob(UNITS + "/*"))]
 
 
 def digest(paths):
@@ -505,7 +541,8 @@ def about_scan(version):
         "set": "tls",
         "now": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "interval_secs": INTERVAL_SECS,
-        "scan_uid": uuid.uuid4().hex,
+        # On Python 3.6 importing uuid starts ldconfig.
+        "scan_uid": os.urandom(16).hex(),
         "product": {"name": NAME, "version": version},
         "device": device(),
     }
@@ -516,13 +553,15 @@ def refuse(code, detail):
     # The version is in a file that can be the one someone else can write.
     version = "unknown"
     if not refusal([CONFIG]):
-        with contextlib.suppress(KeyError, TypeError, ValueError):
+        with contextlib.suppress(
+            KeyError, OSError, RecursionError, TypeError, ValueError
+        ):
             version = json.loads(read_text(CONFIG))["version"]
     write_records([refused_record(about_scan(version), code, detail)])
 
 
 def load_contract():
-    """Return the judge, the shared contract, its schemas and this host's config."""
+    """Return the judge, the shared contract and its schemas."""
     # python3 -I leaves the program's own folder off the path.
     if PROGRAM not in sys.path:
         sys.path.insert(0, PROGRAM)
@@ -532,9 +571,9 @@ def load_contract():
     shared = json.loads(read_text(os.path.join(folder, "compliance.json")))
     schemas = {
         name: json.loads(read_text(os.path.join(folder, name + ".schema.json")))
-        for name in ("profile", "checks", "state")
+        for name in ("profile", "state")
     }
-    return judge, shared, schemas, json.loads(read_text(CONFIG))
+    return judge, shared, schemas
 
 
 def check_profile(judge, shared, schemas, config):
@@ -568,7 +607,7 @@ def scan(judge, shared, schemas, config):
         "checker_hash": digest(code),
         "profile": config["profile"],
         "state": before,
-        "facts": read_facts(shared),
+        "facts": read_facts(shared, config["profile"]),
     }
     case.update(about_scan(config["version"]))
     records, state = judge.run_scan(case, shared, schemas)
@@ -586,17 +625,17 @@ def main(argv):
     """Check that root alone can change this program, then scan.
 
     Args:
-        argv: ``--check-profile`` says whether the profile can be used, and
-            scans nothing.
+        argv: ``--check-profile`` says whether the profile in the config on
+            stdin can be used, and scans nothing.
 
     Returns:
         The exit code.
     """
     only_profile = argv == ["--check-profile"]
-    if os.geteuid() == 0 and not only_profile:
+    if os.geteuid() == 0:
         print("not run: this needs an account with no rights", file=sys.stderr)
         return 2
-    untrusted = refusal(program_files())
+    untrusted = refusal(program_files() + ([] if only_profile else setting_files()))
     if untrusted:
         detail = refused_detail(untrusted)
         print(f"not run: {detail}", file=sys.stderr)
@@ -604,9 +643,9 @@ def main(argv):
             refuse("untrusted", detail)
         return 1
     if only_profile:
-        return check_profile(*load_contract())
+        return check_profile(*load_contract(), json.loads(sys.stdin.read()))
     try:
-        scan(*load_contract())
+        scan(*load_contract(), json.loads(read_text(CONFIG)))
     except Exception as e:
         # The records can be out already, and no two summaries have one time.
         time.sleep(1)

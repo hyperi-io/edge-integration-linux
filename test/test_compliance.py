@@ -3,8 +3,6 @@
 import json
 from collections.abc import Mapping
 
-import pytest
-
 import harness
 
 ON = {"hyperi_audit_compliance": True}
@@ -17,8 +15,9 @@ SITE_PROFILE = {
 }
 INSTALLED = (
     "ls -d /opt/hyperi-tls /etc/hyperi-tls /var/lib/hyperi-tls"
-    " /etc/systemd/system/hyperi-tls.* 2>/dev/null"
+    " /etc/logrotate.d/hyperi-tls /etc/systemd/system/hyperi-tls.* 2>/dev/null"
 )
+LEFT = "getent passwd hyperi-tls; ls -d /var/log/hyperi-tls 2>/dev/null"
 
 
 def assert_absent(name: str) -> None:
@@ -36,6 +35,7 @@ def test_off_by_default_and_a_dry_run_installs_nothing(
     assert_absent(name)
     harness.converge(distro, ON, dry_run=True)
     assert_absent(name)
+    assert harness.exec_in(name, LEFT).stdout == ""
 
 
 def test_a_site_profile_is_installed_and_turning_it_off_removes_it(
@@ -46,24 +46,42 @@ def test_a_site_profile_is_installed_and_turning_it_off_removes_it(
     config = json.loads(harness.read_file(name, "/etc/hyperi-tls/config.json"))
     assert config["profile"] == SITE_PROFILE
     assert config["version"].count(".") == 2
+    account = harness.exec_in(name, "getent passwd hyperi-tls").stdout.strip()
+    assert account.endswith(":/nonexistent:/sbin/nologin")
+
+    # A profile that can't be used leaves the one that works.
+    wrong = SITE_PROFILE | {"groups": {"allow": "x25591"}}
+    ran = harness.converge(
+        distro, ON | {"hyperi_audit_compliance_profile": wrong}, check=False
+    )
+    assert ran.returncode != 0
+    assert "x25591 is not a known name" in ran.stdout
+    assert json.loads(harness.read_file(name, "/etc/hyperi-tls/config.json")) == config
+
+    # Nothing would send the records.
+    harness.converge(distro, ON | {"hyperi_audit_forward": False})
+    assert harness.exec_in(name, INSTALLED).stdout == ""
+
+
+def test_a_deploy_that_stopped_part_way_is_removed(
+    representative: tuple[Mapping, str],
+) -> None:
+    distro, name = representative
+    profile = {"hyperi_audit_compliance_profile": "cnsa3"}
+    ran = harness.converge(distro, ON | profile, check=False)
+    assert ran.returncode != 0
+    assert "no built-in profile is named cnsa3" in ran.stdout
+    assert "/opt/hyperi-tls" in harness.exec_in(name, INSTALLED).stdout
     harness.converge(distro)
     assert_absent(name)
 
 
-@pytest.mark.parametrize(
-    ("profile", "says"),
-    [
-        (SITE_PROFILE | {"groups": {"allow": "x25591"}}, "x25591 is not a known name"),
-        ("cnsa2; reboot", "hyperi_audit_compliance_profile a profile's name"),
-    ],
-    ids=["wrong-group", "not-a-name"],
-)
-def test_a_profile_that_cannot_be_used_fails_the_deploy(
-    representative: tuple[Mapping, str], profile: object, says: str
+def test_a_profile_name_that_is_not_a_name_fails_the_deploy(
+    representative: tuple[Mapping, str],
 ) -> None:
     distro, _ = representative
     ran = harness.converge(
-        distro, ON | {"hyperi_audit_compliance_profile": profile}, check=False
+        distro, ON | {"hyperi_audit_compliance_profile": "cnsa2; reboot"}, check=False
     )
     assert ran.returncode != 0
-    assert says in ran.stdout
+    assert "hyperi_audit_compliance_profile a profile's name" in ran.stdout

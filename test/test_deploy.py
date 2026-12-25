@@ -29,6 +29,19 @@ pytestmark = [
 STAMP = "/var/lib/hyperi_audit/applied.json"
 RECORDS = "/var/log/hyperi-tls/records.ndjson"
 CHECK = "hyperi-tls.service"
+TIMER = "hyperi-tls.timer"
+# What the unit takes away from the check, as systemd says it.
+SANDBOX = {
+    "User": "hyperi-tls",
+    "NoNewPrivileges": "yes",
+    "CapabilityBoundingSet": "",
+    "PrivateNetwork": "yes",
+    "RestrictAddressFamilies": "AF_UNIX",
+    "ProtectSystem": "strict",
+    "ProtectHome": "yes",
+    "MemoryDenyWriteExecute": "yes",
+    "ReadWritePaths": "/var/log/hyperi-tls",
+}
 
 
 def sudo(*args: str, check: bool = True) -> str:
@@ -43,11 +56,11 @@ def scan() -> None:
     assert done.returncode == 0, said
 
 
-def deploy() -> str:
+def deploy(compliance: bool = True) -> str:
     """Apply site.yml to this host, services included, and return the play's output."""
     variables = {
         "hyperi_audit_receiver_address": "127.0.0.1",
-        "hyperi_audit_compliance": True,
+        "hyperi_audit_compliance": compliance,
     }
     return harness.run(
         [
@@ -132,17 +145,27 @@ def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) 
     assert "WARNING: Kernel holds" not in said
     rules = sudo("auditctl", "-l")
     assert "key=T1059_root_tmp" in rules
-    assert "dir=/opt/hyperi-tls" in rules
-    assert "dir=/var/log/hyperi-tls" in rules
+    for top in ("/opt", "/etc", "/var/lib", "/var/log"):
+        assert f"dir={top}/hyperi-tls" in rules
     after = pid("rsyslog"), pid("auditd")
     assert "0" not in after
     assert after[0] != before[0], "rsyslog did not restart"
     assert after[1] != before[1], "auditd did not restart"
     assert json.loads(sudo("cat", STAMP)).keys() == {"auditd", "rsyslog"}
-    assert sudo("systemctl", "is-active", "hyperi-tls.timer").strip() == "active"
-    assert sudo("systemctl", "is-enabled", "hyperi-tls.timer").strip() == "enabled"
+    assert sudo("systemctl", "is-active", TIMER).strip() == "active"
+    assert sudo("systemctl", "is-enabled", TIMER).strip() == "enabled"
+
+
+def test_a_restarted_timer_runs_the_check_within_its_random_delay() -> None:
+    # A deploy that changes the check restarts the timer.
+    sudo("systemctl", "restart", TIMER)
+    hourly = sudo("systemctl", "show", "-p", "TimersCalendar", "--value", TIMER)
+    assert "OnCalendar=*-*-* *:00:00" in hourly
+    listed = sudo("systemctl", "list-timers", TIMER, "--output=json", "--no-pager")
+    (timer,) = json.loads(listed)
+    assert timer["next"] / 1e6 - time.time() < 11 * 60
     # The tests below start each scan themselves.
-    sudo("systemctl", "stop", "hyperi-tls.timer")
+    sudo("systemctl", "stop", TIMER)
 
 
 def test_the_check_refuses_a_folder_another_account_can_write(
@@ -150,6 +173,7 @@ def test_the_check_refuses_a_folder_another_account_can_write(
 ) -> None:
     sudo("chmod", "o+w", "/opt")
     sudo("systemctl", "start", CHECK, check=False)
+    sudo("journalctl", "--sync")
     why = "/opt can be changed by an account that is not an administrator"
     assert f"not run: {why}" in sudo(
         "journalctl", "-t", "hyperi-compliance", "-o", "cat", "--no-pager"
@@ -163,11 +187,17 @@ def test_the_check_runs_in_its_sandbox_and_its_records_arrive(
     received: list[str],
 ) -> None:
     scan()
+    for name, value in SANDBOX.items():
+        shown = sudo("systemctl", "show", "-p", name, "--value", CHECK).strip()
+        assert shown == value, name
     # The timer can have run a scan of its own at the deploy.
     written = [json.loads(line) for line in sudo("cat", RECORDS).splitlines()]
     assert any("by HyperI started" in record["message"] for record in written)
     checks = [record["compliance"] for record in written if "compliance" in record]
     assert any(check["status_id"] == 3 for check in checks)
+    libraries = {record["target"]["id"] for record in written if "target" in record}
+    assert libraries == {"os-openssl", "os-gnutls"}
+    assert not [check for check in checks if check["status_id"] == 0]
     for record in written:
         line = json.dumps(record, separators=(",", ":"))
         assert " hyperi-tls: {" in wait_for(received, line)
@@ -202,9 +232,13 @@ def test_a_tag_cannot_start_a_line_of_its_own(received: list[str]) -> None:
 
 
 @pytest.mark.parametrize(
-    ("account", "read"), [("syslog", True), ("nobody", False)], ids=["syslog", "nobody"]
+    ("account", "read", "write"),
+    [("hyperi-tls", True, True), ("syslog", True, False), ("nobody", False, False)],
+    ids=["hyperi-tls", "syslog", "nobody"],
 )
-def test_only_the_check_can_change_its_records(account: str, read: bool) -> None:
+def test_no_account_can_put_another_file_where_rsyslog_reads(
+    account: str, read: bool, write: bool
+) -> None:
     folder = os.path.dirname(RECORDS)
 
     def can(script: str) -> bool:
@@ -212,8 +246,9 @@ def test_only_the_check_can_change_its_records(account: str, read: bool) -> None
         return harness.run(cmd, check=False).returncode == 0
 
     assert can(f"cat {RECORDS}") is read
-    assert not can(f"echo x >> {RECORDS}")
+    assert can(f"true >> {RECORDS}") is write
     assert not can(f"mv {RECORDS} {folder}/moved")
+    assert not can(f"ln -sfn /etc/shadow {RECORDS}")
     assert not can(f"rm -f {RECORDS}")
     assert not can(f"touch {folder}/new")
 
@@ -221,6 +256,7 @@ def test_only_the_check_can_change_its_records(account: str, read: bool) -> None
 def test_rotation_loses_no_record(received: list[str]) -> None:
     pad = f'seq -f \'{{"pad":%.0f,"x":"{"x" * 600}"}}\' 1 2000 >> {RECORDS}'
     sudo("runuser", "-u", "hyperi-tls", "--", "sh", "-c", pad)
+    sudo("logrotate", "--verbose", "/etc/logrotate.conf")
     scan()
     assert sudo("ls", f"{RECORDS}.1").strip()
     (summary,) = sudo("cat", RECORDS).splitlines()
@@ -255,3 +291,11 @@ def test_a_changed_auditd_conf_applies_on_a_locked_kernel() -> None:
     deploy()
     assert pid("auditd") not in ("0", before), "auditd did not restart"
     assert "freq = 200" in sudo("cat", "/etc/audit/auditd.conf")
+
+
+def test_turning_the_check_off_removes_it_from_a_running_host() -> None:
+    deploy(compliance=False)
+    assert sudo("systemctl", "is-active", TIMER, check=False).strip() == "inactive"
+    assert "hyperi-tls" not in sudo("systemctl", "list-unit-files", "--no-pager")
+    for path in ("/opt/hyperi-tls", "/etc/hyperi-tls", "/etc/logrotate.d/hyperi-tls"):
+        assert not os.path.exists(path)

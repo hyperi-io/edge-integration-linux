@@ -502,12 +502,13 @@
 -w /etc/syslog.conf -p wa -k T1685_logging
 {% if hyperi_audit_compliance_on | default(false) | bool %}
 ## The TLS check: its program and profile, then its state and records, which its
-## own account writes every hour.
+## own account writes every hour with no login behind it.
 {% for path in ['/opt/hyperi-tls', '/etc/hyperi-tls'] %}
 -a always,exit -F arch=b64 -F perm=wa -F dir={{ path }} -k T1685_logging -k T1562.006_logging
 {% endfor %}
 {% for path in ['/var/lib/hyperi-tls', '/var/log/hyperi-tls'] %}
 -a always,exit -F arch=b64 -F perm=wa -F dir={{ path }} -F uid!={{ hyperi_audit_compliance_account.uid | default(0) }} -k T1685_logging -k T1562.006_logging
+-a always,exit -F arch=b64 -F perm=wa -F dir={{ path }} -F uid={{ hyperi_audit_compliance_account.uid | default(0) }} -F auid!=unset -k T1685_logging -k T1562.006_logging
 {% endfor %}
 {% endif %}
 ## setenforce 0 writes /sys/fs/selinux/enforce, which no /etc watch sees.
