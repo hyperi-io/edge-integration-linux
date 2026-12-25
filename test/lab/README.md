@@ -2,7 +2,7 @@
 
 Throwaway VMs, each booting a distro kernel, for audit rules, detections and syscall benchmarks. The kernel audit subsystem is shared by every container on a host, so this work needs VMs.
 
-`lab.py` runs QEMU with KVM inside a container on a remote Docker host, and reaches each VM over SSH through a jump host. Point it at your KVM host with three variables: `AUDITLAB_DOCKER_CONTEXT` (the Docker context), `AUDITLAB_JUMP` (`user@host` for the jump) and `AUDITLAB_CACHE` (an absolute path on that host for cloud images). The VM user is `lab` with passwordless `sudo`, and its key pair is generated into `.keys/`, which git ignores.
+`lab.py` runs QEMU with KVM inside a container on a remote Docker host, and reaches each VM over SSH through a jump host. Point it at your KVM host with `AUDITLAB_JUMP` (`user@host` for the jump), `AUDITLAB_CACHE` (an absolute path on that host for cloud images) and `AUDITLAB_DOCKER_CONTEXT` (the Docker context, or unset to use `DOCKER_HOST`). The VM user is `lab` with passwordless `sudo`, and its key pair is generated into `.keys/`, which git ignores.
 
 The `esh` entry boots Debian 13 for an EdgeStream Hub install: `up esh --mem 6144 --disk 30 --forward 12201`. Each ESH config change runs a full playbook, so ESH suits a long-lived lab receiver and the harness keeps rsyslog for per-test assertions.
 
