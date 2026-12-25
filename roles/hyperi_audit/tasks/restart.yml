@@ -52,7 +52,7 @@
         - hyperi_audit_init.stdout == 'systemd'
         - not hyperi_audit_immutable | bool
 
-    # By now the rules can be loaded, and their final -e 2 locks the kernel.
+    # The restart may have loaded the rules, and their final -e 2 locks the kernel.
     # audit 3.x's augenrules fails a load on a locked kernel.
     - name: Check whether the rules are loaded and locked
       ansible.builtin.command:
