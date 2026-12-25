@@ -5,5 +5,5 @@
 ARG BASE
 FROM ${BASE}
 RUN zypper --non-interactive --gpg-auto-import-keys refresh \
- && zypper --non-interactive install python311 sudo procps rsyslog audit \
+ && zypper --non-interactive install python311 sudo procps rsyslog audit util-linux-systemd \
  && zypper clean --all
