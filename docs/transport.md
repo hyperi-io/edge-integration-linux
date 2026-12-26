@@ -11,9 +11,9 @@ Both streams travel as plain TCP syslog unless you pick otherwise. RELP adds ack
 
 Every transport gets the same disk-assisted queue per stream, so a receiver outage spools records to disk, up to 1 GB a stream. Past that cap rsyslog drops new records. TCP syslog can lose the records in flight when a connection breaks, and RELP resends anything the receiver did not acknowledge.
 
-The queue files and the read position in `audit.log` go in rsyslog's work directory. The role keeps the one set in `/etc/rsyslog.conf` or a `.conf` file in `/etc/rsyslog.d`. Move the setting there if yours is in a file included from elsewhere. On el6 it reads `/etc/rsyslog.conf` alone, and the setting has to be above the `rsyslog.d` include.
+The queue files and the read position in `audit.log` go in rsyslog's work directory. The role keeps the one set in `/etc/rsyslog.conf` or a `.conf` file in `/etc/rsyslog.d`. Move the setting there if yours is in a file included from elsewhere. On el6 it reads `/etc/rsyslog.conf` alone. The setting has to be above the `rsyslog.d` include there.
 
-Where it finds none (SUSE and el6 set none) it sets `/var/lib/rsyslog` for the whole of rsyslog and creates that directory for root alone. An rsyslog that drops root can't write there, so set a directory of its own first. On SUSE the `imfile` inputs already there send their files once more, because their read positions were in `/` before.
+Where it finds none (SUSE and el6 set none) it sets `/var/lib/rsyslog` for the whole of rsyslog. Where that directory is missing the role creates it for root alone. An rsyslog that drops root can't write there. Set a directory of its own first. On SUSE the `imfile` inputs already there send their files once more, because their read positions were in `/` before.
 
 The syslog stream goes out in rsyslog's built-in forward format with a space or an escape such as `#012` for each control character in a tag, depending on the rsyslog version. A default forward template of your own (`$ActionForwardDefaultTemplate`) doesn't change it, but does change the audit stream over TCP.
 

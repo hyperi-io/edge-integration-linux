@@ -100,8 +100,7 @@
             state: absent
 
 # A directory Ansible makes takes its parent's label, which rsyslog can't write.
-# restorecon keeps a site's own semanage rule and doesn't follow a link, and -i
-# lets rsyslog remove a file while it runs.
+# With -i rsyslog can remove a file while this runs.
 - name: Give the forwarder's work directory the label the host's policy sets
   ansible.builtin.command:
     argv: [restorecon, -R, -i, -v, /var/lib/rsyslog]
