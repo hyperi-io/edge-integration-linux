@@ -12,7 +12,7 @@ No task reverses a deploy, so removal is by hand, as root on each host. Removing
 | Wrote `/etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf` (audit 4) | Deleting it, then `systemctl daemon-reload`. |
 | Set `USE_AUGENRULES="yes"` in `/etc/sysconfig/auditd` (el6) | Running `augenrules`, then setting it back to `"no"`. |
 | Loaded the SELinux module `rsyslog_read_audit_logs` and labelled the receiver ports | `semodule -r` and `semanage port -d`. The port labels are harmless to leave. |
-| Installed `rsyslog-gnutls` or `rsyslog-relp` for a TLS or RELP transport, the SELinux policy tools on SELinux hosts where it forwarded, and `audit-rules` and `findutils` where they were missing | Removing the package, if nothing else uses it. |
+| Installed the [rsyslog module](transport.md) for a TLS or RELP transport, the SELinux policy tools on SELinux hosts where it forwarded, and `audit-rules` and `findutils` where they were missing | Removing the package, if nothing else uses it. |
 
 To remove it:
 
