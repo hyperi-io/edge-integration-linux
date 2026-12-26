@@ -9,5 +9,9 @@
 /.hadolint.yaml  export-ignore
 /renovate.json   export-ignore
 /test            export-ignore
+
+# Rendered from the role's template by test/render_reference.yml, and test_reference.py fails on drift.
+/rules/**        linguist-generated
+
 # Copied unchanged from hyperi-agent's attack folder.
-/test/attack/** linguist-vendored
+/test/attack/**  linguist-vendored

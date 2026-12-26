@@ -41,7 +41,7 @@ To remove it:
 8. Check the host:
 
    ```sh
-   auditctl -l | grep -c 'key=T1059_root_tmp'   # 0
+   auditctl -l | grep -cE 'key=(T1059_)?root_tmp'   # 0
    test -e /etc/rsyslog.d/99-hyperi-rsyslog.conf || echo removed
    systemctl is-active auditd rsyslog            # active, twice
    ```
