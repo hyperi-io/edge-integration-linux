@@ -14,8 +14,7 @@ Most failures name themselves: the role checks its inputs and the host before it
 | `must be an absolute path` | A TLS file path is relative, or holds quotes or whitespace. | Use an absolute path with neither. |
 | `hyperi_audit_tls_permitted_peer must be set` | The receiver is addressed by IP, and the certificate check needs a name. | Set it to the name in the receiver's certificate. |
 | `relp and relp-tls need rsyslog 7 or later` | The host runs rsyslog 5 or 6. | Use `syslog-tls` or `tcp` for that host. |
-| `could not parse versions` | `rsyslogd -v` or `auditctl -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
-| `SELinux policy build tooling is missing` | `/usr/share/selinux/devel/Makefile` is absent, so the policy module cannot build. | Install `policycoreutils-devel` or `selinux-policy-devel`, then re-run. |
+| `could not parse versions` | `rsyslogd -v` or `ausearch -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
 | `Check the rsyslog config parses` fails | `rsyslogd -N1` found an error in the merged rsyslog config. | Run `rsyslogd -N1` on the host and fix the line it names. A second `$IncludeConfig /etc/rsyslog.d/*.conf` added by hand is the usual one. |
 | `can not be accessed` | rsyslog can't open the work directory its config sets. | Create the directory, or give rsyslog access to it. |
 | `no working or state file directory` | rsyslog has no work directory it can use. | Set one that exists in `/etc/rsyslog.conf`. |
