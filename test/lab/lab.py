@@ -63,6 +63,12 @@ DISTROS: dict[str, Distro] = {
         "sha256sum",
         2203,
     ),
+    "opensuse-leap-16.1": Distro(
+        "https://download.opensuse.org/distribution/leap/16.1/appliances/Leap-16.1-Minimal-VM.x86_64-Cloud.qcow2",
+        "https://download.opensuse.org/distribution/leap/16.1/appliances/Leap-16.1-Minimal-VM.x86_64-Cloud.qcow2.sha256",
+        "sha256sum",
+        2206,
+    ),
     "opensuse-leap-15.6": Distro(
         "https://download.opensuse.org/distribution/leap/15.6/appliances/openSUSE-Leap-15.6-Minimal-VM.x86_64-Cloud.qcow2",
         "https://download.opensuse.org/distribution/leap/15.6/appliances/openSUSE-Leap-15.6-Minimal-VM.x86_64-Cloud.qcow2.sha256",
