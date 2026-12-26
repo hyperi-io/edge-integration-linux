@@ -282,13 +282,13 @@ wheels = [
 name = "hyperi-audit-harness"
 version = "0.0.0"
 source = { virtual = "." }
-dependencies = [
+
+[package.dev-dependencies]
+dev = [
     { name = "ansible-core" },
     { name = "pytest" },
     { name = "pyyaml" },
 ]
-
-[package.dev-dependencies]
 lint = [
     { name = "actionlint-py" },
     { name = "ansible-lint" },
@@ -299,13 +299,13 @@ lint = [
 ]
 
 [package.metadata]
-requires-dist = [
+
+[package.metadata.requires-dev]
+dev = [
     { name = "ansible-core", specifier = ">=2.22" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pyyaml", specifier = ">=6" },
 ]
-
-[package.metadata.requires-dev]
 lint = [
     { name = "actionlint-py", specifier = ">=1.7.12.25" },
     { name = "ansible-lint", specifier = ">=26.11" },

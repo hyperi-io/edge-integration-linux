@@ -2,8 +2,15 @@
 # Collections the harness needs, installed into ./collections by run.sh.
 #   community.docker  - the docker connection plugin (converge over `docker exec`)
 #   community.general - the zypper module behind ansible.builtin.package on SUSE
+# They come from GitHub because an Ansible Galaxy outage fails every harness job.
+# community.docker needs the third, and would fetch it from Galaxy.
 collections:
-  - name: community.docker
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
     version: "5.4.0"
-  - name: community.general
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
     version: "14.0.1"
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: "1.1.5"
