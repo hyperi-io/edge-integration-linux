@@ -104,8 +104,8 @@
       delay: 10
       until: hyperi_audit_selinux_tools is success
 
-    # Package names differ across EL and SUSE releases. Each is installed if the
-    # release has it.
+    # Package names differ across EL, SUSE and Debian releases. Each is installed
+    # if the release has it.
     - name: Install the SELinux management tools this release ships
       ansible.builtin.package:
         name: "{{ item }}"
@@ -114,4 +114,5 @@
         - policycoreutils-python-utils
         - policycoreutils-python
         - libselinux-python
+        - semodule-utils
       failed_when: false

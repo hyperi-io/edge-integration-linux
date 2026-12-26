@@ -6,6 +6,7 @@ receiver log stays unambiguous. On Leap 16.1 a work directory the host sets has
 to exist, and is kept.
 """
 
+import re
 from collections.abc import Mapping
 
 import pytest
@@ -89,11 +90,15 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
         policy = harness.exec_in(name, _SELINUX_POLICY[distro["id"]])
         assert policy.returncode == 0, policy.stderr
         # An extra var wins over what the role reads from the container.
-        harness.converge(distro, {"hyperi_audit_selinux_enabled": True})
+        unknown = {
+            "hyperi_audit_selinux_enabled": True,
+            "hyperi_audit_selinux_watch": {"stat": {"exists": False}},
+        }
+        harness.converge(distro, unknown)
         modules = harness.exec_in(name, "semodule -l").stdout
         assert "rsyslog_read_audit_logs" in modules
-        # A changed policy is loaded again, here with the permission a container
-        # can't say its policy knows.
+        # A changed policy is loaded again, here because the host's now knows the
+        # watch permission.
         show = (
             "cd /root && rm -f *.cil"
             " && semodule --cil -E rsyslog_read_audit_logs && cat *.cil"
@@ -101,23 +106,13 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
         cil = harness.exec_in(name, show).stdout
         assert "auditd_log_t" in cil
         assert "watch" not in cil
-        known = {"stat": {"exists": True}}
-        harness.converge(
-            distro,
-            {
-                "hyperi_audit_selinux_enabled": True,
-                "hyperi_audit_selinux_watch": known,
-            },
-        )
+        known = unknown | {"hyperi_audit_selinux_watch": {"stat": {"exists": True}}}
+        harness.converge(distro, known)
         assert harness.exec_in(name, show).stdout.count("watch") == 2
-        # The unit exists in audit 4 alone.
-        unit = harness.exec_in(
-            name, "test -e /usr/lib/systemd/system/audit-rules.service"
-        )
-        drop_in = harness.exec_in(
-            name, "cat /etc/systemd/system/audit-rules.service.d/*"
-        )
-        assert ("ExecCondition=" in drop_in.stdout) is (unit.returncode == 0)
+        again = harness.converge(distro, known).stdout
+        built = re.search(r"Compile the policy module\].*\n(\w+):", again)
+        assert built
+        assert built[1] == "skipping"
         # It needs the exact version of the policy the host has, so a host ahead
         # of its repository can't install it.
         devel = harness.exec_in(name, "rpm -q selinux-policy-devel")
@@ -125,5 +120,36 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
         ports = harness.exec_in(name, "semanage port -l | grep ^syslogd_port_t").stdout
         assert "12201" in ports
         assert "12205" in ports
+    finally:
+        harness.teardown_uut(distro)
+
+
+# What auditctl -s prints, and whether audit-rules.service then loads the rules.
+_LOCK_STATES = {
+    "echo enabled 0": True,
+    "echo enabled 1": True,
+    "echo enabled 2": False,
+    "echo enabled=2": False,
+    "exit 1": True,
+}
+
+
+def test_the_rules_unit_skips_its_load_on_a_locked_kernel(network: str) -> None:
+    distro = next(d for d in harness.DISTROS if d["id"] == "opensuse-leap-16.1")
+    try:
+        harness.bake(distro)
+        name = harness.start_uut(distro)
+        harness.converge(distro)
+        condition = (
+            "sed -n 's/^ExecCondition=//p'"
+            " /etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf"
+        )
+        assert harness.exec_in(name, condition).stdout.strip()
+        for says, loads in _LOCK_STATES.items():
+            stub = f"mkdir -p /stub && printf '#!/bin/sh\\n{says}\\n' > /stub/auditctl"
+            harness.exec_in(name, f"{stub} && chmod +x /stub/auditctl")
+            check = f"{condition} | PATH=/stub:$PATH sh"
+            got = harness.exec_in(name, check).returncode
+            assert (got == 0) is loads, says
     finally:
         harness.teardown_uut(distro)

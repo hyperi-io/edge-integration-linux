@@ -116,11 +116,10 @@
         dest: /etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf
         content: |
           [Service]
-          ExecCondition=/bin/sh -c 'timeout 10 auditctl -s | grep -q "^enabled [01]"'
+          ExecCondition=/bin/sh -c '! timeout 10 auditctl -s | grep -q "^enabled[ =]2"'
         owner: root
         group: root
         mode: "0644"
-      notify: hyperi_audit restart
 
     - name: Check whether systemd is running
       ansible.builtin.stat:
