@@ -4,7 +4,7 @@ Issues and pull requests are welcome at https://github.com/hyperi-io/edge-integr
 
 ## Reporting a problem
 
-Open an issue with the distro and release of the host, the `rsyslogd -v` and `auditctl -v` versions, the variables you set, and the failing task's output. For a ruleset problem, add the key involved and what you ran to trigger it.
+Open an issue with the distro and release of the host, the `rsyslogd -v` and `ausearch -v` versions, the variables you set, and the failing task's output. For a ruleset problem, add the key involved and what you ran to trigger it.
 
 ## Sending a change
 
@@ -31,7 +31,7 @@ One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and
 | `roles/hyperi_audit/tasks/main.yml` | Task order: `validate`, `install`, `compliance` or `compliance_off`, `rsyslog`, `auditd`, `selinux`, `services`, which includes `restart`. |
 | `roles/hyperi_audit/templates/hyperi-audit.rules.j2` | The ruleset. Its header explains lineage, layers, cost and order. |
 | `roles/hyperi_audit/templates/99-hyperi-rsyslog.j2`, `99-hyperi-rsyslog-legacy.j2` | The forwarder, for rsyslog 7 and later and for older rsyslog. |
-| `roles/hyperi_audit/files/rsyslog_read_audit_logs.te` | The SELinux policy that lets rsyslog read the audit log. |
+| `roles/hyperi_audit/templates/rsyslog_read_audit_logs.te.j2` | The SELinux policy that lets rsyslog read the audit log. |
 | `roles/hyperi_audit/files/hyperi_tls/` | The TLS check that runs on the host: a reader and a judge, standard library alone, for python3 3.6 and later. |
 | `roles/hyperi_audit/files/compliance/` | The profiles, schemas and cases all our reporters share, copied from a hyperi-agent release tag. Never edit it here. |
 | `environments/example` | The inventory template. |
@@ -47,7 +47,10 @@ Lint, the same tools as CI's lint job, from the repo root:
 ```sh
 (cd test && uv sync --locked --group lint)
 test/.venv/bin/ansible-lint
-(cd test && .venv/bin/ruff format --check . ../roles/hyperi_audit && .venv/bin/ruff check . ../roles/hyperi_audit && .venv/bin/ty check . ../roles/hyperi_audit)
+(cd test && .venv/bin/ruff format --check . ../roles/hyperi_audit)
+(cd test && .venv/bin/ruff check . ../roles/hyperi_audit)
+(cd test && .venv/bin/ty check . ../roles/hyperi_audit)
+(cd test && uv run --locked --group lint pytest test_reference.py test_filters.py test_attack.py test_tls_judge.py test_tls_check.py)
 test/.venv/bin/shellcheck build-tarball.sh test/run.sh test/lab/*.sh
 test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile
 test/.venv/bin/actionlint

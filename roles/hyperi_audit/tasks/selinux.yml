@@ -24,24 +24,27 @@
   changed_when: false
   check_mode: false
 
+- name: Check whether the host's policy knows the watch permission
+  ansible.builtin.stat:
+    path: /sys/fs/selinux/class/file/perms/watch
+  register: hyperi_audit_selinux_watch
+
+- name: Read the checksum of the policy source last loaded
+  ansible.builtin.stat:
+    path: "{{ hyperi_audit_selinux_source }}"
+    checksum_algorithm: sha256
+  register: hyperi_audit_selinux_loaded
+
 - name: Build and load the audit log read policy
+  # Each step needs the build directory, which a dry run doesn't create.
   when:
-    - hyperi_audit_semodules.stdout is not search('(?m)^rsyslog_read_audit_logs(\\s|$)')
-    # Each step needs the build directory, which a dry run doesn't create.
     - not ansible_check_mode
+    - >-
+      hyperi_audit_semodules.stdout is not search('(?m)^rsyslog_read_audit_logs(\\s|$)')
+      or hyperi_audit_selinux_loaded.stat.checksum | default('') != hyperi_audit_selinux_te | hash('sha256')
+  vars:
+    hyperi_audit_selinux_te: "{{ lookup('ansible.builtin.template', 'rsyslog_read_audit_logs.te.j2') }}"
   block:
-    - name: Check for the SELinux policy build tooling
-      ansible.builtin.stat:
-        path: /usr/share/selinux/devel/Makefile
-      register: hyperi_audit_selinux_makefile
-
-    - name: Fail when the policy build tooling is missing
-      ansible.builtin.assert:
-        that:
-          - hyperi_audit_selinux_makefile.stat.exists
-        fail_msg: "SELinux policy build tooling is missing: install policycoreutils-devel (or selinux-policy-devel) for this release"
-        quiet: true
-
     # mkdtemp: a 0700 root-owned directory with an unpredictable name.
     - name: Create a private build directory
       ansible.builtin.tempfile:
@@ -51,9 +54,9 @@
 
     - name: Build and install the policy module
       block:
-        - name: Copy the policy source
+        - name: Write the policy source
           ansible.builtin.copy:
-            src: rsyslog_read_audit_logs.te
+            content: "{{ hyperi_audit_selinux_te }}"
             dest: "{{ hyperi_audit_selinux_build.path }}/rsyslog_read_audit_logs.te"
             owner: root
             group: root
@@ -61,7 +64,13 @@
 
         - name: Compile the policy module
           ansible.builtin.command:
-            argv: [make, -f, /usr/share/selinux/devel/Makefile, rsyslog_read_audit_logs.pp]
+            argv: [checkmodule, -M, -m, -o, rsyslog_read_audit_logs.mod, rsyslog_read_audit_logs.te]
+            chdir: "{{ hyperi_audit_selinux_build.path }}"
+          changed_when: true
+
+        - name: Package the policy module
+          ansible.builtin.command:
+            argv: [semodule_package, -o, rsyslog_read_audit_logs.pp, -m, rsyslog_read_audit_logs.mod]
             chdir: "{{ hyperi_audit_selinux_build.path }}"
           changed_when: true
 
@@ -71,8 +80,36 @@
           changed_when: true
           notify: hyperi_audit restart
 
+        - name: Create the role's state directory
+          ansible.builtin.file:
+            path: "{{ hyperi_audit_selinux_source | dirname }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0700"
+
+        # The rsyslog fingerprint has this file, so a run that stops before the
+        # restart leaves it to the next one.
+        - name: Record the policy source just loaded
+          ansible.builtin.copy:
+            content: "{{ hyperi_audit_selinux_te }}"
+            dest: "{{ hyperi_audit_selinux_source }}"
+            owner: root
+            group: root
+            mode: "0600"
+
       always:
         - name: Remove the build directory
           ansible.builtin.file:
             path: "{{ hyperi_audit_selinux_build.path }}"
             state: absent
+
+# A directory Ansible makes takes its parent's label, which rsyslog can't write.
+# With -i rsyslog can remove a file while this runs.
+- name: Give the forwarder's work directory the label the host's policy sets
+  ansible.builtin.command:
+    argv: [restorecon, -R, -i, -v, /var/lib/rsyslog]
+  register: hyperi_audit_workdir_label
+  changed_when: hyperi_audit_workdir_label.stdout | length > 0
+  when: not hyperi_audit_rsyslog_workdir_set | bool
+  notify: hyperi_audit restart

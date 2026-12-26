@@ -7,6 +7,8 @@
 /.gitignore      export-ignore
 /.ansible-lint   export-ignore
 /.hadolint.yaml  export-ignore
+/.hyperi-classification export-ignore
+/.releaserc.json export-ignore
 /renovate.json   export-ignore
 /test            export-ignore
 /roles/hyperi_audit/files/compliance/cases    export-ignore

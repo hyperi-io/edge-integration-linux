@@ -80,24 +80,29 @@ jobs:
           HYPERI_AUDIT_DEPLOY_TESTS: "1"
         run: uv run --locked pytest -m kernel test_deploy.py --tb=short
 
-  # One job per bucket. EOL is opt-in and best effort (continue-on-error): the
-  # harness converges it with the pinned legacy Ansible from
-  # docs/deploying-to-legacy-targets.md.
-  harness:
-    name: harness (${{ matrix.bucket }})
+  # The current distros run as one job per slow file, and `rest` takes every file
+  # no other job names.
+  containers:
+    name: harness (${{ matrix.part }})
     needs: lint
     runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"linux-x64":{"large":"ubuntu-24.04"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['linux-x64'].large }}
-    timeout-minutes: 60
-    continue-on-error: ${{ matrix.bucket == 'eol' }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - bucket: current
-            select: not eol
-          - bucket: eol
-            select: eol
-    steps:
+          - part: forwarding
+            args: test_forwarding.py
+          - part: transports
+            args: test_transports.py
+          - part: profiles
+            args: test_profiles.py
+          - part: rest
+            args: --ignore=test_forwarding.py --ignore=test_transports.py --ignore=test_profiles.py
+    env:
+      SELECT: not eol
+      ARGS: ${{ matrix.args }}
+    steps: &harness
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -119,6 +124,33 @@ jobs:
           fi
       - name: Run the harness
         working-directory: test
+        run: |
+          read -ra args <<< "$ARGS"
+          ./run.sh "${args[@]}" -m "$SELECT" --tb=short
+
+  # Best effort, and its own job so the required check never waits for it. The
+  # harness converges it with the pinned legacy Ansible from
+  # docs/deploying-to-legacy-targets.md.
+  eol:
+    name: harness (eol)
+    needs: lint
+    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"linux-x64":{"large":"ubuntu-24.04"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['linux-x64'].large }}
+    timeout-minutes: 45
+    continue-on-error: true
+    env:
+      SELECT: eol
+      ARGS: ""
+    steps: *harness
+
+  # Branch protection requires this name.
+  harness:
+    name: harness (current)
+    needs: containers
+    if: always()
+    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"linux-x64":{"small":"ubuntu-24.04"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['linux-x64'].small }}
+    timeout-minutes: 5
+    steps:
+      - name: Every container job passed
         env:
-          SELECT: ${{ matrix.select }}
-        run: ./run.sh -m "$SELECT" --tb=short
+          RESULT: ${{ needs.containers.result }}
+        run: test "$RESULT" = success
