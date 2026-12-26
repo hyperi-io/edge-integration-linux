@@ -37,6 +37,7 @@ To remove it:
 6. Otherwise load the remaining rules and restart the services. EL's auditd unit sets `RefuseManualStop=yes`, so restart auditd there with `service auditd restart` in place of `systemctl`:
 
    ```sh
+   systemctl daemon-reload
    augenrules --load
    systemctl restart auditd rsyslog
    ```

@@ -110,6 +110,14 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
             },
         )
         assert harness.exec_in(name, show).stdout.count("watch") == 2
+        # The unit exists in audit 4 alone.
+        unit = harness.exec_in(
+            name, "test -e /usr/lib/systemd/system/audit-rules.service"
+        )
+        drop_in = harness.exec_in(
+            name, "cat /etc/systemd/system/audit-rules.service.d/*"
+        )
+        assert ("ExecCondition=" in drop_in.stdout) is (unit.returncode == 0)
         # It needs the exact version of the policy the host has, so a host ahead
         # of its repository can't install it.
         devel = harness.exec_in(name, "rpm -q selinux-policy-devel")

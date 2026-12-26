@@ -74,11 +74,11 @@ hyperi_audit_syscall_tables:
   x86_64: {b64: x86_64, b32: i386}
   aarch64: {b64: aarch64, b32: arm}
 
-# The config each service reads at start. A change since the last applied
-# fingerprint restarts it.
+# The config each service reads at start, and the SELinux policy rsyslog starts
+# under. A change since the last applied fingerprint restarts it.
 hyperi_audit_service_config:
   auditd: [/etc/audit/auditd.conf, /etc/audit/rules.d]
-  rsyslog: [/etc/rsyslog.conf, /etc/rsyslog.d]
+  rsyslog: [/etc/rsyslog.conf, /etc/rsyslog.d, "{{ hyperi_audit_selinux_source }}"]
 
 hyperi_audit_stamp: /var/lib/hyperi_audit/applied.json
 

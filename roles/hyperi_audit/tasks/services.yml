@@ -5,12 +5,6 @@
   register: hyperi_audit_init
   changed_when: false
 
-# auditd on SUSE 16 can't start on a locked kernel without the drop-in.
-- name: Reload systemd with the drop-in auditd.yml wrote
-  ansible.builtin.systemd:
-    daemon_reload: true
-  when: hyperi_audit_init.stdout == 'systemd'
-
 - name: Enable rsyslog and auditd at boot
   ansible.builtin.service:
     name: "{{ item }}"
