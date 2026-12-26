@@ -69,7 +69,7 @@ CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on y
 
 | Don't | Do | Why |
 |---|---|---|
-| Rename, remove or add a key on a rule | Leave its keys alone, when MITRE moves an id too | Keys are the output contract. Searches, alerts and SigmaHQ rules match them literally, and a second key turns both into one hex string. |
+| Rename, remove or add a key on an existing rule | Leave its keys alone, even when MITRE moves an id | Keys are the output contract. Searches, alerts and SigmaHQ rules match them literally, and a second key turns both into one hex string. |
 | Put a `never` rule below the `always` rule it should silence | Put it above | The first matching rule in load order decides, file watches included. |
 | Move the execution rules below the excludes | Keep them at the top | An exclude above them hides a root exec. |
 | Scope a session exclude with `auid>=1000` alone | Add `auid!=unset` | Unset is 4294967295, which is over 1000, so the exclude would match every daemon. |
@@ -83,5 +83,5 @@ CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on y
 
 - Outbound to EdgeStream Hub, HyperI's syslog receiver: the role sends to its syslog listeners, UDP, TCP and TLS, so a transport change here has to match what EdgeStream Hub accepts. RELP waits on EdgeStream Hub adding RELP ingest ([issue #2](https://github.com/hyperi-io/edge-integration-linux/issues/2)).
 - Outbound to `hyperi-io/renovate-config`: `renovate.json` extends its preset, so its rules decide how harness dependencies get updated.
-- Outbound to hyperi-ci's runner variables: `HYPERCI_RUNNERS` is a JSON map that picks the runner for `lint`, `harness` and the release job. The release job needs it. Without it the other two use a GitHub-hosted runner, in a public repo or on a fork's pull request. `HYPERCI_DOCKERHUB_MIRROR` can be unset.
+- Outbound to hyperi-ci's runner variables: `HYPERCI_RUNNERS` is a JSON map that picks the runner for `lint`, `harness` and the release job. The release job needs it, and so do the other two in a private repo. In a public repo or on a fork's pull request those two fall back to a GitHub-hosted runner. `HYPERCI_DOCKERHUB_MIRROR` can be unset.
 - Inbound: deployments take the role from a clone or the release tarball, and no repo builds on it in code.

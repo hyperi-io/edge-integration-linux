@@ -248,14 +248,17 @@ def settle() -> None:
 
     The marker joins the same queue, so once it is in the log, so is the rest.
     """
-    marker = f"hyperi_settle_{time.monotonic_ns()}"
-    sudo("auditctl", "-m", marker, check=False)
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        log = sudo("grep", "-q", marker, "/var/log/audit/audit.log", check=False)
-        if log.returncode == 0:
-            return
-        time.sleep(0.2)
+    # A full backlog drops a marker, and a rotation moves it to another file.
+    for _ in range(3):
+        marker = f"hyperi_settle_{time.monotonic_ns()}"
+        sudo("auditctl", "-m", marker)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            log = sudo("grep", "-q", marker, "/var/log/audit/audit.log", check=False)
+            if log.returncode == 0:
+                return
+            time.sleep(0.2)
+    pytest.fail("none of three markers reached the audit log in 30 s")
 
 
 def fires(key: str, script: str) -> tuple[bool, int]:

@@ -8,7 +8,7 @@ Why some rules in `roles/hyperi_audit/templates/hyperi-audit.rules.j2` look the 
 
 The skip is right per host because it reacts to the real kernel. Ubuntu 16.04 (auditd 2.4.5 but kernel 4.x) KEEPS `--backlog_wait_time`, while el6 drops it, so a static auditd-version gate would strip the CPU fix from Ubuntu 16.04. `auditd.conf` is the opposite: an unknown keyword or value is fatal at daemon start, so `tasks/auditd.yml` gates those on the auditd version.
 
-`-i` does not rescue a rule with one unknown syscall name: auditctl drops the WHOLE rule (in `auditctl.c` the parse returns -1 and the rule never reaches the kernel). Appending a newer syscall to a working `-S` list therefore deleted that rule on el6 and el7, and `-i` hid it, so until v4.0 every new syscall went on its own line. From v4.0 the role reads the host's table with `ausyscall --dump` and drops the names it lacks. That covers arm64 too, which has no `open`, `unlink`, `rename` or `chmod`, only their `*at` forms. A rendered file copied to another host is not refitted.
+`-i` does not rescue a rule with one unknown syscall name: auditctl drops the WHOLE rule (in `auditctl.c` the parse returns -1 and the rule never reaches the kernel). Appending a newer syscall to a working `-S` list therefore deletes that rule on el6 and el7, and `-i` hides it. The role reads the host's table with `ausyscall --dump` and drops the names it lacks, and the published files give each such name a line of its own. That covers arm64 too, which has no `open`, `unlink`, `rename` or `chmod`, only their `*at` forms. A rendered file copied to another host is not refitted.
 
 ## Keys, order and scoping
 
@@ -18,7 +18,7 @@ The exit filter is first-match-wins, and the excludes match on auid plus a path 
 
 A rule may carry more than one `-k` (auditctl.8): one rule and one record, at no extra cost to the host. The kernel joins the keys with byte 0x01 and logs them as unquoted hex, so `-k connect4 -k network_connect_4` arrives as `key=636F6E6E65637434016E6574776F726B5F636F6E6E6563745F34`. `ausearch -k` finds either key, but a search or a Sigma rule at the receiver finds neither until its parser decodes the hex and splits it at 0x01.
 
-SigmaHQ's `network_service_scanning` matches `key='network_connect_4'` literally and `susp_c2_commands` matches `key='susp_activity'`, so those rules keep both keys. The tool watches (wget, curl, nmap and the rest) each log an EXECVE record with argv, which Sigma's `type: EXECVE` rules match, at a fraction of the cost of a general `-S execve`. None of this assumes SigmaHQ is in the pipeline: every rule earns its place on its own key.
+SigmaHQ's `network_service_scanning` matches `key='network_connect_4'` literally and `susp_c2_commands` matches `key='susp_activity'`, so those rules keep both keys. The tool watches (wget, curl, nmap and the rest) each log an EXECVE record with argv, at a fraction of the cost of a general `-S execve`. Sigma's `type: EXECVE` rules match those records. None of this assumes SigmaHQ is in the pipeline: every rule earns its place on its own key.
 
 ## Why individual rules exist
 

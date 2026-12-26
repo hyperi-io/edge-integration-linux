@@ -31,14 +31,14 @@ TLS file paths must be absolute with no quotes or whitespace, because they land 
 
 A key names what a rule watches for, such as `root_tmp` for a program root ran from `/tmp`. With `hyperi_audit_attack_labels: true` it starts with the MITRE ATT&CK technique id where one maps: `T1059_root_tmp`.
 
-- Left empty, the role reads the rules already on the host. Keys with ids keep them, so an upgrade doesn't break a saved search. A host with none gets plain names, so where the rest of your hosts have ids, set `true` for the inventory before you add one.
-- `true` or `false` always wins. A changed key loads at the next reboot, because the rules are locked, so for a while the receiver gets both forms.
-- When MITRE retires an id the key keeps it, so a saved search still works. Some rules have a retired id and its replacement as two keys.
+- Left empty, the role looks for ids in `/etc/audit/rules.d/hyperi-audit.rules`, or in the older `hs-audit.rules` where that is the only one. If any key there has an id, every key gets its id and an upgrade doesn't break a saved search. Otherwise the host gets plain names. Where the rest of your hosts have ids, set `true` for the inventory before you add one.
+- `true` or `false` always wins. A host with locked rules loads the changed keys at its next reboot, and until every host has rebooted the receiver gets both forms.
+- When MITRE retires an id the key keeps it. Some rules have a retired id and its replacement as two keys. The kernel logs two keys as one hex string, so a text search finds neither until the receiver [decodes it](ruleset-design-notes.md#keys-order-and-scoping).
 - Some plain names differ from the text after the id, because two techniques share it:
 
 | With the id | Without |
 |---|---|
-| `T1098_account` | `chage`, and for the files `localuser` and `localgroup` |
+| `T1098_account` | `chage` |
 | `T1136_account` | `account_tools` |
 | `T1003.007_process_vm` | `process_vm_read` |
 | `T1055_process_vm` | `process_vm_write` |
@@ -46,14 +46,12 @@ A key names what a rule watches for, such as `root_tmp` for a program root ran f
 | `T1685_sysctl` | `sysctl_exec` |
 | `T1033_recon` | `recon_user` |
 | `T1046_recon` | `recon_scan` |
-| `T1049_recon` | `recon_network`, and `sniff` for packet capture tools |
+| `T1049_recon` | `recon_network` |
 | `T1082_recon` | `recon_host` |
 | `T1135_recon` | `recon_shares` |
 | `T1518.001_recon` | `recon_security` |
 
-A rule with two techniques keeps the first one's name, so a write to `/etc/passwd` is `localuser` alone.
-
-The macOS integration uses `login`, `pam`, `su` and `sudoers` for other techniques, so a search over both kinds of host needs the operating system beside the key.
+With labels off, a rule with two techniques keeps the first one's name. A write to `/etc/passwd` is `localuser` alone, and running `tcpdump` is `sniff`.
 
 ### Deprecated variables
 

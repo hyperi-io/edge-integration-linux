@@ -67,7 +67,7 @@ def test_a_plain_key_means_one_thing() -> None:
     lines = template.read_text(encoding="utf-8").splitlines()
     names = defaultdict(set)
     for line in lines:
-        keys = re.findall(r"(?:-k |wdir\('[^']+', '\w+', ')([\w.-]+)", line)
+        keys = re.findall(r"(?:-k |wdir\([^,]+, '\w+', ')([\w.-]+)", line)
         if keys and not line.startswith("#"):
             labelled = [key for key in keys if filters._ATTACK_ID.match(key)]
             key = (labelled or keys)[0]

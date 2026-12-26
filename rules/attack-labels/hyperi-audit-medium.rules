@@ -439,14 +439,14 @@
 ## --- Network connections ---------------------------------------------------
 ## Every outbound connect: the largest event source on a busy host. The edge
 ## overlay drops it, as the edge firewall records it.
-## Dual-keyed: SigmaHQ's network_service_scanning matches network_connect_4
-## literally. One rule, one record. Keep both keys.
+## Dual-keyed: SigmaHQ's network_service_scanning matches network_connect_4,
+## once the receiver has decoded two keys' hex. Keep both.
 -a always,exit -F arch=b64 -S connect -F a2=16 -F success=1 -k T1071_connect4 -k network_connect_4
 -a always,exit -F arch=b64 -S connect -F a2=28 -F success=1 -k T1071_connect6
 
 ## --- Tools: download, remote access, decode --------------------------------
-## Dual-keyed: SigmaHQ's susp_c2_commands matches susp_activity literally.
-## One rule, one record. Keep both keys.
+## Dual-keyed: SigmaHQ's susp_c2_commands matches susp_activity, once the
+## receiver has decoded two keys' hex. Keep both.
 -w /usr/bin/wget  -p x -k T1105_wget -k susp_activity
 -w /usr/bin/curl  -p x -k T1105_curl -k susp_activity
 -w /usr/bin/ssh   -p x -k T1021.004_ssh -k susp_activity

@@ -31,7 +31,7 @@ SELECTIONS = [
     (
         {"hyperi_audit_level": "medium", "hyperi_audit_use_cases": ["edge"]},
         ["pam", "perm_mod"],
-        ["connect4", "socket"],
+        ["connect4", "session_exec"],
     ),
     (
         {"hyperi_audit_level": "medium", "hyperi_audit_use_cases": ["webserver"]},
@@ -46,7 +46,7 @@ SELECTIONS = [
     (
         {"hyperi_audit_profile_override": "internet"},
         ["webshell", "perm_mod"],
-        ["connect4", "socket"],
+        ["connect4", "session_exec"],
     ),
 ]
 
@@ -169,9 +169,12 @@ def test_the_old_rules_file_decides_only_without_the_current_one(
 ) -> None:
     distro, name = representative
     old = "/etc/audit/rules.d/hs-audit.rules"
+    backup = "/etc/audit/rules.d/old"
     harness.converge(distro, extra_vars={"hyperi_audit_attack_labels": False})
     try:
-        harness.exec_in(name, f"echo '-w /x -p wa -k T1059_old' > {old}")
+        harness.exec_in(name, f"mkdir -p {backup}")
+        for path in (old, f"{backup}/hyperi-audit.rules"):
+            harness.exec_in(name, f"echo '-w /x -p wa -k T1059_old' > {path}")
         harness.converge(distro)
         rules = harness.read_file(name, harness.RULES_PATH)
         assert "-k T1059_root_tmp" not in rules
@@ -180,7 +183,7 @@ def test_the_old_rules_file_decides_only_without_the_current_one(
         rules = harness.read_file(name, harness.RULES_PATH)
         assert "-k T1059_root_tmp" in rules
     finally:
-        harness.exec_in(name, f"rm -f {old} {harness.RULES_PATH}")
+        harness.exec_in(name, f"rm -rf {old} {backup} {harness.RULES_PATH}")
 
 
 def test_legacy_variable_still_names_the_receiver(

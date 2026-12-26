@@ -26,7 +26,7 @@ Warnings do not stop the run, and each one says something you may want to act on
 |---|---|---|
 | `hyperi_audit_profile_override=... is deprecated` | The deprecated variable picked the level and overlays it names. | Move to `hyperi_audit_level` and `hyperi_audit_use_cases`. |
 | `The kernel audit config is locked (enabled=2)` | An earlier run locked the rules. `auditd.conf` changes apply now, and the rules at the next reboot. | Reboot when it suits, then check `auditctl -l`. |
-| `have MITRE ATT&CK ids in their keys, so they keep them` | `hyperi_audit_attack_labels` isn't set, and an earlier run put ids in the keys. | Set it to `true` or `false` ([ATT&CK labels](configuration.md#attck-labels)). |
+| `have MITRE ATT&CK ids in their keys, so they keep them` | `hyperi_audit_attack_labels` isn't set, and the rules file on the host has ids in its keys. | Set `true` to keep the ids. `false` renames the keys, so update your searches first ([ATT&CK labels](configuration.md#attck-labels)). |
 | `webserver overlay: none of [...] exists here` | No account in `hyperi_audit_webserver_users` exists on the host, so no webshell rules were added. | Add the account your web server runs as. |
 | `WARNING: Kernel holds N of the M rules` | The kernel loaded fewer rules than `augenrules` merged, beyond the ones the line names as unloadable here (a missing directory, no SELinux, a repeated rule). On el6 and el7 the kernel does not know some syscalls, and that is expected. On a current kernel a rule failed to parse. | Load the rules one at a time with `auditctl` to find the line it rejects. |
 | `the merged ruleset does not end in -e 2` | A file in `rules.d` sorts after `hyperi-audit.rules` and sets `-e` itself. | Rename that file to sort first, or drop its `-e` line. |

@@ -125,6 +125,7 @@
 # Searching the folder, a file that isn't there is 1 and one it can't read is 2.
 # hs-audit.rules is this role's file from before it was renamed. Nothing removes
 # it, so it counts only on a host without the current file, which sorts after it.
+# auditd doesn't load a subfolder's files, so a backup in one doesn't count.
 - name: Count the ATT&CK ids in the rules this host already has
   ansible.builtin.command:
     argv:
@@ -137,21 +138,22 @@
   register: hyperi_audit_labels_found
   changed_when: false
   failed_when: hyperi_audit_labels_found.rc not in [0, 1]
+  when: hyperi_audit_attack_labels | string | lower not in ['true', 'false']
 
 - name: Record whether the keys have ATT&CK ids
   ansible.builtin.set_fact:
     hyperi_audit_labelled: >-
-      {{ hyperi_audit_attack_labels | bool
-         if hyperi_audit_attack_labels | string | lower in ['true', 'false']
-         else (hyperi_audit_labels_found.stdout_lines | sort | last | default(':0')).split(':')
-              | last | int > 0 }}
+      {{ hyperi_audit_attack_labels | bool if hyperi_audit_labels_found is skipped
+         else (hyperi_audit_labels_found.stdout_lines
+               | select('match', '/etc/audit/rules.d/[^/]+$')
+               | sort | last | default(':0')).split(':') | last | int > 0 }}
 
 - name: Say that the keys keep their ATT&CK ids
   ansible.builtin.debug:
     msg: >-
       The audit rules on this host have MITRE ATT&CK ids in their keys, so they keep
       them. Set hyperi_audit_attack_labels to true or false to choose.
-  when: hyperi_audit_labelled | bool and hyperi_audit_attack_labels | string | lower != 'true'
+  when: hyperi_audit_labelled | bool and hyperi_audit_labels_found is not skipped
 
 - name: Read the directories and syscall tables the ruleset depends on
   ansible.builtin.import_tasks: host_probe.yml

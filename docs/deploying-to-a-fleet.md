@@ -52,14 +52,14 @@ The last step makes an event, and the gate is complete once you check it arrived
 
 ```yaml
     - name: Count the host's cron events at the receiver
-      ansible.builtin.command: grep -cE '{{ ansible_facts["hostname"] }}.*key="(T1053[.]003_)?cron"' /var/log/remote/audit.log
+      ansible.builtin.command: grep -cE 'node={{ ansible_facts["hostname"] }}[. ].*key="(T1053[.]003_)?cron"' /var/log/remote/audit.log
       delegate_to: receiver.example.com
       register: before
       failed_when: before.rc > 1
       changed_when: false
 
     - name: Check the event reached the receiver
-      ansible.builtin.command: grep -cE '{{ ansible_facts["hostname"] }}.*key="(T1053[.]003_)?cron"' /var/log/remote/audit.log
+      ansible.builtin.command: grep -cE 'node={{ ansible_facts["hostname"] }}[. ].*key="(T1053[.]003_)?cron"' /var/log/remote/audit.log
       delegate_to: receiver.example.com
       register: seen
       until: seen.stdout | int > before.stdout | int

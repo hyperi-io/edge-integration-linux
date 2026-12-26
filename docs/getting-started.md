@@ -53,7 +53,7 @@ Then deploy and check:
 
    Expect `enabled 2` in the output.
 
-6. Make an audited change. Writing to `/etc/cron.d` fires key `cron` at every level:
+6. Make an audited change. Writing to `/etc/cron.d` fires key `cron` at every level, or `T1053.003_cron` with [ATT&CK labels](configuration.md#attck-labels) on:
 
    ```sh
    ansible all -i environments/myhost -b -K -m shell -a "touch /etc/cron.d/hyperi-probe && rm /etc/cron.d/hyperi-probe"
