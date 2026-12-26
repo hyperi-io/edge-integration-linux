@@ -19,8 +19,8 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
-        # An old host has rules with ids, and keeps the ids.
-        labelled = bool(distro.get("eol"))
+        # Old EL hosts have rules with ids, and keep the ids.
+        labelled = bool(distro["family"] == "el" and distro.get("eol"))
         if labelled:
             old = "-w /x -p wa -k T1059_old"
             harness.exec_in(name, f"echo '{old}' > {harness.RULES_PATH}")

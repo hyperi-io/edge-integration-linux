@@ -123,35 +123,27 @@
     - hyperi_audit_webserver_uids | length == 0
 
 # hs-audit.rules is this role's file from before it was renamed. Nothing removes
-# it, so it counts only on a host without the current file, which sorts after it.
-# find passes over a missing file, and grep names one it can't read on stderr.
+# it, so the current file is named last and decides where both exist. A file that
+# isn't there prints no count, and grep then exits 2.
 - name: Count the ATT&CK ids in the rules this host already has
   ansible.builtin.command:
     argv:
-      - find
-      - /etc/audit/rules.d
-      - -maxdepth
-      - '1'
-      - -name
-      - 'h*-audit.rules'
-      - -exec
       - grep
-      - -cHE
+      - -csHE
       - '^-[aw] .* -k T[0-9]{4}(\.[0-9]{3})?_'
-      - '{}'
-      - ';'
+      - /etc/audit/rules.d/hs-audit.rules
+      - /etc/audit/rules.d/hyperi-audit.rules
   register: hyperi_audit_labels_found
   changed_when: false
-  failed_when: hyperi_audit_labels_found.rc != 0 or hyperi_audit_labels_found.stderr | length > 0
+  failed_when: hyperi_audit_labels_found.rc not in [0, 1, 2]
   when: hyperi_audit_attack_labels | string | lower not in ['true', 'false']
 
 - name: Record whether the keys have ATT&CK ids
   ansible.builtin.set_fact:
     hyperi_audit_labelled: >-
       {{ hyperi_audit_attack_labels | bool if hyperi_audit_labels_found is skipped
-         else (hyperi_audit_labels_found.stdout_lines
-               | select('match', '.*/(hyperi|hs)-audit.rules:')
-               | sort | last | default(':0')).split(':') | last | int > 0 }}
+         else (hyperi_audit_labels_found.stdout_lines | last | default(':0')).split(':')
+              | last | int > 0 }}
 
 - name: Say that the keys keep their ATT&CK ids
   ansible.builtin.debug:
