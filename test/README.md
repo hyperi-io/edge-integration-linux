@@ -62,7 +62,9 @@ A first deploy has to load and lock every rule the host can load, and restart rs
 |---|---|
 | `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint` |
 | `kernel` | `test_kernel.py` then `test_deploy.py` on GitHub-hosted Ubuntu runners (disposable VMs) |
-| `harness (current)` | `./run.sh -m 'not eol'`, required |
+| `harness (forwarding)`, `(transports)`, `(profiles)` | `./run.sh -m 'not eol'` on that one file |
+| `harness (rest)` | `./run.sh -m 'not eol'` on every other file |
+| `harness (current)` | That the four above passed, required |
 | `harness (eol)` | `./run.sh -m eol`, best-effort and allowed to fail |
 
 `lint` and `harness` take their runner from the org variable `HYPERCI_RUNNERS`. They use its `public` entry when the repo is public or the pull request comes from a fork, and `private` otherwise.
