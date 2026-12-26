@@ -36,22 +36,13 @@
         # Last, as it is what the next run looks for if this one stops.
         - /opt/hyperi-tls/hyperi_tls_check.py
 
-    - name: Look for anything else in the TLS check's folders
-      ansible.builtin.find:
-        paths: "{{ item }}"
-        file_type: any
-        hidden: true
-      loop: [/opt/hyperi-tls, /etc/hyperi-tls, /var/lib/hyperi-tls]
-      register: hyperi_audit_compliance_left
-
+    # rmdir can't delete a site's file, whatever turns up in the folder.
     - name: Remove the TLS check's empty folders
-      ansible.builtin.file:
-        path: "{{ item.item }}"
-        state: absent
-      loop: "{{ hyperi_audit_compliance_left.results }}"
-      loop_control:
-        label: "{{ item.item }}"
-      when: item.matched == 0
+      ansible.builtin.command:
+        argv: [rmdir, --ignore-fail-on-non-empty, "{{ item }}"]
+        removes: "{{ item }}"
+      changed_when: true
+      loop: [/opt/hyperi-tls, /etc/hyperi-tls, /var/lib/hyperi-tls]
 
     - name: Reload systemd without the TLS check's units
       ansible.builtin.systemd:
