@@ -45,7 +45,9 @@ Lint, the same tools as CI's lint job, from the repo root:
 ```sh
 (cd test && uv sync --locked --group lint)
 test/.venv/bin/ansible-lint
-(cd test && .venv/bin/ruff format --check . && .venv/bin/ruff check . && .venv/bin/ty check)
+(cd test && .venv/bin/ruff format --check . ../roles/hyperi_audit/filter_plugins)
+(cd test && .venv/bin/ruff check . ../roles/hyperi_audit/filter_plugins)
+(cd test && .venv/bin/ty check . ../roles/hyperi_audit/filter_plugins)
 test/.venv/bin/shellcheck build-tarball.sh test/run.sh test/lab/*.sh
 test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile
 test/.venv/bin/actionlint

@@ -34,7 +34,7 @@ To remove it:
    ```
 
 5. Check `auditctl -s`. If it shows `enabled 2`, the kernel is locked: reboot, and skip the next step.
-6. Otherwise load the remaining rules and restart the services. EL's auditd unit sets `RefuseManualStop=yes`, so restart auditd there with `service auditd restart` in place of `systemctl`:
+6. Otherwise load the remaining rules and restart the services. EL's auditd unit sets `RefuseManualStop=yes`, so restart auditd there with `service auditd restart` in place of `systemctl`. el6 has no `systemctl`: use `service auditd restart` and `service rsyslog restart`.
 
    ```sh
    systemctl daemon-reload
@@ -42,7 +42,7 @@ To remove it:
    systemctl restart auditd rsyslog
    ```
 
-7. Delete what the forwarder left in rsyslog's work directory: the queue files named `hyperi_audit*` and `hyperi_syslog*`, and the read position in `audit.log`. That is `audit_log` on el6 and an `imfile-state:` file elsewhere. The directory is the one step 1 printed, or the one your rsyslog config sets.
+7. Delete what the forwarder left in rsyslog's work directory: the queue files named `hyperi_audit*` and `hyperi_syslog*`, and the read position in `audit.log`. That is `audit_log` on el6 and an `imfile-state:` file elsewhere. The directory is the one step 1 printed, or the one your rsyslog config sets. A SUSE host the role ran on before 4.0.10 can have an old read position in `/`.
 8. Check the host:
 
    ```sh
