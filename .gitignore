@@ -9,6 +9,13 @@
 # The release workflow's tools
 node_modules/
 
+# Secrets and keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
 # Python
 __pycache__/
 *.py[cod]

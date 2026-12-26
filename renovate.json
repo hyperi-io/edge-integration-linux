@@ -21,7 +21,7 @@
       "commitMessagePrefix": "ci(deps):"
     },
     {
-      "description": "No PR check runs the release tools. The preset's 10.x needs a writer semantic-release 25 doesn't load, so both move by hand.",
+      "description": "The preset's 10.x needs a writer semantic-release 25 doesn't load, so both move by hand.",
       "matchFileNames": [".github/release/package.json"],
       "matchPackageNames": ["conventional-changelog-conventionalcommits", "semantic-release"],
       "matchUpdateTypes": ["major"],
