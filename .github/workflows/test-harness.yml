@@ -81,35 +81,28 @@ jobs:
         run: uv run --locked pytest -m kernel test_deploy.py --tb=short
 
   # The current distros run as one job per slow file, and `rest` takes every file
-  # no other job names. EOL is best effort (continue-on-error): the harness
-  # converges it with the pinned legacy Ansible from
-  # docs/deploying-to-legacy-targets.md.
+  # no other job names.
   containers:
     name: harness (${{ matrix.part }})
     needs: lint
     runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"linux-x64":{"large":"ubuntu-24.04"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['linux-x64'].large }}
     timeout-minutes: 45
-    continue-on-error: ${{ matrix.part == 'eol' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - part: forwarding
             args: test_forwarding.py
-            select: not eol
           - part: transports
             args: test_transports.py
-            select: not eol
           - part: profiles
             args: test_profiles.py
-            select: not eol
           - part: rest
             args: --ignore=test_forwarding.py --ignore=test_transports.py --ignore=test_profiles.py
-            select: not eol
-          - part: eol
-            args: ""
-            select: eol
-    steps:
+    env:
+      SELECT: not eol
+      ARGS: ${{ matrix.args }}
+    steps: &harness
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -131,12 +124,23 @@ jobs:
           fi
       - name: Run the harness
         working-directory: test
-        env:
-          ARGS: ${{ matrix.args }}
-          SELECT: ${{ matrix.select }}
         run: |
           read -ra args <<< "$ARGS"
           ./run.sh "${args[@]}" -m "$SELECT" --tb=short
+
+  # Best effort, and its own job so the required check never waits for it. The
+  # harness converges it with the pinned legacy Ansible from
+  # docs/deploying-to-legacy-targets.md.
+  eol:
+    name: harness (eol)
+    needs: lint
+    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"linux-x64":{"large":"ubuntu-24.04"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['linux-x64'].large }}
+    timeout-minutes: 45
+    continue-on-error: true
+    env:
+      SELECT: eol
+      ARGS: ""
+    steps: *harness
 
   # Branch protection requires this name.
   harness:

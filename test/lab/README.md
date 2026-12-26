@@ -19,6 +19,7 @@ The distros it can boot are the keys of `DISTROS` in `lab.py`.
 |---|---|---|
 | `bench.sh [rules dir] [yes or no]` | With `bench.c` and the rendered rulesets in `/tmp` | For each ruleset: rules loaded, events and lost events for a fixed workload, and median ns per `getppid`, `open`, `stat`, `write`, `exec` and `connect` |
 | `dirform.sh` | With `/tmp/bench` built | The cost of 40 directory watches as `-w` against the same watches as `-a ... perm= dir=` |
+| `probes2.sh` | From an SSH session. It deletes the loaded audit rules | How many events each rule form logs for a setuid exec, an exec from a file descriptor and a connect to a unix socket |
 | `semantics.sh` | From an SSH session, so the shell has a login uid | One line per rule-order case, E1 to E7. `test_kernel.py` checks the expected answers. |
 
 `bench.sh` loads each ruleset without its final `-e 2`, so the VM stays unlocked between runs. Render the rulesets with `test/render.yml` ([test/README.md](../README.md)).
