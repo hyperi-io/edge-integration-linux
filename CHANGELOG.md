@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.11](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.10...v4.0.11) (2026-12-26)
+
+### Bug Fixes
+
+* **audit:** forward the whole audit log under SELinux ([1da1e17](https://github.com/hyperi-io/edge-integration-linux/commit/1da1e174b7afb087e2778d7997962a7ae23e1f83))
+
 ## [4.0.10](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.9...v4.0.10) (2026-12-26)
 
 ### Bug Fixes
