@@ -19,10 +19,17 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
+        # An old host has rules with ids, and keeps the ids.
+        labelled = bool(distro.get("eol"))
+        if labelled:
+            old = "-w /x -p wa -k T1059_old"
+            harness.exec_in(name, f"echo '{old}' > {harness.RULES_PATH}")
         harness.converge(distro)
 
         rules = harness.read_file(name, harness.RULES_PATH)
-        assert "Level medium, overlays: none, ATT&CK labels off." in rules
+        state, key = ("on", "T1059_root_tmp") if labelled else ("off", "root_tmp")
+        assert f"Level medium, overlays: none, ATT&CK labels {state}." in rules
+        assert f" -k {key}\n" in rules
         assert rules.rstrip().endswith("-e 2")
         forwarder = harness.read_file(name, harness.FORWARDER_PATH)
         assert harness.RECEIVER_ADDRESS in forwarder

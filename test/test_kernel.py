@@ -129,9 +129,16 @@ def sudo(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return harness.run(["sudo", *args], check=check, timeout=120)
 
 
-def render(level: str, use_cases: list[str], out: Path) -> None:
+def render(
+    level: str, use_cases: list[str], out: Path, *, labels: bool = False
+) -> None:
     """Render the ruleset for one level and overlay set."""
-    variables = {"out": str(out), "level": level, "use_cases": use_cases}
+    variables = {
+        "out": str(out),
+        "level": level,
+        "use_cases": use_cases,
+        "labels": labels,
+    }
     harness.run(
         [
             "ansible-playbook",
@@ -195,7 +202,8 @@ def workdir() -> Iterator[Path]:
 )
 def test_every_rule_loads(level: str, use_cases: list[str], workdir: Path) -> None:
     path = workdir / f"{level}-{'-'.join(use_cases)}.rules"
-    render(level, use_cases, path)
+    # The longer keys. test_reference_file_loads and test_detection load the plain.
+    render(level, use_cases, path, labels=True)
     sudo("auditctl", "-D")
     unexplained = []
     for rule in rules(path):
