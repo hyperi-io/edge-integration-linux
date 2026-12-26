@@ -2,7 +2,8 @@
 
 The role converges, the rsyslog config parses, and a seeded audit.log marker
 reaches the receiver exactly once. Distros run one at a time, so the shared
-receiver log stays unambiguous.
+receiver log stays unambiguous. On Leap 16.1 a work directory the host sets has
+to exist, and is kept.
 """
 
 from collections.abc import Mapping
@@ -30,10 +31,15 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         state, key = ("on", "T1059_root_tmp") if labelled else ("off", "root_tmp")
         assert f"Level medium, overlays: none, ATT&CK labels {state}." in rules
         assert f" -k {key}\n" in rules
+        # The role found the directories that are here.
+        assert " -F dir=/etc/rsyslog.d " in rules
         assert rules.rstrip().endswith("-e 2")
         forwarder = harness.read_file(name, harness.FORWARDER_PATH)
         assert harness.RECEIVER_ADDRESS in forwarder
         assert 'port="12201"' in forwarder or ":12201" in forwarder
+        # The rest of the matrix sets its own, and keeps it.
+        unset = distro["family"] == "suse" or distro["id"] == "oraclelinux-6"
+        assert ("workdirectory" in forwarder.lower()) is unset
 
         harness.ensure_audit_log(name)
         harness.start_rsyslog(name)
@@ -41,5 +47,53 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         harness.seed_marker(name, marker)
         harness.assert_delivered_once(marker)
         harness.assert_a_tag_cannot_start_a_line(distro)
+    finally:
+        harness.teardown_uut(distro)
+
+
+def test_the_hosts_own_work_directory_has_to_exist(network: str) -> None:
+    distro = next(d for d in harness.DISTROS if d["id"] == "opensuse-leap-16.1")
+    try:
+        harness.bake(distro)
+        name = harness.start_uut(distro)
+        own = "/etc/rsyslog.d/10-site.conf"
+        harness.exec_in(name, f"echo '$WorkDirectory /srv/queue' > {own}")
+        stopped = harness.converge(distro, check=False)
+        assert stopped.returncode != 0
+        assert "/srv/queue can not be accessed" in stopped.stdout
+
+        harness.exec_in(name, "mkdir /srv/queue")
+        harness.converge(distro)
+        forwarder = harness.read_file(name, harness.FORWARDER_PATH)
+        assert "workdirectory" not in forwarder.lower()
+    finally:
+        harness.teardown_uut(distro)
+
+
+# The policy a host with SELinux on already has, and its images don't.
+_SELINUX_POLICY = {
+    "rocky-9": "dnf -q -y install selinux-policy-targeted",
+    "opensuse-leap-16.1": "zypper -n -q install selinux-policy-targeted",
+}
+
+
+@pytest.mark.parametrize(
+    "distro",
+    [d for d in harness.DISTROS if d["id"] in _SELINUX_POLICY],
+    ids=lambda d: d["id"],
+)
+def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> None:
+    try:
+        harness.bake(distro)
+        name = harness.start_uut(distro)
+        policy = harness.exec_in(name, _SELINUX_POLICY[distro["id"]])
+        assert policy.returncode == 0, policy.stderr
+        # An extra var wins over what the role reads from the container.
+        harness.converge(distro, {"hyperi_audit_selinux_enabled": True})
+        modules = harness.exec_in(name, "semodule -l").stdout
+        assert "rsyslog_read_audit_logs" in modules
+        ports = harness.exec_in(name, "semanage port -l | grep ^syslogd_port_t").stdout
+        assert "12201" in ports
+        assert "12205" in ports
     finally:
         harness.teardown_uut(distro)

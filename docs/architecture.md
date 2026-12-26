@@ -59,7 +59,7 @@ The transport is plain TCP unless you pick TLS or RELP ([transport](transport.md
 
 ## External dependencies
 
-The role installs nothing beyond the distro's packages: `rsyslog`, `audit` (`auditd` on Debian, Ubuntu and SLES), `rsyslog-gnutls` for `syslog-tls`, `rsyslog-relp` for RELP, and the SELinux policy tools on SELinux hosts. It upgrades `rsyslog` and the audit package to the distro's latest release on every run.
+The role installs nothing beyond the distro's packages: `rsyslog`, `audit` (`auditd` on Debian, Ubuntu and SLES), `findutils` where it's missing, `rsyslog-gnutls` for `syslog-tls`, `rsyslog-relp` for RELP, and the SELinux policy tools on SELinux hosts. It upgrades `rsyslog` and the audit package to the distro's latest release on every run.
 
 The syslog receiver is the one swappable part. Any receiver that takes syslog over TCP works, and EdgeStream Hub is HyperI's (https://hyperi-io.github.io/edgestream-hub/). Ansible runs on a control node and reaches each host over SSH, so the hosts need no agent.
 
@@ -85,6 +85,7 @@ What changes from host to host:
 |---|---|---|
 | rsyslog below 7 (el6) | A legacy template in the old directive syntax, and no RELP | RainerScript and a usable librelp arrived in rsyslog 7 |
 | audit below 2.8 or 2.6 | `log_format = RAW`, `flush = incremental` | Older auditd will not start on the newer values |
+| No rsyslog work directory set (SUSE, el6) | `/var/lib/rsyslog` as the work directory | The disk queues need one |
 | Debian and Ubuntu | `log_group = adm` | rsyslog runs as `syslog` in group `adm` and must read `audit.log` |
 | SELinux enabled | A policy module letting rsyslog read the audit log, and port labels for the receiver ports | `syslogd_t` can do neither by default |
 | el6 | `USE_AUGENRULES="yes"` | Its init script otherwise ignores `rules.d` |

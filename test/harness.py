@@ -56,6 +56,8 @@ CONFIG_PROBLEMS = (
     "not found",
     "more than once",
     "already in this config",
+    "no working or state file directory",
+    "can not be accessed",
 )
 
 
@@ -397,12 +399,14 @@ def assert_a_tag_cannot_start_a_line(
     # On EL 7 and later journald owns /dev/log, and a container runs no journald.
     if distro["family"] == "el" and distro["id"] != "oraclelinux-6":
         return
-    # rsyslog cuts a tag at 32 characters, then puts a space for the newline.
+    # rsyslog cuts a tag at 32 characters and puts a space for the newline. 8.2608
+    # writes #012 for it as the message comes in, before the cut.
     tags = {"plain": ("plain", "plain: ")}
     for start in ("a", "auditd"):
         cut = 32 - len(f"{start}\n<133>")
         tag = f"$(printf '{start}\\n<133>{'b' * 40}')"
-        tags[start] = (tag, f"{start} <133>b{{{cut}}} .*")
+        spaced, escaped = f" <133>b{{{cut}}}", f"#012<133>b{{{cut - 3}}}"
+        tags[start] = (tag, f"{start}(?:{spaced}|{escaped}) .*")
     for name, (tag, arrives) in tags.items():
         text = marker(distro, f"TAG_{name}")
         logged = exec_in(uut_name(distro), f'logger -t "{tag}" {text}')

@@ -22,6 +22,10 @@ action(type="omfwd" target="{{ hyperi_audit_receiver_address }}" port="{{ port }
 {%- endif %}{{ template }} {{ queue(name) }})
 {%- endif %}
 {%- endmacro %}
+{% if not hyperi_audit_rsyslog_workdir_set | default(false) %}
+
+global(workDirectory="/var/lib/rsyslog")
+{% endif %}
 {% if transport == 'syslog-tls' %}
 
 global(
