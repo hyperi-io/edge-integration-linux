@@ -1,14 +1,14 @@
-"""The role's filters that explain a shortfall in the rules the kernel holds."""
+"""The role's filters: the audit keys' names, and which rules a host can't hold."""
 
 import importlib.util
+import re
+from collections import defaultdict
 from pathlib import Path
 
 import pytest
 
-_PLUGIN = (
-    Path(__file__).resolve().parent.parent
-    / "roles/hyperi_audit/filter_plugins/hyperi_audit.py"
-)
+_REPO = Path(__file__).resolve().parent.parent
+_PLUGIN = _REPO / "roles/hyperi_audit/filter_plugins/hyperi_audit.py"
 _spec = importlib.util.spec_from_file_location("hyperi_audit_filters", _PLUGIN)
 assert _spec is not None
 assert _spec.loader is not None
@@ -35,6 +35,53 @@ RULES = "\n".join(
         "-e 2",
     ]
 )
+
+
+@pytest.mark.parametrize(
+    ("keys", "plain"),
+    [
+        ("-k T1059_root_tmp", "-k root_tmp"),
+        ("-k T1548.001_setuid_set", "-k setuid_set"),
+        ("-k T1685_logging -k T1562.006_logging", "-k logging"),
+        ("-k T1685.004_audittools -k audittools", "-k audittools"),
+        ("-k T1105_curl -k susp_activity", "-k curl -k susp_activity"),
+        ("-k T1087.001_localuser -k T1098_account", "-k localuser"),
+        (
+            "-k T1040_sniff -k T1049_recon -k susp_activity",
+            "-k sniff -k susp_activity",
+        ),
+        ("-k T1098_account", "-k chage"),
+        ("-k exclude_locklvm", "-k exclude_locklvm"),
+        ("-F key=32bit-abi", "-F key=32bit-abi"),
+    ],
+)
+def test_a_key_loses_its_attack_id_with_labels_off(keys: str, plain: str) -> None:
+    text = f"# -w /x -k T1059_comment\n-w /etc/x -p wa {keys}\n-e 2\n"
+    named = f"# -w /x -k T1059_comment\n-w /etc/x -p wa {plain}\n-e 2\n"
+    assert filters.name_keys(text, labels=False) == named
+    assert filters.name_keys(text, labels=True) == text
+
+
+def test_a_plain_key_means_one_thing() -> None:
+    template = _REPO / "roles/hyperi_audit/templates/hyperi-audit.rules.j2"
+    lines = template.read_text(encoding="utf-8").splitlines()
+    names = defaultdict(set)
+    for line in lines:
+        keys = re.findall(r"(?:-k |wdir\([^,]+, '\w+', ')([\w.-]+)", line)
+        if keys and not line.startswith("#"):
+            labelled = [key for key in keys if filters._ATTACK_ID.match(key)]
+            key = (labelled or keys)[0]
+            names[filters.plain_key(key)].add(key)
+    assert len(names) > 100
+    assert not {name: keys for name, keys in names.items() if len(keys) > 1}
+    # SigmaHQ's.
+    assert not {"network_connect_4", "susp_activity"} & names.keys()
+
+
+def test_the_docs_list_each_plain_key_that_is_not_the_text_after_the_id() -> None:
+    page = (_REPO / "docs/configuration.md").read_text(encoding="utf-8")
+    listed = re.findall(r"^\| `(T\d{4}[.\d]*_\w+)` \| `(\w+)`", page, re.MULTILINE)
+    assert dict(listed) == filters._PLAIN_KEYS
 
 
 def test_rule_dirs_lists_each_needed_directory_once_in_order() -> None:

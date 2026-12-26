@@ -41,21 +41,28 @@ Copy `site.yml` to `fleet.yml` and add the ramp, the hard stop and the gate:
         port: "{{ hyperi_audit_port_audit }}"
         timeout: 15
 
-    - name: Make an audited change, key T1053.003_cron
+    - name: Make an audited change, key cron
       ansible.builtin.shell: touch /etc/cron.d/hyperi-probe && rm /etc/cron.d/hyperi-probe
       changed_when: false
 ```
 
 `serial` runs the play in batches of 1, then 5, then 20% of the hosts. `max_fail_percentage: 0` aborts the play when any host in a batch fails, a failed `post_tasks` step included, so a red gate stops the next batch.
 
-The last step makes an event, and the gate is complete once you check it arrived. How depends on your receiver. For an rsyslog receiver that writes remote audit lines to a file, add a step like this to the `post_tasks`:
+The last step makes an event, and the gate is complete once you check it arrived. How depends on your receiver. For an rsyslog receiver that writes remote audit lines to a file, add steps like these to the `post_tasks`, the first before the change and the second after it. The count has to grow, because the file also holds the host's earlier cron events:
 
 ```yaml
+    - name: Count the host's cron events at the receiver
+      ansible.builtin.command: grep -cE 'node={{ ansible_facts["hostname"] }}[. ].*key="(T1053[.]003_)?cron"' /var/log/remote/audit.log
+      delegate_to: receiver.example.com
+      register: before
+      failed_when: before.rc > 1
+      changed_when: false
+
     - name: Check the event reached the receiver
-      ansible.builtin.command: grep -q "{{ ansible_facts['hostname'] }}.*T1053.003_cron" /var/log/remote/audit.log
+      ansible.builtin.command: grep -cE 'node={{ ansible_facts["hostname"] }}[. ].*key="(T1053[.]003_)?cron"' /var/log/remote/audit.log
       delegate_to: receiver.example.com
       register: seen
-      until: seen.rc == 0
+      until: seen.stdout | int > before.stdout | int
       retries: 6
       delay: 5
       changed_when: false

@@ -11,8 +11,10 @@ Newest first. Before v4.0 each profile (LOW, MEDIUM, HIGH, INTERNET) was its own
 
 | Version | Date | Change |
 |---|---|---|
+| v4.0.9 | 2026-12-26 | Keys have no ATT&CK id unless `hyperi_audit_attack_labels` is on. A host that has ids keeps them. |
 | v4.0 | 2026-11-19 | One layered template replaces the four profile files: low is the base, medium adds to low, high adds to medium. INTERNET became the edge overlay, beside the webserver and container-host overlays. |
 | | | Directory watches that exist on the host are `-F dir= -F perm=` rules, a quarter of the per-syscall cost of `-w dir/`. `-S` lists are fitted to each host's syscall table, so the rules load on arm64 and on older audit releases. |
+| | | One `getppid` call on Debian 13 went from 547 to 621 ns at LOW, 754 to 719 at MEDIUM, 905 to 872 at HIGH and 739 to 761 for INTERNET. On Rocky 9 it went from 494 to 502, 710 to 782, 862 to 949 and 748 to 840. |
 | | | Fixed: the msgtype excludes had a key, so no release ever loaded them. The setuid-exec rule matched almost nothing, and is `euid=0` with `uid!=euid` now. execveat and fexecve bypassed the execution rules. |
 | | | Fixed: docker.sock connects and `/etc/shadow` writes were unseen, and failed setid calls took the generic setid key. auid scoping hid Shocker and module loads by daemons, and the b32 tripwire was `-S all`. |
 | v3.3 | 2026-07-20 | Baseline refresh from ACSC, NIST and DISA STIG: AppArmor MAC tamper (Ubuntu was a whole-distro blind spot), nsswitch, gpasswd and chage, fchmodat2 (modern-kernel chmod), open_by_handle_at (the Shocker container escape). HIGH: legacy `pam.conf`. The `hyperi_audit_use_case` role variable was renamed `hyperi_audit_profile_override` (it replaces the level). |
