@@ -20,10 +20,10 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 | File | Checks |
 |---|---|
 | `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. The forwarder sets a work directory on SUSE and el6 alone. |
-| | On Leap 16.1: a work directory the host sets has to exist, and is kept. |
-| | On Rocky 9 and Leap 16.1: the SELinux policy builds without `selinux-policy-devel`, loads once for each version of it, and both ports are labelled. |
-| | On Leap 16.1: the condition in the drop-in for `audit-rules.service` fails only when a stub `auditctl` says the kernel is locked. |
 | | Each current distro and Ubuntu 20.04 then runs the TLS check on its own `/usr/bin/python3`: all shared cases give the right records, two scans reach the receiver and a program another account can write is rejected. Off EL a forged record doesn't reach the receiver. |
+| `test_host.py` | On Leap 16.1: a work directory the host sets has to exist, and is kept. |
+| | On Rocky 9 and Leap 16.1: the SELinux policy builds without `selinux-policy-devel`, loads once for each version of it, and both ports are labelled. A dry run reaches the end, with the policy tools and without them. |
+| | On Leap 16.1: the condition in the drop-in for `audit-rules.service` fails only when a stub `auditctl` says the kernel is locked. |
 | `test_compliance.py` | On one current distro: the TLS check is off by default and a site's own `/etc/hyperi-tls` stays, `--check` reaches the end, a site profile installs, a wrong one fails the deploy and leaves the one before, and turning the check off removes it, part-installed or whole. |
 | `test_tls_judge.py`, `test_tls_check.py` | The TLS judge and reader as plain functions, with no container. |
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and each bad input in `INVALID` fails with the right message. |
@@ -66,11 +66,10 @@ A first deploy has to load and lock every rule the host can load, and restart rs
 
 | Job | Runs |
 |---|---|
-| `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, and the tests that need no container |
+| `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, every test file that starts no container, and a load of the release tools (`.github/release/check.mjs`) |
 | `kernel` | `test_kernel.py` then `test_deploy.py` on GitHub-hosted Ubuntu runners (disposable VMs) |
-| `harness (forwarding)`, `(transports)`, `(profiles)` | `./run.sh -m 'not eol'` on that one file |
-| `harness (rest)` | `./run.sh -m 'not eol'` on every other file |
-| `harness (current)` | That the four above passed, required |
+| `harness (forwarding)`, `(host)`, `(compliance)`, `(transports)`, `(profiles)` | `./run.sh -m 'not eol'` on that one file |
+| `harness (current)` | That every `harness` job above passed, required |
 | `harness (eol)` | `./run.sh -m eol`, best-effort and allowed to fail |
 
 `lint` and `harness` take their runner from the org variable `HYPERCI_RUNNERS`. They use its `public` entry when the repo is public or the pull request comes from a fork, and `private` otherwise.
