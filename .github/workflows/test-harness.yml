@@ -35,15 +35,27 @@ jobs:
           .venv/bin/ruff format --check . ../roles/hyperi_audit/filter_plugins
           .venv/bin/ruff check . ../roles/hyperi_audit/filter_plugins
           .venv/bin/ty check . ../roles/hyperi_audit/filter_plugins
-      - name: Reference rulesets current, each level holding the one below
+      # Every file `containers` doesn't name, so a new one always runs.
+      - name: Tests that need no container
         working-directory: test
-        run: uv run --locked --group lint pytest test_reference.py --tb=short
+        run: >-
+          uv run --locked --group lint pytest --tb=short
+          --ignore=test_forwarding.py --ignore=test_transports.py --ignore=test_profiles.py
       - name: shellcheck
         run: test/.venv/bin/shellcheck build-tarball.sh test/run.sh test/lab/*.sh
       - name: hadolint
         run: test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile
       - name: actionlint
         run: test/.venv/bin/actionlint
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      # release.yml runs on main alone, so a bad bump would first fail there.
+      - name: Release tools install and load
+        working-directory: .github/release
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node check.mjs
 
   # Loads every rendered ruleset into the runner's own kernel (a disposable VM)
   # and fires each detection. Always GitHub-hosted: it needs sudo and a kernel
@@ -80,8 +92,7 @@ jobs:
           HYPERI_AUDIT_DEPLOY_TESTS: "1"
         run: uv run --locked pytest -m kernel test_deploy.py --tb=short
 
-  # The current distros run as one job per slow file, and `rest` takes every file
-  # no other job names.
+  # The current distros, one job per file.
   containers:
     name: harness (${{ matrix.part }})
     needs: lint
@@ -90,18 +101,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: forwarding
-            args: test_forwarding.py
-          - part: transports
-            args: test_transports.py
-          - part: profiles
-            args: test_profiles.py
-          - part: rest
-            args: --ignore=test_forwarding.py --ignore=test_transports.py --ignore=test_profiles.py
+        part: [forwarding, transports, profiles]
     env:
       SELECT: not eol
-      ARGS: ${{ matrix.args }}
+      TESTS: test_${{ matrix.part }}.py
     steps: &harness
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -124,9 +127,7 @@ jobs:
           fi
       - name: Run the harness
         working-directory: test
-        run: |
-          read -ra args <<< "$ARGS"
-          ./run.sh "${args[@]}" -m "$SELECT" --tb=short
+        run: ./run.sh "$TESTS" -m "$SELECT" --tb=short
 
   # Best effort, and its own job so the required check never waits for it. The
   # harness converges it with the pinned legacy Ansible from
@@ -139,7 +140,7 @@ jobs:
     continue-on-error: true
     env:
       SELECT: eol
-      ARGS: ""
+      TESTS: .
     steps: *harness
 
   # Branch protection requires this name.
