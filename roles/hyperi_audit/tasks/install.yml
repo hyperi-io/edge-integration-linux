@@ -93,12 +93,16 @@
   notify: hyperi_audit restart
 
 - name: Install the SELinux policy tools
-  when: hyperi_audit_selinux_enabled | bool
+  when: hyperi_audit_selinux_enabled | bool and hyperi_audit_forward | bool
   block:
     - name: Install the SELinux policy compiler and loader
       ansible.builtin.package:
         name: [checkpolicy, policycoreutils]
         state: present
+      register: hyperi_audit_selinux_tools
+      retries: 6
+      delay: 10
+      until: hyperi_audit_selinux_tools is success
 
     # Package names differ across EL and SUSE releases. Each is installed if the
     # release has it.

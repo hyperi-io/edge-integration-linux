@@ -16,14 +16,6 @@
   loop: "{{ [hyperi_audit_port_audit, hyperi_audit_port_syslog] | unique }}"
   when: hyperi_audit_seports.stdout is not search('(?m)^\\S+\\s+tcp\\s+(.*[ ,])?' ~ item ~ '(,|$)')
 
-# A directory Ansible makes takes its parent's label, which rsyslog can't write.
-- name: Give the forwarder's work directory the label the host's policy sets
-  ansible.builtin.file:
-    path: /var/lib/rsyslog
-    setype: _default
-  when: not hyperi_audit_rsyslog_workdir_set | bool
-  notify: hyperi_audit restart
-
 - name: Check whether the audit log read policy is loaded
   ansible.builtin.command:
     argv: [semodule, -l]
@@ -73,3 +65,13 @@
           ansible.builtin.file:
             path: "{{ hyperi_audit_selinux_build.path }}"
             state: absent
+
+# A directory Ansible makes takes its parent's label, which rsyslog can't write.
+# restorecon keeps a site's own semanage rule and doesn't follow a link.
+- name: Give the forwarder's work directory the label the host's policy sets
+  ansible.builtin.command:
+    argv: [restorecon, -R, -v, /var/lib/rsyslog]
+  register: hyperi_audit_workdir_label
+  changed_when: hyperi_audit_workdir_label.stdout | length > 0
+  when: not hyperi_audit_rsyslog_workdir_set | bool
+  notify: hyperi_audit restart

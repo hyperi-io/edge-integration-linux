@@ -40,6 +40,7 @@ While auditd restarts, the kernel holds records in its backlog, and a busy host 
 | Sets rsyslog's work directory to `/var/lib/rsyslog` where the host sets none | Your own queues and `imfile` inputs use it too. It holds unsent audit records, and the role creates it `0700` for root. |
 | Runs `/usr/sbin/rsyslog-service-prepare` on SUSE where rsyslog has never started | The rsyslog package's own script. It makes a file SUSE's `rsyslog.conf` includes. |
 | Loads the SELinux module `rsyslog_read_audit_logs` | It grants `syslogd_t` read access to the audit log, and nothing more. |
+| Runs `restorecon -R` on `/var/lib/rsyslog` on SELinux hosts, where the forwarder uses it | A label set there with `chcon` goes. One set with `semanage fcontext` stays. |
 | Lifts `RefuseManualStop` for the auditd restart | Through a drop-in under `/run`, removed when the restart ends and gone at reboot. The packaged unit file is not edited. |
 
 [Uninstall](uninstall.md) reverses each of these by hand. There is no task that undoes a deploy.

@@ -7,7 +7,7 @@ No task reverses a deploy, so removal is by hand, as root on each host. Removing
 | Wrote `/etc/audit/rules.d/hyperi-audit.rules` | Deleting it. The other files in `rules.d` were never touched. |
 | Set nine values in `/etc/audit/auditd.conf` | Restoring the file from config management or a backup ([the values](configuration.md#auditdconf)). Reinstalling the audit package keeps a changed config file. |
 | Wrote `/etc/rsyslog.d/99-hyperi-rsyslog.conf` | Deleting it, then its queue files in rsyslog's work directory. |
-| Created `/var/lib/rsyslog`, where the host's config set no work directory and it wasn't there | Deleting it if nothing else uses it. |
+| Created `/var/lib/rsyslog`, where the host's config set no work directory and it wasn't there | Deleting it if nothing else uses it. The SELinux label on one that was there is the policy's own and can stay. |
 | Appended `$IncludeConfig /etc/rsyslog.d/*.conf` to `/etc/rsyslog.conf`, where nothing included `rsyslog.d` | Deleting that line, where it is the file's only mention of `rsyslog.d`. |
 | Set `USE_AUGENRULES="yes"` in `/etc/sysconfig/auditd` (el6) | Setting it back to `"no"`. |
 | Loaded the SELinux module `rsyslog_read_audit_logs` and labelled the receiver ports | `semodule -r` and `semanage port -d`. The port labels are harmless to leave. |
