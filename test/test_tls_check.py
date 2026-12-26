@@ -123,12 +123,15 @@ def test_a_group_only_tls_1_3_uses_counts_only_with_it(
     facts = check.ask(
         "os-gnutls",
         "libgnutls.so.30",
-        lambda *_: ({"version": "3.8.9"}, hello, {}),
+        lambda *_: ({"version": "3.8.9"}, hello, {"tls.groups": ["secp384r1"]}),
         SHARED,
         {"groups": known},
     )
     fact = next(fact for fact in facts if fact["check"] == "tls.groups")
-    assert {k: v for k, v in fact.items() if k in ("values", "unreadable")} == found
+    if "values" in found:
+        found = found | {"available": ["secp384r1"]}
+    says = ("values", "available", "unreadable")
+    assert {k: v for k, v in fact.items() if k in says} == found
 
 
 # A library reads its config once, so this runs in a process of its own.
@@ -340,6 +343,7 @@ def test_the_product_record_is_the_contract_s_example(start: bool) -> None:
         ("localhost\n", None),
         ("Localhost.localdomain\n", None),
         ("web1.localhost\n", None),
+        ("web1.localhost.\n", None),
         ("localhost.example\n", "localhost.example"),
         (None, None),
     ],
@@ -354,6 +358,7 @@ def test_the_product_record_is_the_contract_s_example(start: bool) -> None:
         "localhost",
         "localdomain",
         "under-localhost",
+        "final-dot",
         "a-name",
         "missing",
     ],
@@ -367,8 +372,15 @@ def test_the_name_set_on_the_host_comes_first(
             raise FileNotFoundError(path)
         return text
 
+    real = check.read_text
     monkeypatch.setattr(check, "read_text", read_text)
     assert check.host_name() == (name or os.uname().nodename)
+
+    # The records hold it whole.
+    monkeypatch.setattr(
+        check, "read_text", lambda p: (read_text if p == "/etc/hostname" else real)(p)
+    )
+    assert check.device()["hostname"] == check.host_name()
 
 
 def test_what_it_must_not_run_with_is_named_with_the_reason(tmp_path: Path) -> None:

@@ -421,7 +421,7 @@ def host_name():
     name = next((line for line in lines if line and not line.startswith("#")), "")
     # systemd fills in a `?` itself, and takes a localhost name as none set.
     is_name = re.match(r"[A-Za-z0-9._-]{1,253}\Z", name)
-    is_local = re.search(r"(^|\.)localhost(\.localdomain)?\Z", name.lower())
+    is_local = re.search(r"(^|\.)localhost(\.localdomain)?\.?\Z", name.lower())
     return name if is_name and not is_local else os.uname().nodename
 
 
@@ -435,7 +435,7 @@ def device():
     if not uid:
         raise SystemExit("not run: /etc/machine-id is empty, so the host has no id")
     return {
-        "hostname": plain(host_name()),
+        "hostname": plain(host_name(), 253),
         "uid": uid,
         "os": {"name": plain(label.strip()), "type": "linux"},
     }

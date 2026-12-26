@@ -22,7 +22,7 @@ The role checks its inputs before it touches the host, so a bad value fails the 
 | `hyperi_audit_tls_permitted_peer` | empty | a certificate name, no spaces or quotes | The name the receiver's certificate must carry under `server` and `mutual`. Empty means the receiver address. Required when the receiver address is an IP. |
 | `hyperi_audit_port_audit` | `12201` | 1 to 65535 | Receiver port for the audit stream. |
 | `hyperi_audit_port_syslog` | `12205` | 1 to 65535 | Receiver port for the syslog stream. |
-| `hyperi_audit_compliance` | `false` | `true`, `false` | `true` installs an hourly check that reports what TLS the host's own libraries offer ([TLS compliance reports](tls-compliance.md)). Also audits changes to the check's four folders, under `T1685_logging`. Setting this or `hyperi_audit_forward` to `false` removes the check, and its account and records stay ([uninstall](uninstall.md)). |
+| `hyperi_audit_compliance` | `false` | `true`, `false` | `true` installs an hourly check that reports what TLS the host's own libraries offer ([TLS compliance reports](tls-compliance.md)). Also audits changes to the check's four folders, under the keys `T1685_logging` and `T1562.006_logging` ([sent as one hex string](ruleset-design-notes.md#keys-order-and-scoping)). Setting this or `hyperi_audit_forward` to `false` removes the check, and its account and records stay ([uninstall](uninstall.md)). |
 | `hyperi_audit_compliance_profile` | `cnsa2` | `cnsa2`, `cnsa2-strict` or a mapping | The profile the check judges against. |
 | `hyperi_audit_start_services` | `true` | boolean | `false` writes the config and leaves services alone. The container harness uses it, because its containers run no init. |
 

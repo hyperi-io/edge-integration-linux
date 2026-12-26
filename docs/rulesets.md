@@ -47,7 +47,7 @@ The ruleset is forked from Florian Roth's (Neo23x0) "Best Practice Auditd Config
 
 Neo23x0 (Florian Roth) -> ACSC (ASD) OpenSCAP -> NIST -> DISA STIG -> alphagov/GDS -> US DoD -> SigmaHQ
 
-Keys carry MITRE ATT&CK technique ids where one maps. Rules marked `sigma:` in the template also let a SigmaHQ auditd rule fire where your pipeline runs SigmaHQ, and each is worth its cost without it. Their detection logic comes from SigmaHQ (https://github.com/SigmaHQ/sigma) under the Detection Rule License 1.1. The full changelog and the reasons behind individual rules are in [ruleset history](ruleset-history.md).
+Keys carry MITRE ATT&CK technique ids where one maps. Rules marked `sigma:` in the template also let a SigmaHQ auditd rule fire where your pipeline runs SigmaHQ and [decodes a two-key rule's hex](ruleset-design-notes.md#keys-order-and-scoping), and each is worth its cost without it. Their detection logic comes from SigmaHQ (https://github.com/SigmaHQ/sigma) under the Detection Rule License 1.1. The full changelog and the reasons behind individual rules are in [ruleset history](ruleset-history.md).
 
 ## Using a rules file on its own
 

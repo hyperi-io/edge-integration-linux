@@ -38,12 +38,12 @@ def test_off_by_default_and_a_dry_run_installs_nothing(
 ) -> None:
     distro, name = representative
     # Folders of the same name on a host that never had the check aren't ours.
-    theirs = "/etc/hyperi-tls/config.json"
-    harness.exec_in(name, f"mkdir /etc/hyperi-tls /var/lib/hyperi-tls; touch {theirs}")
+    folders = "/etc/hyperi-tls /opt/hyperi-tls/compliance /var/lib/hyperi-tls"
+    theirs = "/etc/hyperi-tls/config.json /opt/hyperi-tls/compliance/compliance.json"
+    harness.exec_in(name, f"mkdir -p {folders}; touch {theirs}")
     harness.converge(distro)
-    left = harness.exec_in(name, f"{INSTALLED}; ls {theirs}").stdout
-    assert left.split() == ["/etc/hyperi-tls", "/var/lib/hyperi-tls", theirs]
-    harness.exec_in(name, f"rm {theirs}; rmdir /etc/hyperi-tls /var/lib/hyperi-tls")
+    assert harness.exec_in(name, f"ls -d {folders} {theirs}").returncode == 0
+    harness.exec_in(name, f"rm {theirs}; rmdir {folders} /opt/hyperi-tls")
     assert_absent(name)
     harness.converge(distro, ON, dry_run=True)
     assert_absent(name)
@@ -79,15 +79,27 @@ def test_a_deploy_that_stopped_part_way_is_removed(
     representative: tuple[Mapping, str],
 ) -> None:
     distro, name = representative
+    # An administrator can keep a folder on another disk.
+    link, disk = "/var/lib/hyperi-tls", "/srv/hyperi-tls"
+    harness.exec_in(name, f"mkdir -p {disk}; ln -s {disk} {link}")
     profile = {"hyperi_audit_compliance_profile": "cnsa3"}
     ran = harness.converge(distro, ON | profile, check=False)
     assert ran.returncode != 0
     assert "no built-in profile is named cnsa3" in ran.stdout
     assert "/opt/hyperi-tls" in harness.exec_in(name, INSTALLED).stdout
-    harness.exec_in(name, "touch /etc/hyperi-tls/site.pem")
+    theirs = "/etc/hyperi-tls/site.pem /opt/hyperi-tls/compliance/site.json"
+    harness.exec_in(name, f"touch {theirs}")
     harness.converge(distro)
-    assert harness.exec_in(name, INSTALLED).stdout.split() == ["/etc/hyperi-tls"]
-    harness.exec_in(name, "rm /etc/hyperi-tls/site.pem; rmdir /etc/hyperi-tls")
+    left = harness.exec_in(name, f"find /etc/hyperi-tls /opt/hyperi-tls {link}").stdout
+    assert set(left.split()) == {
+        "/etc/hyperi-tls",
+        "/opt/hyperi-tls",
+        "/opt/hyperi-tls/compliance",
+        link,
+        *theirs.split(),
+    }
+    folders = "/etc/hyperi-tls /opt/hyperi-tls/compliance /opt/hyperi-tls"
+    harness.exec_in(name, f"rm {theirs} {link}; rmdir {folders} {disk}")
     assert_absent(name)
 
 

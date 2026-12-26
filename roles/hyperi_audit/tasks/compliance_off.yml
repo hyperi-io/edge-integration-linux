@@ -3,7 +3,7 @@
   ansible.builtin.stat:
     path: "{{ item }}"
   loop:
-    - /opt/hyperi-tls/compliance
+    - /opt/hyperi-tls/hyperi_audit.installed
     - /etc/systemd/system/hyperi-tls.timer
   register: hyperi_audit_compliance_found
 
@@ -40,16 +40,27 @@
         - /etc/hyperi-tls/config.json
         - /var/lib/hyperi-tls/state.json
         - /var/lib/hyperi-tls/state.json.new
+        - /opt/hyperi-tls/compliance/compliance.json
+        - /opt/hyperi-tls/compliance/profile.schema.json
+        - /opt/hyperi-tls/compliance/state.schema.json
         # Last, as it is what the next run looks for if this one stops.
-        - /opt/hyperi-tls/compliance
+        - /opt/hyperi-tls/hyperi_audit.installed
 
-    # rmdir can't delete a site's file, whatever turns up in the folder.
+    - name: Look at the TLS check's folders
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/opt/hyperi-tls/compliance, /opt/hyperi-tls, /etc/hyperi-tls, /var/lib/hyperi-tls]
+      register: hyperi_audit_compliance_folders
+
+    # rmdir can't delete a site's file, whatever turns up in the folder. It fails on an
+    # administrator's link to another disk, which stays.
     - name: Remove the TLS check's empty folders
       ansible.builtin.command:
-        argv: [rmdir, --ignore-fail-on-non-empty, "{{ item }}"]
-        removes: "{{ item }}"
+        argv: [rmdir, --ignore-fail-on-non-empty, "{{ item.item }}"]
       changed_when: true
-      loop: [/opt/hyperi-tls, /etc/hyperi-tls, /var/lib/hyperi-tls]
+      loop: "{{ hyperi_audit_compliance_folders.results | selectattr('stat.exists') | selectattr('stat.isdir') | list }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: Reload systemd without the TLS check's units
       ansible.builtin.systemd:
