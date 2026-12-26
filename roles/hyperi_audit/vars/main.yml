@@ -81,3 +81,6 @@ hyperi_audit_service_config:
   rsyslog: [/etc/rsyslog.conf, /etc/rsyslog.d]
 
 hyperi_audit_stamp: /var/lib/hyperi_audit/applied.json
+
+# The SELinux policy source the role last loaded. A changed one is loaded again.
+hyperi_audit_selinux_source: /var/lib/hyperi_audit/rsyslog_read_audit_logs.te

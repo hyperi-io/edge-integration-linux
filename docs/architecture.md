@@ -89,6 +89,7 @@ What changes from host to host:
 | Debian and Ubuntu | `log_group = adm` | rsyslog runs as `syslog` in group `adm` and must read `audit.log` |
 | SELinux enabled | A policy module letting rsyslog read the audit log, port labels for the receiver ports, and the policy's own label on a `/var/lib/rsyslog` the forwarder uses | `syslogd_t` can do none of these by default |
 | el6 | `USE_AUGENRULES="yes"` | Its init script otherwise ignores `rules.d` |
+| audit 4 (`audit-rules.service`) | A drop-in that skips the unit's rule load on a locked kernel | SUSE 16's auditd stays stopped when that load fails |
 | Kernel locked by `-e 2` | `auditd.conf` changes at restart, new rules at the next reboot | The kernel rejects rule changes until reboot |
 
 ## Design considerations

@@ -22,8 +22,23 @@
   register: hyperi_audit_semodules
   changed_when: false
 
+- name: Check whether the host's policy knows the watch permission
+  ansible.builtin.stat:
+    path: /sys/fs/selinux/class/file/perms/watch
+  register: hyperi_audit_selinux_watch
+
+- name: Read the checksum of the policy source last loaded
+  ansible.builtin.stat:
+    path: "{{ hyperi_audit_selinux_source }}"
+    checksum_algorithm: sha256
+  register: hyperi_audit_selinux_loaded
+
 - name: Build and load the audit log read policy
-  when: hyperi_audit_semodules.stdout is not search('(?m)^rsyslog_read_audit_logs(\\s|$)')
+  when: >-
+    hyperi_audit_semodules.stdout is not search('(?m)^rsyslog_read_audit_logs(\\s|$)')
+    or hyperi_audit_selinux_loaded.stat.checksum | default('') != hyperi_audit_selinux_te | hash('sha256')
+  vars:
+    hyperi_audit_selinux_te: "{{ lookup('ansible.builtin.template', 'rsyslog_read_audit_logs.te.j2') }}"
   block:
     # mkdtemp: a 0700 root-owned directory with an unpredictable name.
     - name: Create a private build directory
@@ -34,9 +49,9 @@
 
     - name: Build and install the policy module
       block:
-        - name: Copy the policy source
+        - name: Write the policy source
           ansible.builtin.copy:
-            src: rsyslog_read_audit_logs.te
+            content: "{{ hyperi_audit_selinux_te }}"
             dest: "{{ hyperi_audit_selinux_build.path }}/rsyslog_read_audit_logs.te"
             owner: root
             group: root
@@ -59,6 +74,22 @@
             argv: [semodule, -i, "{{ hyperi_audit_selinux_build.path }}/rsyslog_read_audit_logs.pp"]
           changed_when: true
           notify: hyperi_audit restart
+
+        - name: Create the role's state directory
+          ansible.builtin.file:
+            path: "{{ hyperi_audit_selinux_source | dirname }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0700"
+
+        - name: Record the policy source just loaded
+          ansible.builtin.copy:
+            content: "{{ hyperi_audit_selinux_te }}"
+            dest: "{{ hyperi_audit_selinux_source }}"
+            owner: root
+            group: root
+            mode: "0600"
 
       always:
         - name: Remove the build directory

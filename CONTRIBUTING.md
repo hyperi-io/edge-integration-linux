@@ -31,7 +31,7 @@ One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and
 | `roles/hyperi_audit/tasks/main.yml` | Task order: `validate`, `install`, `rsyslog`, `auditd`, `selinux`, `services`, which includes `restart`. |
 | `roles/hyperi_audit/templates/hyperi-audit.rules.j2` | The ruleset. Its header explains lineage, layers, cost and order. |
 | `roles/hyperi_audit/templates/99-hyperi-rsyslog.j2`, `99-hyperi-rsyslog-legacy.j2` | The forwarder, for rsyslog 7 and later and for older rsyslog. |
-| `roles/hyperi_audit/files/rsyslog_read_audit_logs.te` | The SELinux policy that lets rsyslog read the audit log. |
+| `roles/hyperi_audit/templates/rsyslog_read_audit_logs.te.j2` | The SELinux policy that lets rsyslog read the audit log. |
 | `environments/example` | The inventory template. |
 | `test/` | The Docker harness, the kernel tests and `render.yml` ([test/README.md](test/README.md)). |
 | `test/lab/` | Throwaway VMs with a kernel of their own, the syscall benchmark and the rule-order probes. |
