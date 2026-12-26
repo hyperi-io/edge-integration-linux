@@ -4,6 +4,7 @@ Each case names keys the deployed ruleset must and must not carry. A key belongs
 to one layer or overlay, so a wrong selection shows up as a missing or extra key.
 """
 
+import re
 from collections.abc import Mapping
 
 import pytest
@@ -14,38 +15,38 @@ import harness
 SELECTIONS = [
     (
         {"hyperi_audit_level": "low"},
-        ["T1059_root_tmp", "T1611_shocker", "T1548.001_setuid_set", "T1556_pam"],
-        ["T1071_connect4", "T1068_chroot", "T1548.001_priv_ctx_exec"],
+        ["root_tmp", "shocker", "setuid_set", "pam"],
+        ["connect4", "chroot", "priv_ctx_exec"],
     ),
     (
         {"hyperi_audit_level": "medium"},
-        ["T1071_connect4", "T1222_perm_mod", "T1068_chroot", "T1542.003_boot"],
-        ["T1011_socket", "T1059_session_exec", "T1505.003_webshell"],
+        ["connect4", "perm_mod", "chroot", "boot"],
+        ["socket", "session_exec", "webshell"],
     ),
     (
         {"hyperi_audit_level": "high"},
-        ["T1011_socket", "T1059_exclude", "T1059_session_exec"],
-        ["T1505.003_webshell", "T1611_runtime_ignore"],
+        ["socket", "exclude", "session_exec"],
+        ["webshell", "runtime_ignore"],
     ),
     (
         {"hyperi_audit_level": "medium", "hyperi_audit_use_cases": ["edge"]},
-        ["T1556_pam"],
-        ["T1071_connect4", "T1011_socket"],
+        ["pam"],
+        ["connect4", "socket"],
     ),
     (
         {"hyperi_audit_level": "medium", "hyperi_audit_use_cases": ["webserver"]},
-        ["T1505.003_webshell", "T1071_webserver_ignore", "T1071_connect4"],
+        ["webshell", "webserver_ignore", "connect4"],
         [],
     ),
     (
         {"hyperi_audit_level": "low", "hyperi_audit_use_cases": ["container-host"]},
-        ["T1611_runtime_ignore"],
-        ["T1611_namespace"],
+        ["runtime_ignore"],
+        ["namespace"],
     ),
     (
         {"hyperi_audit_profile_override": "internet"},
-        ["Level medium, overlays: edge, webserver", "T1505.003_webshell"],
-        ["T1071_connect4"],
+        ["webshell"],
+        ["connect4"],
     ),
 ]
 
@@ -53,6 +54,7 @@ SELECTIONS = [
 INVALID = [
     ({"hyperi_audit_level": "extreme"}, "hyperi_audit_level must be one of"),
     ({"hyperi_audit_level": ""}, "hyperi_audit_level must be one of"),
+    ({"hyperi_audit_attack_labels": "maybe"}, "must be true, false or empty"),
     (
         {"hyperi_audit_profile_override": "lowest"},
         "hyperi_audit_profile_override must be one of",
@@ -135,10 +137,26 @@ def test_selected_layers_are_deployed(
     distro, name = representative
     harness.converge(distro, extra_vars=extra_vars)
     rules = harness.read_file(name, harness.RULES_PATH)
-    missing = [k for k in present if k not in rules]
-    extra = [k for k in absent if f"-k {k}" in rules]
+    keys = set(re.findall(r"-k (\S+)", rules))
+    missing = [k for k in present if k not in keys]
+    extra = [k for k in absent if k in keys]
     assert not missing, f"{extra_vars}: missing {missing}"
     assert not extra, f"{extra_vars}: unexpected {extra}"
+
+
+def test_attack_labels_stay_as_the_host_has_them_until_a_site_chooses(
+    representative: tuple[Mapping, str],
+) -> None:
+    distro, name = representative
+    for setting, key in (
+        ({"hyperi_audit_attack_labels": True}, "T1059_root_tmp"),
+        ({}, "T1059_root_tmp"),
+        ({"hyperi_audit_attack_labels": False}, "root_tmp"),
+        ({}, "root_tmp"),
+    ):
+        harness.converge(distro, extra_vars=setting)
+        rules = harness.read_file(name, harness.RULES_PATH)
+        assert re.search(rf"-k {key}$", rules, re.MULTILINE), (setting, key)
 
 
 def test_legacy_variable_still_names_the_receiver(
@@ -161,7 +179,7 @@ def test_forward_off_keeps_the_rules_and_removes_the_forwarder(
     )
     left = harness.exec_in(name, f"test -e {harness.FORWARDER_PATH}")
     assert left.returncode != 0, "the forwarder drop-in is still there"
-    assert "T1556_pam" in harness.read_file(name, harness.RULES_PATH)
+    assert "pam" in harness.read_file(name, harness.RULES_PATH)
 
 
 @pytest.mark.parametrize(

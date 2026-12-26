@@ -47,78 +47,78 @@ CONNECT = (
 # the login user with a login uid set.
 DETECTIONS = [
     (
-        "T1543.002_systemd",
+        "systemd",
         "low medium high",
         "",
         "sudo touch /etc/systemd/system/hyperi-probe.service",
     ),
-    ("T1053.003_cron", "low medium high", "", "sudo touch /etc/cron.d/hyperi-probe"),
-    ("T1037.004_rclocal", "low medium high", "", "sudo touch /etc/rc.local"),
-    ("T1087.001_shadow", "low medium high", "", "sudo head -c1 /etc/shadow"),
+    ("cron", "low medium high", "", "sudo touch /etc/cron.d/hyperi-probe"),
+    ("rclocal", "low medium high", "", "sudo touch /etc/rc.local"),
+    ("shadow", "low medium high", "", "sudo head -c1 /etc/shadow"),
     (
-        "T1059_devshm_exec",
+        "devshm_exec",
         "low medium high",
         "",
         "cp /usr/bin/true /dev/shm/hp; /dev/shm/hp; rm -f /dev/shm/hp",
     ),
     (
-        "T1070.006_time",
+        "time",
         "medium high",
         "low",
         "touch -d 2001-01-01 /tmp/hyperi-probe-time",
     ),
     (
-        "T1055.008_ptrace",
+        "ptrace",
         "medium high",
         "low",
         "python3 -c 'import ctypes; ctypes.CDLL(None).ptrace(0, 0, 0, 0)'",
     ),
-    ("T1071_connect4", "medium high", "low", CONNECT),
+    ("connect4", "medium high", "low", CONNECT),
     (
-        "T1011_socket",
+        "socket",
         "high",
         "low medium",
         "python3 -c 'import socket; socket.socket()'",
     ),
-    ("T1548.001_priv_ctx_exec", "high", "low medium", "sudo /usr/bin/id"),
+    ("priv_ctx_exec", "high", "low medium", "sudo /usr/bin/id"),
     (
-        "T1548.001_setuid_set",
+        "setuid_set",
         "low medium high",
         "",
         "python3 -c 'import os, tempfile; f = tempfile.mkstemp()[1]; "
         "os.chmod(f, 0o4755); os.remove(f)'",
     ),
     (
-        "T1078_mount",
+        "mount",
         "low medium high",
         "",
         'd=$(mktemp -d); sudo mount -t tmpfs hp "$d"; sudo umount "$d"; rmdir "$d"',
     ),
     (
-        "T1556_pam",
+        "pam",
         "low medium high",
         "",
         "sudo touch /etc/pam.d/hyperi-probe; sudo rm -f /etc/pam.d/hyperi-probe",
     ),
-    ("T1068_chroot", "medium high", "low", "sudo chroot / /usr/bin/true"),
-    ("T1611_namespace", "medium high", "low", "sudo unshare --mount /usr/bin/true"),
+    ("chroot", "medium high", "low", "sudo chroot / /usr/bin/true"),
+    ("namespace", "medium high", "low", "sudo unshare --mount /usr/bin/true"),
     (
-        "T1542.003_boot",
+        "boot",
         "medium high",
         "low",
         "sudo touch /boot/hyperi-probe; sudo rm -f /boot/hyperi-probe",
     ),
-    ("T1685_sysctl", "medium high", "low", "sudo sysctl -n kernel.ostype"),
-    ("T1546.004_shellprofile", "high", "low medium", "touch ~/.profile"),
+    ("sysctl_exec", "medium high", "low", "sudo sysctl -n kernel.ostype"),
+    ("shellprofile", "high", "low medium", "touch ~/.profile"),
     (
-        "T1098.004_ssh_keys",
+        "ssh_keys",
         "medium high",
         "low",
         "mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys",
     ),
     # python3 is a symlink on every target, so this proves the role resolved it.
-    ("T1059.006_python", "high", "low medium", "python3 -c 0"),
-    ("T1059_session_exec", "high", "low medium", "/usr/bin/basename x"),
+    ("python", "high", "low medium", "python3 -c 0"),
+    ("session_exec", "high", "low medium", "/usr/bin/basename x"),
 ]
 
 PATH_FIELD = re.compile(r"(?:^-w |-F (?:path|dir|exe)=)(\S+)")
@@ -206,14 +206,15 @@ def test_every_rule_loads(level: str, use_cases: list[str], workdir: Path) -> No
     assert not unexplained, "rules the kernel rejected:\n" + "\n".join(unexplained)
 
 
+@pytest.mark.parametrize("folder", ["", "attack-labels/"], ids=["plain", "labelled"])
 @pytest.mark.parametrize("profile", ["low", "medium", "high", "internet"])
-def test_reference_file_loads(profile: str) -> None:
+def test_reference_file_loads(profile: str, folder: str) -> None:
     """Check a rules/ file loads standalone.
 
     A syscall some host lacks has a line of its own, so only a one-syscall line
     may fail on an unknown name. A merged line holds only portable names.
     """
-    path = harness.HERE.parent / "rules" / f"hyperi-audit-{profile}.rules"
+    path = harness.HERE.parent / "rules" / f"{folder}hyperi-audit-{profile}.rules"
     sudo("auditctl", "-D")
     unexplained = []
     for rule in rules(path):
@@ -231,7 +232,8 @@ def test_reference_file_loads(profile: str) -> None:
 
 def events(key: str) -> int:
     """Return how many events the audit log holds for a key."""
-    out = sudo("ausearch", "--input-logs", "-k", key, "--raw", check=False).stdout
+    # -w matches the whole key, as "socket" is part of "raw_socket".
+    out = sudo("ausearch", "--input-logs", "-w", "-k", key, "--raw", check=False).stdout
     return sum(1 for line in out.splitlines() if line.startswith("type=SYSCALL"))
 
 

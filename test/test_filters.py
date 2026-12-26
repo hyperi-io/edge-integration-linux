@@ -37,6 +37,31 @@ RULES = "\n".join(
 )
 
 
+@pytest.mark.parametrize(
+    ("keys", "plain"),
+    [
+        ("-k T1059_root_tmp", "-k root_tmp"),
+        ("-k T1548.001_setuid_set", "-k setuid_set"),
+        ("-k T1685_logging -k T1562.006_logging", "-k logging"),
+        ("-k T1685.004_audittools -k audittools", "-k audittools"),
+        ("-k T1105_curl -k susp_activity", "-k curl -k susp_activity"),
+        ("-k T1087.001_localuser -k T1098_account", "-k localuser"),
+        (
+            "-k T1040_sniff -k T1049_recon -k susp_activity",
+            "-k sniff -k susp_activity",
+        ),
+        ("-k T1098_account", "-k account_files"),
+        ("-k exclude_locklvm", "-k exclude_locklvm"),
+        ("-F key=32bit-abi", "-F key=32bit-abi"),
+    ],
+)
+def test_a_key_loses_its_attack_id_with_labels_off(keys: str, plain: str) -> None:
+    text = f"# -w /x -k T1059_comment\n-w /etc/x -p wa {keys}\n-e 2\n"
+    named = f"# -w /x -k T1059_comment\n-w /etc/x -p wa {plain}\n-e 2\n"
+    assert filters.name_keys(text, labels=False) == named
+    assert filters.name_keys(text, labels=True) == text
+
+
 def test_rule_dirs_lists_each_needed_directory_once_in_order() -> None:
     assert filters.rule_dirs(RULES) == [
         "/etc",

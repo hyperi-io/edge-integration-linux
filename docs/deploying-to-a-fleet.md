@@ -41,7 +41,7 @@ Copy `site.yml` to `fleet.yml` and add the ramp, the hard stop and the gate:
         port: "{{ hyperi_audit_port_audit }}"
         timeout: 15
 
-    - name: Make an audited change, key T1053.003_cron
+    - name: Make an audited change, key cron
       ansible.builtin.shell: touch /etc/cron.d/hyperi-probe && rm /etc/cron.d/hyperi-probe
       changed_when: false
 ```
@@ -52,7 +52,7 @@ The last step makes an event, and the gate is complete once you check it arrived
 
 ```yaml
     - name: Check the event reached the receiver
-      ansible.builtin.command: grep -q "{{ ansible_facts['hostname'] }}.*T1053.003_cron" /var/log/remote/audit.log
+      ansible.builtin.command: grep -qE "{{ ansible_facts['hostname'] }}.*key=.(T1053.003_)?cron" /var/log/remote/audit.log
       delegate_to: receiver.example.com
       register: seen
       until: seen.rc == 0

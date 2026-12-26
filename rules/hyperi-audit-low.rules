@@ -1,5 +1,5 @@
 # Generated from roles/hyperi_audit/templates/hyperi-audit.rules.j2 by test/render_reference.yml. Do not edit.
-# HyperI auditd ruleset. Level low, overlays: none.
+# HyperI auditd ruleset. Level low, overlays: none, ATT&CK labels off.
 # Source: edge-integration-linux, roles/hyperi_audit/templates/hyperi-audit.rules.j2
 # License: Apache-2.0. Copyright (c) 2026 HYPERI PTY LIMITED.
 #
@@ -11,8 +11,8 @@
 # by a performance review, because breadth accrues and CPU does not.
 #   Neo23x0 (Florian Roth) -> ACSC (ASD) OpenSCAP -> NIST -> DISA STIG
 #   -> alphagov/GDS -> US DoD -> SigmaHQ
-# Detection keys carry MITRE ATT&CK technique IDs where mapped. Keys are part
-# of the output contract: rename one and every search on it goes blind.
+# With ATT&CK labels on, a key starts with its MITRE technique id where one maps.
+# Keys are part of the output contract: rename one and every search on it goes blind.
 #
 # SIGMA ALIGNMENT. Where the events feed SigmaHQ rules, a Sigma auditd rule
 # whose event we never emit is a dead detection - it loads, looks like
@@ -125,18 +125,18 @@
 ## MUST stay ABOVE the excludes: first match wins, and the excludes match
 ## auid+path with no euid scoping, so below them `sudo cat /tmp/x` goes
 ## unlogged. Do not euid-scope the excludes instead: auid=unset is >=1000.
--a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/tmp           -k T1059_root_tmp
--a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/var/tmp       -k T1059_root_vartmp
--a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/dev/shm       -k T1059_root_devshm
--a always,exit -F arch=b64 -S execve -S execveat -F dir=/dev/shm                 -k T1059_devshm_exec
--a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -C uid!=euid          -k T1059_setuid_exec
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/tmp -k root_tmp
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/var/tmp -k root_vartmp
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/dev/shm -k root_devshm
+-a always,exit -F arch=b64 -S execve -S execveat -F dir=/dev/shm -k devshm_exec
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -C uid!=euid -k setuid_exec
 ## A setuid or setgid bit set (mode & 06000), here so the /dev/shm exclude cannot hide it.
--a always,exit -F arch=b64 -S fchmod -F a1&0xC00 -k T1548.001_setuid_set
--a always,exit -F arch=b64 -S chmod -F a1&0xC00 -k T1548.001_setuid_set
--a always,exit -F arch=b64 -S fchmodat -F a2&0xC00 -k T1548.001_setuid_set
--a always,exit -F arch=b64 -S fchmodat2 -F a2&0xC00 -k T1548.001_setuid_set
+-a always,exit -F arch=b64 -S fchmod -F a1&0xC00 -k setuid_set
+-a always,exit -F arch=b64 -S chmod -F a1&0xC00 -k setuid_set
+-a always,exit -F arch=b64 -S fchmodat -F a2&0xC00 -k setuid_set
+-a always,exit -F arch=b64 -S fchmodat2 -F a2&0xC00 -k setuid_set
 ## A connect to the Docker socket: root on the host. Above the web server excludes.
--a always,exit -F arch=b64 -S connect -F path=/run/docker.sock -k T1610_docker_sock
+-a always,exit -F arch=b64 -S connect -F path=/run/docker.sock -k docker_sock
 
 ## --- Noise excludes ---------------------------------------------------------
 ## As early as possible, but BELOW the execution rules. One msgtype per line,
@@ -147,19 +147,19 @@
 ## AVC denials stay logged (they flag exploit attempts). For a noisy SELinux host:
 # -a always,exclude -F msgtype=AVC
 ## Daemon self-noise
--a never,user -F subj_type=crond_t -k T1053_cron_ignore
+-a never,user -F subj_type=crond_t -k cron_ignore
 ## Kernel tracing pseudo-filesystems (filesystem filter: newer kernels; el6/el7 skip)
 -a never,filesystem -F fstype=tracefs -k exclude_tracefs
 -a never,filesystem -F fstype=debugfs -k exclude_debugfs
 
 ## --- Audit system self-protection ------------------------------------------
--a always,exit -F arch=b64 -F perm=wra -F dir=/var/log/audit -k T1005_auditlog
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/audit -k T1685.004_auditconfig -k auditconfig
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/audisp -k T1685.004_audispconfig -k audispconfig
--w /sbin/auditctl  -p x   -k T1685.004_audittools -k audittools
--w /sbin/auditd    -p x   -k T1685.004_audittools -k audittools
--w /usr/sbin/auditd -p x  -k T1685.004_audittools -k audittools
--w /usr/sbin/augenrules -p x -k T1685.004_audittools -k audittools
+-a always,exit -F arch=b64 -F perm=wra -F dir=/var/log/audit -k auditlog
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/audit -k auditconfig
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/audisp -k audispconfig
+-w /sbin/auditctl  -p x -k audittools
+-w /sbin/auditd    -p x -k audittools
+-w /usr/sbin/auditd -p x -k audittools
+-w /usr/sbin/augenrules -p x -k audittools
 
 ## --- 32-bit ABI tripwire ----------------------------------------------------
 ## Every other rule is b64. These catch a 32-bit process doing what those
@@ -168,178 +168,178 @@
 -a always,exit -F arch=b32 -S setuid32 -F key=32bit-abi
 
 ## --- Kernel-level techniques (rare syscalls, cheap) -------------------------
--a always,exit -F arch=b64 -S bpf -k T1055_ebpf
--a always,exit -F arch=b64 -S memfd_create -k T1620_memfd
--a always,exit -F arch=b64 -S kexec_load -k T1014_kexec
--a always,exit -F arch=b64 -S kexec_file_load -k T1014_kexec
+-a always,exit -F arch=b64 -S bpf -k ebpf
+-a always,exit -F arch=b64 -S memfd_create -k memfd
+-a always,exit -F arch=b64 -S kexec_load -k kexec
+-a always,exit -F arch=b64 -S kexec_file_load -k kexec
 ## Shocker container escape: it opens a file by handle, so no path rule sees it.
 ## Not auid-scoped: it runs from a container, auid unset.
--a always,exit -F arch=b64 -S open_by_handle_at -k T1611_shocker
--a always,exit -F arch=b64 -S process_vm_writev -k T1055_process_vm
--a always,exit -F arch=b64 -S process_vm_readv -k T1003.007_process_vm
+-a always,exit -F arch=b64 -S open_by_handle_at -k shocker
+-a always,exit -F arch=b64 -S process_vm_writev -k process_vm_write
+-a always,exit -F arch=b64 -S process_vm_readv -k process_vm_read
 
 ## --- Kernel modules, sysctl ------------------------------------------------
--a always,exit -F perm=x -F auid!=unset -F path=/sbin/insmod   -k T1547.006_mod
--a always,exit -F perm=x -F auid!=unset -F path=/sbin/modprobe -k T1547.006_mod
--a always,exit -F perm=x -F auid!=unset -F path=/sbin/rmmod    -k T1547.006_mod
--a always,exit -F arch=b64 -S finit_module -S init_module -S delete_module -k T1547.006_mod
--w /etc/modprobe.conf -p wa -k T1547.006_mod
--w /etc/modules -p wa -k T1547.006_mod
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/modprobe.d -k T1547.006_mod
+-a always,exit -F perm=x -F auid!=unset -F path=/sbin/insmod -k mod
+-a always,exit -F perm=x -F auid!=unset -F path=/sbin/modprobe -k mod
+-a always,exit -F perm=x -F auid!=unset -F path=/sbin/rmmod -k mod
+-a always,exit -F arch=b64 -S finit_module -S init_module -S delete_module -k mod
+-w /etc/modprobe.conf -p wa -k mod
+-w /etc/modules -p wa -k mod
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/modprobe.d -k mod
 ## PAM modules: a dropped or patched module is a credential backdoor (Plague, 2025).
--a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib64/security -k T1556.003_pam_module
--a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/security -k T1556.003_pam_module
--a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/x86_64-linux-gnu/security -k T1556.003_pam_module
--a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/aarch64-linux-gnu/security -k T1556.003_pam_module
+-a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib64/security -k pam_module
+-a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/security -k pam_module
+-a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/x86_64-linux-gnu/security -k pam_module
+-a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/aarch64-linux-gnu/security -k pam_module
 
 ## --- Time ------------------------------------------------------------------
--a always,exit -F arch=b64 -S settimeofday -S clock_settime -k T1070.006_time
--w /etc/localtime -p wa -k T1070.006_time
+-a always,exit -F arch=b64 -S settimeofday -S clock_settime -k time
+-w /etc/localtime -p wa -k time
 
 ## --- Scheduled tasks, init and systemd persistence --------------------------
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/cron.d -k T1053.003_cron
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/cron.daily -k T1053.003_cron
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/cron.hourly -k T1053.003_cron
--w /etc/crontab       -p wa -k T1053.003_cron
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/cron.d -k cron
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/cron.daily -k cron
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/cron.hourly -k cron
+-w /etc/crontab       -p wa -k cron
 ## User crontabs: Debian keeps them in /var/spool/cron/crontabs/, EL in
 ## /var/spool/cron/. One rule on /var/spool/cron covers both.
--a always,exit -F arch=b64 -F perm=wa -F dir=/var/spool/cron -k T1053.003_cron
--w /etc/inittab -p wa -k T1037_init
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/init.d -k T1037_init
--w /etc/rc.local -p wa -k T1037.004_rclocal
--w /bin/systemctl -p x -k T1543.002_systemd
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/systemd/system -k T1543.002_systemd
--a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/systemd/system -k T1543.002_systemd
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/systemd/system-generators -k T1543.002_systemd
--a always,exit -F arch=b64 -F perm=wa -F dir=/usr/local/lib/systemd/system-generators -k T1543.002_systemd
+-a always,exit -F arch=b64 -F perm=wa -F dir=/var/spool/cron -k cron
+-w /etc/inittab -p wa -k init
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/init.d -k init
+-w /etc/rc.local -p wa -k rclocal
+-w /bin/systemctl -p x -k systemd
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/systemd/system -k systemd
+-a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/systemd/system -k systemd
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/systemd/system-generators -k systemd
+-a always,exit -F arch=b64 -F perm=wa -F dir=/usr/local/lib/systemd/system-generators -k systemd
 
 ## --- Accounts, sudo, credentials -------------------------------------------
--w /etc/sudoers   -p wa -k T1078.003_sudoers
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/sudoers.d -k T1078.003_sudoers
--w /usr/bin/passwd -p x -k T1078.003_passwd
--w /usr/sbin/useradd  -p x -k T1136_account
--w /usr/sbin/userdel  -p x -k T1136_account
--w /usr/sbin/usermod  -p x -k T1136_account
--w /etc/group   -p wa -k T1087.001_localgroup -k T1098_account
--w /etc/passwd  -p wa -k T1087.001_localuser -k T1098_account
--w /etc/gshadow -k T1087.001_shadow
+-w /etc/sudoers   -p wa -k sudoers
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/sudoers.d -k sudoers
+-w /usr/bin/passwd -p x -k passwd
+-w /usr/sbin/useradd  -p x -k account_tools
+-w /usr/sbin/userdel  -p x -k account_tools
+-w /usr/sbin/usermod  -p x -k account_tools
+-w /etc/group   -p wa -k localgroup
+-w /etc/passwd  -p wa -k localuser
+-w /etc/gshadow -k shadow
 ## Authentication reads shadow on every login, sudo and cron job. Those readers
 ## are dropped first, which leaves any other process reading it.
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/sshd -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/cron -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/crond -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/unix_chkpwd -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/sudo -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/su -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/login -k T1087.001_shadow_ignore
--w /etc/shadow  -p r -k T1087.001_shadow
--w /etc/shadow  -p wa -k T1098_shadow_write
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/sshd -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/cron -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/crond -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/unix_chkpwd -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/sudo -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/su -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/login -k shadow_ignore
+-w /etc/shadow  -p r -k shadow
+-w /etc/shadow  -p wa -k shadow_write
 ## nsswitch.conf picks the passwd/shadow backend: repointing it bypasses auth.
--w /etc/nsswitch.conf -p wa -k T1556_nsswitch
--w /etc/environment -p wa -k T1546_environment
--w /bin/su -p x -k T1548.003_su
--w /usr/bin/sudo -p x -k T1548.003_sudo
--w /usr/bin/pkexec -p x -k T1068_CVE_2021_4034
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/pam.d -k T1556_pam
+-w /etc/nsswitch.conf -p wa -k nsswitch
+-w /etc/environment -p wa -k environment
+-w /bin/su -p x -k su
+-w /usr/bin/sudo -p x -k sudo
+-w /usr/bin/pkexec -p x -k CVE_2021_4034
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/pam.d -k pam
 ## Legacy single-file PAM config, still used by older and minimal systems.
--w /etc/pam.conf -p wa -k T1556_pam
+-w /etc/pam.conf -p wa -k pam
 
 ## --- Permission changes from a session -------------------------------------
 
 ## --- Code injection and shell persistence ----------------------------------
 ## PTRACE_POKETEXT, POKEDATA, POKEUSER: writing into another process.
--a always,exit -F arch=b64 -S ptrace -F a0=0x4 -k T1055.008_ptrace
--a always,exit -F arch=b64 -S ptrace -F a0=0x5 -k T1055.008_ptrace
--a always,exit -F arch=b64 -S ptrace -F a0=0x6 -k T1055.008_ptrace
--w /etc/ld.so.preload -p wa -k T1574.006_ldpreload
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/profile.d -k T1546.004_shellprofile
--w /etc/profile    -p wa -k T1546.004_shellprofile
--w /root/.bashrc       -p wa -k T1546.004_rootbash
--w /etc/ssh/sshd_config   -p wa -k T1098.004_sshd
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/ssh/sshd_config.d -k T1098.004_sshd
--a always,exit -F arch=b64 -F perm=wa -F dir=/root/.ssh -k T1098.004_root_ssh
+-a always,exit -F arch=b64 -S ptrace -F a0=0x4 -k ptrace
+-a always,exit -F arch=b64 -S ptrace -F a0=0x5 -k ptrace
+-a always,exit -F arch=b64 -S ptrace -F a0=0x6 -k ptrace
+-w /etc/ld.so.preload -p wa -k ldpreload
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/profile.d -k shellprofile
+-w /etc/profile    -p wa -k shellprofile
+-w /root/.bashrc       -p wa -k rootbash
+-w /etc/ssh/sshd_config   -p wa -k sshd
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/ssh/sshd_config.d -k sshd
+-a always,exit -F arch=b64 -F perm=wa -F dir=/root/.ssh -k root_ssh
 
 ## --- Rare, high-signal socket use ------------------------------------------
 ## Rare, so in low and kept by edge. AF_ALG (a0=38) is the kernel crypto API:
 ## ransomware encrypting there leaves no library trace. Not auid-scoped, as
 ## ransomware usually runs from a compromised service.
--a always,exit -F arch=b64 -S socket -F a0=38 -F success=1 -k T1486_af_alg
--a always,exit -F arch=b64 -S bind -F a2=88 -F success=1 -k T1486_af_alg
--a always,exit -F arch=b64 -S setsockopt -F a1=279 -F success=1 -k T1486_af_alg
+-a always,exit -F arch=b64 -S socket -F a0=38 -F success=1 -k af_alg
+-a always,exit -F arch=b64 -S bind -F a2=88 -F success=1 -k af_alg
+-a always,exit -F arch=b64 -S setsockopt -F a1=279 -F success=1 -k af_alg
 ## Raw sockets (AF_PACKET=17, SOCK_RAW=3) - sniffers and covert channels.
--a always,exit -F arch=b64 -S socket -F a0=17 -F a1=3 -k T1040_raw_socket
+-a always,exit -F arch=b64 -S socket -F a0=17 -F a1=3 -k raw_socket
 ## SO_ATTACH_FILTER (a1=SOL_SOCKET=1, a2=26): a BPF filter on a socket, packet capture.
--a always,exit -F arch=b64 -S setsockopt -F a1=1 -F a2=26 -k T1040_socket_bpf
+-a always,exit -F arch=b64 -S setsockopt -F a1=1 -F a2=26 -k socket_bpf
 
 ## --- Mounts, devices, host identity, network config ------------------------
--a always,exit -F arch=b64 -S mknodat -k T1546_specialfiles
--a always,exit -F arch=b64 -S mknod -k T1546_specialfiles
--a always,exit -F arch=b64 -S mount -S umount2 -F auid!=unset -k T1078_mount
--a always,exit -F arch=b64 -S fsopen -F auid!=unset -k T1078_mount
--a always,exit -F arch=b64 -S fsconfig -F auid!=unset -k T1078_mount
--a always,exit -F arch=b64 -S fsmount -F auid!=unset -k T1078_mount
--a always,exit -F arch=b64 -S move_mount -F auid!=unset -k T1078_mount
--a always,exit -F arch=b64 -S open_tree -F auid!=unset -k T1078_mount
--a always,exit -F arch=b64 -S fspick -F auid!=unset -k T1078_mount
--a always,exit -F arch=b64 -S mount_setattr -F auid!=unset -k T1078_mount
--a always,exit -F arch=b64 -S sethostname -S setdomainname -k T1082_hostname
--w /etc/hosts -p wa -k T1565_hosts
+-a always,exit -F arch=b64 -S mknodat -k specialfiles
+-a always,exit -F arch=b64 -S mknod -k specialfiles
+-a always,exit -F arch=b64 -S mount -S umount2 -F auid!=unset -k mount
+-a always,exit -F arch=b64 -S fsopen -F auid!=unset -k mount
+-a always,exit -F arch=b64 -S fsconfig -F auid!=unset -k mount
+-a always,exit -F arch=b64 -S fsmount -F auid!=unset -k mount
+-a always,exit -F arch=b64 -S move_mount -F auid!=unset -k mount
+-a always,exit -F arch=b64 -S open_tree -F auid!=unset -k mount
+-a always,exit -F arch=b64 -S fspick -F auid!=unset -k mount
+-a always,exit -F arch=b64 -S mount_setattr -F auid!=unset -k mount
+-a always,exit -F arch=b64 -S sethostname -S setdomainname -k hostname
+-w /etc/hosts -p wa -k hosts
 
 ## --- Defence evasion and anti-forensics ------------------------------------
 ## Documented bypasses of the Neo23x0 config (CheraghiMilad/bypass-Neo23x0-auditd-config).
 ## syslog(2) 4 and 5 clear the kernel ring buffer, 6 mutes it.
 ## sigma: lnx_auditd_clean_disable_dmesg_via_syslog.yml
--a always,exit -F arch=b64 -S syslog -F a0=4 -k T1685.006_dmesg_clear -k T1070.002_dmesg_clear
--a always,exit -F arch=b64 -S syslog -F a0=5 -k T1685.006_dmesg_clear -k T1070.002_dmesg_clear
--a always,exit -F arch=b64 -S syslog -F a0=6 -k T1685_dmesg_off -k T1562.006_dmesg_off
+-a always,exit -F arch=b64 -S syslog -F a0=4 -k dmesg_clear
+-a always,exit -F arch=b64 -S syslog -F a0=5 -k dmesg_clear
+-a always,exit -F arch=b64 -S syslog -F a0=6 -k dmesg_off
 ## personality(ADDR_NO_RANDOMIZE) - disabling ASLR to make an exploit reliable.
 ## sigma: lnx_auditd_disable_aslr_protection.yml
--a always,exit -F arch=b64 -S personality -F a0=0x40000 -k T1055.009_aslr_off
+-a always,exit -F arch=b64 -S personality -F a0=0x40000 -k aslr_off
 ## Our own transport's config - we forward via rsyslog, so tampering here
 ## blinds the pipeline. sigma: lnx_auditd_logging_config_change.yml
--w /etc/rsyslog.conf -p wa -k T1685_logging -k T1562.006_logging
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/rsyslog.d -k T1685_logging -k T1562.006_logging
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/syslog-ng -k T1685_logging
--w /etc/syslog.conf -p wa -k T1685_logging
+-w /etc/rsyslog.conf -p wa -k logging
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/rsyslog.d -k logging
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/syslog-ng -k logging
+-w /etc/syslog.conf -p wa -k logging
 ## setenforce 0 writes /sys/fs/selinux/enforce, which no /etc watch sees.
--a always,exit -F arch=b64 -F path=/usr/sbin/setenforce -F perm=x -k T1685_selinux -k T1562.001_selinux
+-a always,exit -F arch=b64 -F path=/usr/sbin/setenforce -F perm=x -k selinux
 ## systemd-run reparents a payload to PID 1, away from the caller's auid.
--a always,exit -F arch=b64 -F path=/usr/bin/systemd-run -F perm=x -F auid!=unset -k T1548_systemd_run
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/selinux -k T1685_selinux -k T1562.001_selinux
+-a always,exit -F arch=b64 -F path=/usr/bin/systemd-run -F perm=x -F auid!=unset -k systemd_run
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/selinux -k selinux
 ## AppArmor is the Ubuntu/Debian MAC, which the SELinux watches miss.
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/apparmor -k T1685_apparmor -k T1562.001_apparmor
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/apparmor.d -k T1685_apparmor -k T1562.001_apparmor
--a always,exit -F arch=b64 -F path=/sbin/apparmor_parser -F perm=x -k T1685_apparmor -k T1562.001_apparmor
--w /usr/bin/shred -p x -k T1070.004_shred
--w /usr/bin/wipe  -p x -k T1070.004_wipe
--a always,exit -F arch=b64 -S unlinkat -S renameat -S renameat2 -F auid=0 -k T1070.004_filedel_root
--a always,exit -F arch=b64 -S rmdir -F auid=0 -k T1070.004_filedel_root
--a always,exit -F arch=b64 -S unlink -F auid=0 -k T1070.004_filedel_root
--a always,exit -F arch=b64 -S rename -F auid=0 -k T1070.004_filedel_root
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/apparmor -k apparmor
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/apparmor.d -k apparmor
+-a always,exit -F arch=b64 -F path=/sbin/apparmor_parser -F perm=x -k apparmor
+-w /usr/bin/shred -p x -k shred
+-w /usr/bin/wipe  -p x -k wipe
+-a always,exit -F arch=b64 -S unlinkat -S renameat -S renameat2 -F auid=0 -k filedel_root
+-a always,exit -F arch=b64 -S rmdir -F auid=0 -k filedel_root
+-a always,exit -F arch=b64 -S unlink -F auid=0 -k filedel_root
+-a always,exit -F arch=b64 -S rename -F auid=0 -k filedel_root
 
 ## --- Network connections ---------------------------------------------------
 
 ## --- Tools: download, remote access, decode --------------------------------
 ## Dual-keyed: SigmaHQ's susp_c2_commands matches susp_activity literally.
 ## One rule, one record. Keep both keys.
--w /usr/bin/wget  -p x -k T1105_wget -k susp_activity
--w /usr/bin/curl  -p x -k T1105_curl -k susp_activity
--w /usr/bin/ssh   -p x -k T1021.004_ssh -k susp_activity
--w /usr/bin/socat -p x -k T1105_socat -k susp_activity
--w /bin/nc        -p x -k T1105_nc -k susp_activity
--w /usr/bin/ncat  -p x -k T1105_ncat -k susp_activity
--w /usr/sbin/stunnel -p x -k T1573.002_stunnel
--w /usr/bin/stunnel  -p x -k T1573.002_stunnel
+-w /usr/bin/wget  -p x -k wget -k susp_activity
+-w /usr/bin/curl  -p x -k curl -k susp_activity
+-w /usr/bin/ssh   -p x -k ssh -k susp_activity
+-w /usr/bin/socat -p x -k socat -k susp_activity
+-w /bin/nc        -p x -k nc -k susp_activity
+-w /usr/bin/ncat  -p x -k ncat -k susp_activity
+-w /usr/sbin/stunnel -p x -k stunnel
+-w /usr/bin/stunnel  -p x -k stunnel
 
 ## --- Power state -----------------------------------------------------------
--w /sbin/shutdown -p x -k T1529_power
--w /sbin/reboot   -p x -k T1529_power
+-w /sbin/shutdown -p x -k power
+-w /sbin/reboot   -p x -k power
 ## reboot(2) itself, whichever binary or symlink made the call.
--a always,exit -F arch=b64 -S reboot -k T1529_power
+-a always,exit -F arch=b64 -S reboot -k power
 
 ## --- Containers -------------------------------------------------------------
--w /usr/bin/docker  -p x -k T1610_docker
--w /var/run/docker.sock -p rwa -k T1610_docker_sock
+-w /usr/bin/docker  -p x -k docker
+-w /var/run/docker.sock -p rwa -k docker_sock
 
 ## --- Package managers -------------------------------------------------------
 

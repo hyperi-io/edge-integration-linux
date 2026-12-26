@@ -54,6 +54,13 @@
     fail_msg: "hyperi_audit_level must be one of low|medium|high (got '{{ hyperi_audit_level }}')"
     quiet: true
 
+- name: Check the ATT&CK label switch
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_attack_labels | string | lower in ['', 'true', 'false']
+    fail_msg: "hyperi_audit_attack_labels must be true, false or empty (got '{{ hyperi_audit_attack_labels }}')"
+    quiet: true
+
 - name: Check the deprecated profile override
   ansible.builtin.assert:
     that:

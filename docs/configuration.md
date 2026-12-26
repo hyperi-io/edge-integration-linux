@@ -20,11 +20,31 @@ The role checks every input before it touches the host, so a bad value fails the
 | `hyperi_audit_tls_client_cert` | empty | absolute path on the endpoint | The endpoint's certificate. Required for `mutual`. |
 | `hyperi_audit_tls_client_key` | empty | absolute path on the endpoint | The endpoint's private key. Required for `mutual`. |
 | `hyperi_audit_tls_permitted_peer` | empty | a certificate name, no spaces or quotes | The name the receiver's certificate must carry under `server` and `mutual`. Empty means the receiver address. Required when the receiver address is an IP. |
+| `hyperi_audit_attack_labels` | empty | `true`, `false`, empty | `true` starts each audit key with its MITRE ATT&CK technique id. Empty keeps what the host has, and a new host gets plain names ([ATT&CK labels](#attck-labels)). |
 | `hyperi_audit_port_audit` | `12201` | 1 to 65535 | Receiver port for the audit stream. |
 | `hyperi_audit_port_syslog` | `12205` | 1 to 65535 | Receiver port for the syslog stream. |
 | `hyperi_audit_start_services` | `true` | boolean | `false` writes the config and leaves services alone. The container harness uses it, because its containers run no init. |
 
 TLS file paths must be absolute with no quotes or whitespace, because they land inside rsyslog config.
+
+### ATT&CK labels
+
+A key names what a rule watches for, such as `root_tmp` for a program root ran from `/tmp`. With `hyperi_audit_attack_labels: true` it starts with the MITRE ATT&CK technique id where one maps: `T1059_root_tmp`.
+
+- Left empty, the role reads the rules already on the host. Keys with ids keep them, so an upgrade doesn't break a saved search. A host with none gets plain names.
+- `true` or `false` always wins. A changed key loads at the next reboot, because the rules are locked, so for a while the receiver gets both forms.
+- When MITRE retires an id the key keeps it, so a saved search still works. Some rules have a retired id and its replacement as two keys.
+- Some plain names differ from the text after the id, because two techniques share it:
+
+| With the id | Without |
+|---|---|
+| `T1098_account`, `T1136_account` | `account_files`, `account_tools` |
+| `T1003.007_process_vm`, `T1055_process_vm` | `process_vm_read`, `process_vm_write` |
+| `T1547_sysctl`, `T1685_sysctl` | `sysctl_config`, `sysctl_exec` |
+| `T1033_recon`, `T1046_recon`, `T1049_recon` | `recon_user`, `recon_scan`, `recon_network` |
+| `T1082_recon`, `T1135_recon`, `T1518.001_recon` | `recon_host`, `recon_shares`, `recon_security` |
+
+A rule with two techniques keeps the first one's name: `localuser`, `localgroup` and `sniff`.
 
 ### Deprecated variables
 
@@ -79,7 +99,7 @@ An overlay adds or removes rules for what the host does. Combine them freely wit
 
 | Overlay | Adds | Removes | Use it on |
 |---|---|---|---|
-| `webserver` | Every `execve` and `execveat` by a web server account, key `T1505.003_webshell`. Any exec from `/var/www`, `/srv/www`, `/srv/http` or `/usr/share/nginx/html`, key `T1505.003_webroot_exec` | `connect` logging for those accounts, which talk to their backends on every request | Hosts serving HTTP |
+| `webserver` | Every `execve` and `execveat` by a web server account, key `webshell`. Any exec from `/var/www`, `/srv/www`, `/srv/http` or `/usr/share/nginx/html`, key `webroot_exec` | `connect` logging for those accounts, which talk to their backends on every request | Hosts serving HTTP |
 | `edge` | nothing | Per-connection `connect` logging (`medium`, `high`) and per-socket logging (`high`) | Internet-facing hosts with a firewall or NIDS that logs flows |
 | `container-host` | nothing | The runtime's own namespace (`setns`, `unshare`, `pivot_root`), mount (old and new API) and `bpf` calls from `runc`, `crun`, `containerd`, `dockerd`, `conmon` and PID 1 | Docker, containerd or Podman hosts |
 

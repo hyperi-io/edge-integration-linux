@@ -53,12 +53,12 @@ Then deploy and check:
 
    Expect `enabled 2` in the output.
 
-6. Make an audited change. Writing to `/etc/cron.d` fires key `T1053.003_cron` at every level:
+6. Make an audited change. Writing to `/etc/cron.d` fires key `cron` at every level:
 
    ```sh
    ansible all -i environments/myhost -b -K -m shell -a "touch /etc/cron.d/hyperi-probe && rm /etc/cron.d/hyperi-probe"
    ```
 
-7. On the receiver, look for a record from the host carrying `key="T1053.003_cron"`. It arrives within a few seconds on the audit port.
+7. On the receiver, look for a record from the host carrying `key="cron"`, or `key="T1053.003_cron"` with [ATT&CK labels](configuration.md#attck-labels) on. It arrives within a few seconds on the audit port.
 
 The host is auditing and forwarding. Pick a different level or add overlays in [configuration](configuration.md), turn on TLS in [transport](transport.md), and roll out to more hosts with [deploying to a fleet](deploying-to-a-fleet.md).

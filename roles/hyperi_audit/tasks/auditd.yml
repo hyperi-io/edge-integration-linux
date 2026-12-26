@@ -122,6 +122,28 @@
     - "'webserver' in hyperi_audit_effective_use_cases"
     - hyperi_audit_webserver_uids | length == 0
 
+- name: Look for ATT&CK ids in the rules this host already has
+  ansible.builtin.command:
+    argv: [grep, -qE, '^-[aw] .* -k T[0-9]{4}(\.[0-9]{3})?_', /etc/audit/rules.d/hyperi-audit.rules]
+  register: hyperi_audit_labels_found
+  changed_when: false
+  # 2 is no such file.
+  failed_when: hyperi_audit_labels_found.rc not in [0, 1, 2]
+  check_mode: false
+
+- name: Record whether the keys have ATT&CK ids
+  ansible.builtin.set_fact:
+    hyperi_audit_labelled: >-
+      {{ hyperi_audit_labels_found.rc == 0 if hyperi_audit_attack_labels | string | length == 0
+         else hyperi_audit_attack_labels | bool }}
+
+- name: Say that the keys keep their ATT&CK ids
+  ansible.builtin.debug:
+    msg: >-
+      The audit rules on this host have MITRE ATT&CK ids in their keys, so they keep
+      them. Set hyperi_audit_attack_labels to true or false to choose.
+  when: hyperi_audit_labelled | bool and hyperi_audit_attack_labels | string | length == 0
+
 - name: Read the directories and syscall tables the ruleset depends on
   ansible.builtin.import_tasks: host_probe.yml
 

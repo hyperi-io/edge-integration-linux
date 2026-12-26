@@ -62,7 +62,7 @@ def test_first_deploy_locks_the_rules_and_restarts_rsyslog() -> None:
     # The role counts the rules the kernel holds, and warns when some are missing.
     assert "Kernel holds" in said
     assert "WARNING: Kernel holds" not in said
-    assert "key=T1059_root_tmp" in sudo("auditctl", "-l")
+    assert "key=root_tmp" in sudo("auditctl", "-l")
     after = pid("rsyslog"), pid("auditd")
     assert "0" not in after
     assert after[0] != before[0], "rsyslog did not restart"

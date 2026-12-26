@@ -47,7 +47,7 @@ The ruleset is forked from Florian Roth's (Neo23x0) "Best Practice Auditd Config
 
 Neo23x0 (Florian Roth) -> ACSC (ASD) OpenSCAP -> NIST -> DISA STIG -> alphagov/GDS -> US DoD -> SigmaHQ
 
-Keys carry MITRE ATT&CK technique ids where one maps. Rules marked `sigma:` in the template also let a SigmaHQ auditd rule fire where your pipeline runs SigmaHQ, and each is worth its cost without it. Their detection logic comes from SigmaHQ (https://github.com/SigmaHQ/sigma) under the Detection Rule License 1.1. The full changelog and the reasons behind individual rules are in [ruleset history](ruleset-history.md).
+A key can start with its MITRE ATT&CK technique id ([ATT&CK labels](configuration.md#attck-labels)). Rules marked `sigma:` in the template also let a SigmaHQ auditd rule fire where your pipeline runs SigmaHQ and [decodes a two-key rule's hex](ruleset-design-notes.md#keys-order-and-scoping), and each is worth its cost without it. Their detection logic comes from SigmaHQ (https://github.com/SigmaHQ/sigma) under the Detection Rule License 1.1. The full changelog and the reasons behind individual rules are in [ruleset history](ruleset-history.md).
 
 ## Using a rules file on its own
 
@@ -59,6 +59,8 @@ Each profile is published as a plain auditd rules file, for any x64 or arm64 hos
 | `medium` | https://github.com/hyperi-io/edge-integration-linux/blob/main/rules/hyperi-audit-medium.rules |
 | `high` | https://github.com/hyperi-io/edge-integration-linux/blob/main/rules/hyperi-audit-high.rules |
 | `internet` | https://github.com/hyperi-io/edge-integration-linux/blob/main/rules/hyperi-audit-internet.rules |
+
+The keys in these files have no ATT&CK ids. The same four files with ids are in https://github.com/hyperi-io/edge-integration-linux/tree/main/rules/attack-labels. Where a host's rules already have ids and something searches on them, use those.
 
 Copy one to `/etc/audit/rules.d/hyperi-audit.rules` and run `augenrules --load`. The last line, `-e 2`, locks the rules until the next reboot, so check first: `augenrules --load` prints each rule the kernel rejects, and `auditctl -l | wc -l` against the file's rule count shows how many loaded. Other files in `rules.d` load too, and one that sorts after `hyperi-audit.rules` can change its settings. `internet` is `medium` with the `edge` and `webserver` overlays, its webshell rules set for uid 33 (`www-data`) and 48 (`apache`).
 
@@ -87,16 +89,16 @@ The table gives the median cost of one `getppid` call, the cheapest syscall ther
 | `high`, before and now | 905 to 872 ns | 862 to 949 ns |
 | `internet`, before and now | 739 to 761 ns | 748 to 840 ns |
 
-Event volume matters more than the walk. Per-connection logging (`medium` and `high`, key `T1071_connect4`) is the largest source: at about 30K connects a second the backlog overflowed and over 100K events were lost, and with the `edge` overlay none were. `--backlog_wait_time 0` makes an overflow drop events rather than stall every process on the host.
+Event volume matters more than the walk. Per-connection logging (`medium` and `high`, key `connect4`) is the largest source: at about 30K connects a second the backlog overflowed and over 100K events were lost, and with the `edge` overlay none were. `--backlog_wait_time 0` makes an overflow drop events rather than stall every process on the host.
 
 ## Adding a rule
 
 Most mistakes here leave the ruleset loading cleanly while a detection goes quiet, so the kernel test is the check that counts.
 
 1. Check every syscall name is in the x86_64 or aarch64 table (`ausyscall aarch64 --dump`). The role drops the names a host lacks before writing the file, because `auditctl` drops a whole rule over one unknown name. So `-S unlink -S unlinkat` covers x64 and arm64 in one line.
-2. Key it `T<MITRE technique>_<what>`, such as `T1059_root_tmp`. Use a plain name, such as `audittools`, where no technique fits.
-3. Keep every existing key. Keys are the output contract: rename one and every search and alert on it goes blind.
-4. Where a SigmaHQ rule matches on a key name, put both keys on the rule (`-k T1071_connect4 -k network_connect_4`). Two keys cost nothing extra.
+2. Key it `T<MITRE technique>_<what>`, such as `T1059_root_tmp`. Use a plain name, such as `audittools`, where no technique fits. The role takes the id off unless labels are on, so where another key has the same `<what>` and means something else, give both a name of their own in `_PLAIN_KEYS` (`filter_plugins/hyperi_audit.py`).
+3. Keep every existing key. Keys are the output contract: rename one and every search and alert on it goes blind. When MITRE moves an id, leave the key alone. A second key hides both from a plain text search, because the kernel writes two keys as one hex string ([design notes](ruleset-design-notes.md#keys-order-and-scoping)).
+4. Where a SigmaHQ rule matches on a key name, put both keys on the rule (`-k T1071_connect4 -k network_connect_4`).
 5. Put a `never` rule above every `always` rule it is meant to silence.
 6. Watch a directory with the `wdir()` macro and add the path to `roles/hyperi_audit/vars/main.yml`. The render fails on a path missing from that list.
 7. Most selective field first. The kernel stops at the first field that fails.

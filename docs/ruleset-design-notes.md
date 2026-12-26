@@ -14,9 +14,11 @@ The skip is right per host because it reacts to the real kernel. Ubuntu 16.04 (a
 
 The exit filter is first-match-wins, and the excludes match on auid plus a path with no euid scoping. Below them, `sudo cat /tmp/x` goes unlogged: auid stays the login uid, so the exclude wins. Scoping the excludes by euid fails the other way: auid=unset (4294967295) is >=1000, so every daemon would be un-excluded and flood the backlog. The webserver overlay's rules sit above the excludes for the same reason, because www-data runs with auid=unset and a webshell's first moves are cat, ls and whoami.
 
-`T1548.001_priv_ctx_exec` MUST keep `-F auid!=unset`. Daemons have auid=unset and uid=0, so `auid!=uid` is true for every daemon execve.
+`priv_ctx_exec` MUST keep `-F auid!=unset`. Daemons have auid=unset and uid=0, so `auid!=uid` is true for every daemon execve.
 
-A rule may carry more than one `-k` (auditctl.8): one rule and one record, at no extra cost, searchable by either key. SigmaHQ's `network_service_scanning` matches `key='network_connect_4'` literally and `susp_c2_commands` matches `key='susp_activity'`, so those rules keep both keys. The tool watches (wget, curl, nmap and the rest) each log an EXECVE record with argv, which Sigma's `type: EXECVE` rules match, at a fraction of the cost of a general `-S execve`. None of this assumes SigmaHQ is in the pipeline: every rule earns its place on its own MITRE key.
+A rule may carry more than one `-k` (auditctl.8): one rule and one record, at no extra cost to the host. The kernel joins the keys with byte 0x01 and logs them as unquoted hex, so `-k connect4 -k network_connect_4` arrives as `key=636F6E6E65637434016E6574776F726B5F636F6E6E6563745F34`. `ausearch -k` finds either key, but a search or a Sigma rule at the receiver finds neither until its parser decodes the hex and splits it at 0x01.
+
+SigmaHQ's `network_service_scanning` matches `key='network_connect_4'` literally and `susp_c2_commands` matches `key='susp_activity'`, so those rules keep both keys. The tool watches (wget, curl, nmap and the rest) each log an EXECVE record with argv, which Sigma's `type: EXECVE` rules match, at a fraction of the cost of a general `-S execve`. None of this assumes SigmaHQ is in the pipeline: every rule earns its place on its own key.
 
 ## Why individual rules exist
 
