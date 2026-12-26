@@ -3,13 +3,14 @@ name = "hyperi-audit-harness"
 version = "0.0.0"
 description = "Docker test harness for the hyperi_audit Ansible role"
 requires-python = ">=3.14"
-dependencies = [
+
+[dependency-groups]
+# Used to run the tests and never shipped.
+dev = [
     "ansible-core>=2.22",
     "pytest>=9.2",
     "pyyaml>=6",
 ]
-
-[dependency-groups]
 lint = [
     "actionlint-py>=1.7.12.25",
     "ansible-lint>=26.11",
