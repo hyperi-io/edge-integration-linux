@@ -186,6 +186,50 @@ def test_the_old_rules_file_decides_only_without_the_current_one(
         harness.exec_in(name, f"rm -rf {old} {backup} {harness.RULES_PATH}")
 
 
+def test_rhel_6_stops_the_run_before_it_changes_anything(
+    representative: tuple[Mapping, str],
+) -> None:
+    distro, name = representative
+    ours = f"{harness.RULES_PATH} {harness.FORWARDER_PATH}"
+    release = "CentOS release 6.10 (Final)"
+    script = f"""rm -f {ours}
+    cp -L /etc/os-release /tmp/os-release && rm /etc/os-release
+    printf 'ID="centos"\\nNAME="CentOS"\\nVERSION_ID="6.10"\\n' > /etc/os-release
+    echo '{release}' > /etc/redhat-release && echo '{release}' > /etc/centos-release"""
+    assert harness.exec_in(name, script).returncode == 0
+    try:
+        ran = harness.converge(distro, check=False)
+        assert ran.returncode != 0
+        said = " ".join(ran.stdout.split())
+        assert "7 and later, and this host runs CentOS 6.10" in said, said[-3000:]
+        assert ran.stdout.count("TASK [hyperi_audit : ") == 1
+        assert not harness.exec_in(name, f"ls {ours}").stdout
+    finally:
+        undo = "mv /tmp/os-release /etc/os-release"
+        harness.exec_in(name, f"{undo} && rm /etc/redhat-release /etc/centos-release")
+
+
+def test_an_old_rsyslog_stops_the_run_before_any_config(
+    representative: tuple[Mapping, str],
+) -> None:
+    distro, name = representative
+    ours = f"{harness.RULES_PATH} {harness.FORWARDER_PATH}"
+    # Both PATH and sudo's secure_path have this ahead of the real one here.
+    stub = "/usr/local/sbin/rsyslogd"
+    script = f"""rm -f {ours}
+    printf '#!/bin/sh\\necho rsyslogd 6.6.0, compiled with:\\n' > {stub}
+    chmod +x {stub}"""
+    assert harness.exec_in(name, script).returncode == 0
+    try:
+        ran = harness.converge(distro, check=False)
+        assert ran.returncode != 0
+        said = " ".join(ran.stdout.split())
+        assert "7 or later, and this host has 6.6.0" in said, said[-3000:]
+        assert not harness.exec_in(name, f"ls {ours}").stdout
+    finally:
+        harness.exec_in(name, f"rm {stub}")
+
+
 def test_legacy_variable_still_names_the_receiver(
     representative: tuple[Mapping, str],
 ) -> None:

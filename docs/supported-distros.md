@@ -1,6 +1,6 @@
 # Supported distributions
 
-The role supports current Linux releases and end-of-life ones back to RHEL and CentOS 6. Unpatched, long-lived hosts are the ones that most need auditing, so reaching them is deliberate.
+The role supports current Linux releases and end-of-life ones back to RHEL and CentOS 7. Unpatched, long-lived hosts are the ones that most need auditing, so reaching them is deliberate.
 
 [`test/matrix.yml`](../test/matrix.yml) is the source of truth, and this table is its prose view. The harness uses no licensed images: Rocky, Alma and Oracle Linux stand in for RHEL, and openSUSE Leap for SLES.
 
@@ -15,7 +15,6 @@ The role supports current Linux releases and end-of-life ones back to RHEL and C
 | openSUSE Leap 15.6 | current | `opensuse/leap:15.6` | Ended upstream and kept to stand in for SLES 15. Its `python3` is 3.6, so the harness points Ansible at `python3.11`. |
 | RHEL and CentOS 7 | end of life | `oraclelinux:7` | |
 | Ubuntu 20.04, 18.04 | end of life | `ubuntu:20.04`, `ubuntu:18.04` | |
-| RHEL and CentOS 6 | end of life | `oraclelinux:6` | No arm64 image. rsyslog 5, so the legacy template and no RELP. |
 
 The end-of-life bucket is best effort. Its hosts ship a `python3` older than current `ansible-core` drives, so CI converges them with the same pinned `ansible==5.10` you deploy them with ([deploying to legacy targets](deploying-to-legacy-targets.md)). A failure there doesn't block a merge.
 
@@ -25,6 +24,8 @@ Gaps in the matrix, which are not statements of non-support:
 - Licensed RHEL, SLES and Ubuntu Pro images are never used.
 - The harness runs no kernel. Rule loading and detections are tested on Ubuntu in CI, and rule order on Debian 13, Ubuntu 24.04 and Rocky 9 in the lab ([test/README.md](../test/README.md)).
 
-Where an old release needs an old tool, such as `ansible==5.10` on the control node for el6, the pin stays. A newer version will not install on that release, or will not reach it, so upgrading the pin breaks every host on it. Moving the support floor is a separate decision, and it does not license upgrading the pins of a release still in range.
+Where an old release needs an old tool, such as `ansible==5.10` on the control node for el7, the pin stays. Current `ansible-core` can't reach that release, so dropping the pin breaks every host on it. Moving the support floor is a separate decision, and it doesn't license upgrading the pins of a release still in range.
 
-RHEL and CentOS 5 are not supported. el5 never deployed without hand-built Python RPMs, an old Ansible and per-host SSH cipher changes, and no safe or maintained container image of it exists. el6 is the floor.
+## RHEL and CentOS 6
+
+The role doesn't support RHEL and CentOS 6. The floor is el7 ([ADR 0004](decisions/0004-drop-rhel-6.md)). The role stops there with `this role supports RHEL and CentOS 7 and later`, before it changes anything. Current Ansible fails earlier, on the host's Python. A host an earlier release set up keeps auditing and forwarding as it is, with no new rules or fixes. Move it to a supported release, or remove the role's work with [the uninstall page of the last release that supported them](https://github.com/hyperi-io/edge-integration-linux/blob/v4.0.12/docs/uninstall.md), which has the el6 steps.

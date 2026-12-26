@@ -2,6 +2,17 @@
 # Inputs land in rsyslog config and auditd rules, so anything that could break
 # out of a quoted value fails here.
 
+- name: Stop on RHEL 6 and its rebuilds
+  ansible.builtin.assert:
+    that:
+      - >-
+        ansible_facts['distribution'] not in ['RedHat', 'CentOS', 'OracleLinux', 'Scientific']
+        or ansible_facts['distribution_major_version'] is version('7', '>=')
+    fail_msg: >-
+      this role supports RHEL and CentOS 7 and later, and this host runs
+      {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+    quiet: true
+
 - name: Resolve the deprecated profile override into a level and overlays
   ansible.builtin.set_fact:
     hyperi_audit_effective_level: >-

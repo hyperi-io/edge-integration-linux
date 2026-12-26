@@ -83,13 +83,11 @@ What changes from host to host:
 
 | Host | Gets | Because |
 |---|---|---|
-| rsyslog below 7 (el6) | A legacy template in the old directive syntax, and no RELP | RainerScript and a usable librelp arrived in rsyslog 7 |
 | audit below 2.8 or 2.6 | `log_format = RAW`, `flush = incremental` | Older auditd will not start on the newer values |
-| No rsyslog work directory set (SUSE, el6) | `/var/lib/rsyslog` as the work directory | The disk queues need one |
+| No rsyslog work directory set (SUSE) | `/var/lib/rsyslog` as the work directory | The disk queues need one |
 | Debian and Ubuntu | `log_group = adm` | rsyslog runs as `syslog` in group `adm` and must read `audit.log` |
 | SELinux enabled | A policy module letting rsyslog read the audit log, port labels for the receiver ports, and the policy's own label on `/var/lib/rsyslog` where the role set it | By default `syslogd_t` can't read the log or use the ports, and a directory Ansible makes has a label it can't write |
 | `-a task,never` in `audit.rules` (SUSE and Amazon Linux 2023 ship it) | That line removed | With it loaded the kernel audits no syscall, so no rule fires |
-| el6 | `USE_AUGENRULES="yes"` | Its init script otherwise ignores `rules.d` |
 | audit 4 (`audit-rules.service`) | A drop-in that skips the unit's rule load on a locked kernel | SUSE 16's auditd stays stopped when that load fails |
 | Kernel locked by `-e 2` | `auditd.conf` changes at restart, new rules at the next reboot | The kernel rejects rule changes until reboot |
 

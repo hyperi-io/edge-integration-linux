@@ -16,7 +16,6 @@ import harness
 
 @pytest.mark.parametrize("distro", harness.DISTROS, ids=lambda d: d["id"])
 def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
-    harness.skip_if_foreign_arch(distro)
     marker = harness.marker(distro)
     try:
         harness.bake(distro)
@@ -46,11 +45,11 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         assert rules.rstrip().endswith("-e 2")
         forwarder = harness.read_file(name, harness.FORWARDER_PATH)
         assert harness.RECEIVER_ADDRESS in forwarder
-        assert 'port="12201"' in forwarder or ":12201" in forwarder
+        assert 'port="12201"' in forwarder
         # The rest of the matrix sets its own, and keeps it.
-        unset = distro["family"] == "suse" or distro["id"] == "oraclelinux-6"
+        unset = distro["family"] == "suse"
         assert ("workdirectory" in forwarder.lower()) is unset
-        if unset and distro["family"] == "suse":
+        if unset:
             made = harness.exec_in(name, "stat -c '%U %a' /var/lib/rsyslog").stdout
             assert made == "root 700\n"
 
