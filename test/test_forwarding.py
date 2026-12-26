@@ -91,8 +91,12 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
-        policy = harness.exec_in(name, _SELINUX_POLICY[distro["id"]])
+        install = _SELINUX_POLICY[distro["id"]]
+        policy = harness.exec_in(name, f"{install} || {{ sleep 10; {install}; }}")
         assert policy.returncode == 0, policy.stderr
+        # A directory the host already has keeps its owner and mode.
+        own = "mkdir -p /var/lib/rsyslog && cd /var/lib/rsyslog && chown 65534 ."
+        harness.exec_in(name, f"{own} && chmod 750 .")
         # An extra var wins over what the role reads from the container.
         unknown = {
             "hyperi_audit_selinux_enabled": True,
@@ -126,6 +130,8 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
         listed = "semanage port -l | sed -n 's/^syslogd_port_t *tcp *//p'"
         ports = harness.exec_in(name, listed).stdout.strip().split(", ")
         assert {"12201", "12205"} <= set(ports)
+        kept = harness.exec_in(name, "stat -c '%u %a' /var/lib/rsyslog").stdout
+        assert kept == "65534 750\n"
     finally:
         harness.teardown_uut(distro)
 

@@ -178,6 +178,8 @@ def test_rulesets_without_path_rules_need_nothing(text: str) -> None:
         ("rsyslog.conf", "#$WorkDirectory /data", False),
         ("rsyslog.conf", "  # $WorkDirectory /data", False),
         ("rsyslog.conf", '/* global(workDirectory="/data") */', False),
+        ("rsyslog.conf", '/* a site */ global(workDirectory="/data")', True),
+        ("rsyslog.conf", '/** x **/ a /* global(workDirectory="/data") */', False),
         ("rsyslog.conf", 'input(file="/a") global(workDirectory="/data")', True),
         ("rsyslog.conf", 'global(myWorkDirectory="/data")', False),
         ("rsyslog.conf", "$WorkDirectoryMax /data", False),

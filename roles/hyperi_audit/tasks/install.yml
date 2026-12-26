@@ -97,7 +97,7 @@
   block:
     - name: Install the SELinux policy compiler and loader
       ansible.builtin.package:
-        name: [checkpolicy, policycoreutils]
+        name: "{{ ['checkpolicy', 'policycoreutils'] + (['semodule-utils'] if ansible_facts['os_family'] == 'Debian' else []) }}"
         state: present
       register: hyperi_audit_selinux_tools
       retries: 6
@@ -114,5 +114,4 @@
         - policycoreutils-python-utils
         - policycoreutils-python
         - libselinux-python
-        - semodule-utils
       failed_when: false

@@ -4,7 +4,7 @@ Issues and pull requests are welcome at https://github.com/hyperi-io/edge-integr
 
 ## Reporting a problem
 
-Open an issue with the distro and release of the host, the `rsyslogd -v` and `auditctl -v` versions, the variables you set, and the failing task's output. For a ruleset problem, add the key involved and what you ran to trigger it.
+Open an issue with the distro and release of the host, the `rsyslogd -v` and `ausearch -v` versions, the variables you set, and the failing task's output. For a ruleset problem, add the key involved and what you ran to trigger it.
 
 ## Sending a change
 
@@ -48,6 +48,7 @@ test/.venv/bin/ansible-lint
 (cd test && .venv/bin/ruff format --check . ../roles/hyperi_audit/filter_plugins)
 (cd test && .venv/bin/ruff check . ../roles/hyperi_audit/filter_plugins)
 (cd test && .venv/bin/ty check . ../roles/hyperi_audit/filter_plugins)
+(cd test && .venv/bin/pytest test_reference.py test_filters.py test_attack.py)
 test/.venv/bin/shellcheck build-tarball.sh test/run.sh test/lab/*.sh
 test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile
 test/.venv/bin/actionlint

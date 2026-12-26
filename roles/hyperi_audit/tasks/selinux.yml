@@ -73,6 +73,7 @@
           ansible.builtin.command:
             argv: [semodule, -i, "{{ hyperi_audit_selinux_build.path }}/rsyslog_read_audit_logs.pp"]
           changed_when: true
+          notify: hyperi_audit restart
 
         - name: Create the role's state directory
           ansible.builtin.file:
@@ -82,7 +83,8 @@
             group: root
             mode: "0700"
 
-        # The rsyslog fingerprint has this file, so a new policy restarts rsyslog.
+        # The rsyslog fingerprint has this file, so a run that stops before the
+        # restart leaves it to the next one.
         - name: Record the policy source just loaded
           ansible.builtin.copy:
             content: "{{ hyperi_audit_selinux_te }}"
