@@ -4,7 +4,10 @@
 # BASE comes from matrix.yml.
 ARG BASE
 FROM ${BASE}
-RUN . /etc/os-release \
+# Leap 15.6 asks download.opensuse.org, which can redirect to a mirror that stalls
+# for a minute a package. Leap 16 already uses openSUSE's CDN.
+RUN sed -i 's|http://download.opensuse.org|https://cdn.opensuse.org|' /etc/zypp/repos.d/*.repo \
+ && . /etc/os-release \
  && case "${VERSION_ID}" in 15.*) python=python311 ;; *) python=python3 ;; esac \
  && zypper --non-interactive --gpg-auto-import-keys refresh \
  && zypper --non-interactive install "${python}" sudo procps rsyslog audit util-linux-systemd \
