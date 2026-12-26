@@ -12,7 +12,7 @@ Any local user picks the tag and text of what they log. A line in the syslog str
 
 A local user can also connect to the receiver and send any line (audit records included). To stop those connections use `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual`, have every listener on the receiver reject a client without a certificate, and keep ordinary users from reading the key. Keep the audit and syslog ports different too. On one port a syslog line tagged `auditd` looks like an audit record.
 
-A control character in a tag goes out as a space, or as an escape such as `#012` from newer rsyslog releases. rsyslog escapes one in the message as it arrives, unless the host's own config turns that off with `$EscapeControlCharactersOnReceive` or `parser.escapeControlCharactersOnReceive`. The role doesn't look for either. Leave both on, or a newline in a message can start a second line at the receiver.
+A control character in a tag goes out as a space or as an escape such as `#012`, depending on the rsyslog version. rsyslog escapes one in the message as it arrives, unless the host's own config turns that off with `$EscapeControlCharactersOnReceive` or `parser.escapeControlCharactersOnReceive`. The role doesn't look for either. Leave both on, or a newline in a message can start a second line at the receiver.
 
 ## The role adds rules, and its control lines govern the host
 
@@ -37,6 +37,8 @@ While auditd restarts, the kernel holds records in its backlog, and a busy host 
 | Edits nine values in `/etc/audit/auditd.conf` in place | No backup is kept. Capture the stock file first if you may want it back. |
 | Sets `log_group = adm` on Debian and Ubuntu | Every member of `adm` can read `audit.log`. Elsewhere it stays `root`. |
 | Writes the rules file `0640` and the rsyslog drop-in `0644`, both owned by root | The drop-in names the receiver and the certificate paths, never key material. |
+| Sets rsyslog's work directory to `/var/lib/rsyslog` where the host sets none | Your own queues and `imfile` inputs use it too. It holds unsent audit records, and the role creates it `0700` for root. |
+| Runs `/usr/sbin/rsyslog-service-prepare` on SUSE where rsyslog has never started | The rsyslog package's own script. It makes a file SUSE's `rsyslog.conf` includes. |
 | Loads the SELinux module `rsyslog_read_audit_logs` | It grants `syslogd_t` read access to the audit log, and nothing more. |
 | Lifts `RefuseManualStop` for the auditd restart | Through a drop-in under `/run`, removed when the restart ends and gone at reboot. The packaged unit file is not edited. |
 

@@ -4,7 +4,7 @@
 #             Leap/Ubuntu/Debian/Amazon Linux; no RHEL/SLES/Pro/ESM/TuxCare)
 #   platform: pin (e.g. linux/amd64) -> host-adaptive; amd64-only images are
 #             SKIPPED on an arm64 host and run natively on an x64 host
-#   eol:      informational; EOL targets are best-effort (backlog if hard)
+#   eol:      runs in the best-effort CI job with the pinned legacy Ansible
 receiver_image: hyperi-audit-test-receiver:latest
 network: hyperi-audit-net
 

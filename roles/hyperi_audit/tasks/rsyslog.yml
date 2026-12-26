@@ -23,8 +23,8 @@
       ^\s*(\$IncludeConfig\s+/etc/rsyslog\.d/(\*(\.conf)?)?\s*$|include\(.*file="/etc/rsyslog\.d/\*(\.conf)?")
 
 # SUSE and el6 set no work directory, and rsyslog 8.2608 forwards nothing without
-# one. find lists the loaded files that set it. rsyslog below 7 reads them in
-# order, so there depth 0 takes rsyslog.conf alone.
+# one. rsyslog below 7 applies the setting in file order, so one in a file after
+# the forwarder is too late, and depth 0 takes rsyslog.conf alone there.
 - name: Look for a work directory in the host's rsyslog config
   ansible.builtin.command:
     argv:

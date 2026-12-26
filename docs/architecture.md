@@ -85,6 +85,7 @@ What changes from host to host:
 |---|---|---|
 | rsyslog below 7 (el6) | A legacy template in the old directive syntax, and no RELP | RainerScript and a usable librelp arrived in rsyslog 7 |
 | audit below 2.8 or 2.6 | `log_format = RAW`, `flush = incremental` | Older auditd will not start on the newer values |
+| No rsyslog work directory set (SUSE, el6) | `/var/lib/rsyslog` as the work directory | The disk queues need one |
 | Debian and Ubuntu | `log_group = adm` | rsyslog runs as `syslog` in group `adm` and must read `audit.log` |
 | SELinux enabled | A policy module letting rsyslog read the audit log, and port labels for the receiver ports | `syslogd_t` can do neither by default |
 | el6 | `USE_AUGENRULES="yes"` | Its init script otherwise ignores `rules.d` |

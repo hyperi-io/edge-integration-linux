@@ -2,7 +2,8 @@
 
 The role converges, the rsyslog config parses, and a seeded audit.log marker
 reaches the receiver exactly once. Distros run one at a time, so the shared
-receiver log stays unambiguous.
+receiver log stays unambiguous. On Leap 16.1 a work directory the host sets has
+to exist, and is kept.
 """
 
 from collections.abc import Mapping
