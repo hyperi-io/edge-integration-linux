@@ -9,3 +9,5 @@
 /.hadolint.yaml  export-ignore
 /renovate.json   export-ignore
 /test            export-ignore
+# Copied unchanged from hyperi-agent's attack folder.
+/test/attack/** linguist-vendored
