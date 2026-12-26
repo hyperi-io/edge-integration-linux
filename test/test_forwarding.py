@@ -27,6 +27,9 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
             old = "-w /x -p wa -k T1059_old"
             harness.exec_in(name, f"echo '{old}' > {harness.RULES_PATH}")
         harness.converge(distro)
+        # EL 10's image has neither until the role runs.
+        loader = harness.exec_in(name, "command -v augenrules && command -v auditctl")
+        assert loader.returncode == 0
 
         rules = harness.read_file(name, harness.RULES_PATH)
         state, key = ("on", "T1059_root_tmp") if labelled else ("off", "root_tmp")
