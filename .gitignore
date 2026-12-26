@@ -8,6 +8,9 @@
 # in build-tarball.sh, which must also exclude it.
 .ansible/
 
+# The release workflow's tools
+node_modules/
+
 # Python
 __pycache__/
 *.py[cod]
