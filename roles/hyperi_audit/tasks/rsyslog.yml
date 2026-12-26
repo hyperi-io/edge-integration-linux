@@ -23,18 +23,58 @@
     hyperi_audit_include_re: >-
       ^\s*(\$IncludeConfig\s+/etc/rsyslog\.d/(\*(\.conf)?)?\s*$|include\(.*file="/etc/rsyslog\.d/\*(\.conf)?")
 
-- name: Check whether rsyslog.conf sets a legacy work directory
+# SUSE and el6 set no work directory, and rsyslog 8.2608 forwards nothing without
+# one. rsyslog below 7 applies the setting in file order, so one in a file after
+# the forwarder is too late, and depth 0 takes rsyslog.conf alone there.
+- name: Look for a work directory in the host's rsyslog config
   ansible.builtin.command:
-    argv: [grep, -Eq, '^\s*\$WorkDirectory', /etc/rsyslog.conf]
+    argv:
+      - find
+      - -L
+      - /etc/rsyslog.conf
+      - /etc/rsyslog.d
+      - -maxdepth
+      - "{{ 0 if hyperi_audit_rsyslog_legacy | bool else 1 }}"
+      - -type
+      - f
+      - -name
+      - "[!.]*.conf"
+      - "!"
+      - -name
+      - 99-hyperi-rsyslog.conf
+      - -exec
+      - grep
+      - -Eqi
+      - '^(([^#"]|"[^"]*")*[[:space:](,])?\$?workDirectory[[:space:]=]'
+      - "{}"
+      - ;
+      - -print
   register: hyperi_audit_workdir
   changed_when: false
   check_mode: false
-  failed_when: hyperi_audit_workdir.rc > 1
-  when: hyperi_audit_rsyslog_legacy | bool
 
 - name: Record whether the work directory is set
   ansible.builtin.set_fact:
-    hyperi_audit_rsyslog_workdir_set: "{{ (hyperi_audit_workdir.rc | default(1)) == 0 }}"
+    hyperi_audit_rsyslog_workdir_set: "{{ hyperi_audit_workdir.stdout | length > 0 }}"
+
+# An existing one keeps its owner and mode, which a host that runs rsyslog as
+# another account relies on.
+- name: Check whether the forwarder's work directory exists
+  ansible.builtin.stat:
+    path: /var/lib/rsyslog
+  register: hyperi_audit_workdir_default
+
+- name: Create the work directory the forwarder names
+  ansible.builtin.file:
+    path: /var/lib/rsyslog
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when:
+    - not hyperi_audit_rsyslog_workdir_set | bool
+    - not hyperi_audit_workdir_default.stat.exists
+  notify: hyperi_audit restart
 
 - name: Include rsyslog.d from rsyslog.conf
   ansible.builtin.lineinfile:
@@ -54,8 +94,18 @@
     mode: "0644"
   notify: hyperi_audit restart
 
+# SUSE's rsyslog.conf includes a file the unit's ExecStartPre makes. Until the
+# service has started once it is missing, and rsyslog 8.2608 calls that an error.
+- name: Make the file SUSE's rsyslog.conf includes
+  ansible.builtin.command:
+    argv: [/usr/sbin/rsyslog-service-prepare]
+    creates: /run/rsyslog/additional-log-sockets.conf
+    removes: /usr/sbin/rsyslog-service-prepare
+  register: hyperi_audit_rsyslog_prepared
+
 # rsyslogd -N1 parses the whole config without starting the daemon. It exits
-# non-zero on some warnings, so only an error line fails the run.
+# non-zero on some warnings, so only an error line fails the run, or a work
+# directory it can't open and ignores. --check doesn't make SUSE's file above.
 - name: Check the rsyslog config parses
   ansible.builtin.command:
     argv: [rsyslogd, -N1]
@@ -64,4 +114,5 @@
   check_mode: false
   failed_when: >-
     hyperi_audit_rsyslog_check.rc != 0
-    and (hyperi_audit_rsyslog_check.stdout ~ hyperi_audit_rsyslog_check.stderr) is search('(?i)error')
+    and (hyperi_audit_rsyslog_check.stdout ~ hyperi_audit_rsyslog_check.stderr) is search('(?i)error|can not be accessed|no working or state file directory')
+  when: not (ansible_check_mode and hyperi_audit_rsyslog_prepared is changed)

@@ -11,7 +11,8 @@ The role supports current Linux releases and end-of-life ones back to RHEL and C
 | Rocky 9, 10 | current | `rockylinux/rockylinux:9`, `:10` | |
 | AlmaLinux 9 | current | `almalinux:9` | |
 | Amazon Linux 2023 | current | `amazonlinux:2023` | |
-| openSUSE Leap 15.6 | current | `opensuse/leap:15.6` | Its `python3` is 3.6, so the harness points Ansible at `python3.11`. |
+| openSUSE Leap 16.1 | current | `opensuse/leap:16.1` | |
+| openSUSE Leap 15.6 | current | `opensuse/leap:15.6` | Ended upstream and kept to stand in for SLES 15. Its `python3` is 3.6, so the harness points Ansible at `python3.11`. |
 | RHEL and CentOS 7 | end of life | `oraclelinux:7` | |
 | Ubuntu 20.04, 18.04 | end of life | `ubuntu:20.04`, `ubuntu:18.04` | |
 | RHEL and CentOS 6 | end of life | `oraclelinux:6` | No arm64 image. rsyslog 5, so the legacy template and no RELP. |

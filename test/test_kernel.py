@@ -47,78 +47,78 @@ CONNECT = (
 # the login user with a login uid set.
 DETECTIONS = [
     (
-        "T1543.002_systemd",
+        "systemd",
         "low medium high",
         "",
         "sudo touch /etc/systemd/system/hyperi-probe.service",
     ),
-    ("T1053.003_cron", "low medium high", "", "sudo touch /etc/cron.d/hyperi-probe"),
-    ("T1037.004_rclocal", "low medium high", "", "sudo touch /etc/rc.local"),
-    ("T1087.001_shadow", "low medium high", "", "sudo head -c1 /etc/shadow"),
+    ("cron", "low medium high", "", "sudo touch /etc/cron.d/hyperi-probe"),
+    ("rclocal", "low medium high", "", "sudo touch /etc/rc.local"),
+    ("shadow", "low medium high", "", "sudo head -c1 /etc/shadow"),
     (
-        "T1059_devshm_exec",
+        "devshm_exec",
         "low medium high",
         "",
         "cp /usr/bin/true /dev/shm/hp; /dev/shm/hp; rm -f /dev/shm/hp",
     ),
     (
-        "T1070.006_time",
+        "time",
         "medium high",
         "low",
         "touch -d 2001-01-01 /tmp/hyperi-probe-time",
     ),
     (
-        "T1055.008_ptrace",
+        "ptrace",
         "medium high",
         "low",
         "python3 -c 'import ctypes; ctypes.CDLL(None).ptrace(0, 0, 0, 0)'",
     ),
-    ("T1071_connect4", "medium high", "low", CONNECT),
+    ("connect4", "medium high", "low", CONNECT),
     (
-        "T1011_socket",
+        "socket",
         "high",
         "low medium",
         "python3 -c 'import socket; socket.socket()'",
     ),
-    ("T1548.001_priv_ctx_exec", "high", "low medium", "sudo /usr/bin/id"),
+    ("priv_ctx_exec", "high", "low medium", "sudo /usr/bin/id"),
     (
-        "T1548.001_setuid_set",
+        "setuid_set",
         "low medium high",
         "",
         "python3 -c 'import os, tempfile; f = tempfile.mkstemp()[1]; "
         "os.chmod(f, 0o4755); os.remove(f)'",
     ),
     (
-        "T1078_mount",
+        "mount",
         "low medium high",
         "",
         'd=$(mktemp -d); sudo mount -t tmpfs hp "$d"; sudo umount "$d"; rmdir "$d"',
     ),
     (
-        "T1556_pam",
+        "pam",
         "low medium high",
         "",
         "sudo touch /etc/pam.d/hyperi-probe; sudo rm -f /etc/pam.d/hyperi-probe",
     ),
-    ("T1068_chroot", "medium high", "low", "sudo chroot / /usr/bin/true"),
-    ("T1611_namespace", "medium high", "low", "sudo unshare --mount /usr/bin/true"),
+    ("chroot", "medium high", "low", "sudo chroot / /usr/bin/true"),
+    ("namespace", "medium high", "low", "sudo unshare --mount /usr/bin/true"),
     (
-        "T1542.003_boot",
+        "boot",
         "medium high",
         "low",
         "sudo touch /boot/hyperi-probe; sudo rm -f /boot/hyperi-probe",
     ),
-    ("T1685_sysctl", "medium high", "low", "sudo sysctl -n kernel.ostype"),
-    ("T1546.004_shellprofile", "high", "low medium", "touch ~/.profile"),
+    ("sysctl_exec", "medium high", "low", "sudo sysctl -n kernel.ostype"),
+    ("shellprofile", "high", "low medium", "touch ~/.profile"),
     (
-        "T1098.004_ssh_keys",
+        "ssh_keys",
         "medium high",
         "low",
         "mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys",
     ),
     # python3 is a symlink on every target, so this proves the role resolved it.
-    ("T1059.006_python", "high", "low medium", "python3 -c 0"),
-    ("T1059_session_exec", "high", "low medium", "/usr/bin/basename x"),
+    ("python", "high", "low medium", "python3 -c 0"),
+    ("session_exec", "high", "low medium", "/usr/bin/basename x"),
 ]
 
 PATH_FIELD = re.compile(r"(?:^-w |-F (?:path|dir|exe)=)(\S+)")
@@ -129,9 +129,16 @@ def sudo(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return harness.run(["sudo", *args], check=check, timeout=120)
 
 
-def render(level: str, use_cases: list[str], out: Path) -> None:
+def render(
+    level: str, use_cases: list[str], out: Path, *, labels: bool = False
+) -> None:
     """Render the ruleset for one level and overlay set."""
-    variables = {"out": str(out), "level": level, "use_cases": use_cases}
+    variables = {
+        "out": str(out),
+        "level": level,
+        "use_cases": use_cases,
+        "labels": labels,
+    }
     harness.run(
         [
             "ansible-playbook",
@@ -195,7 +202,8 @@ def workdir() -> Iterator[Path]:
 )
 def test_every_rule_loads(level: str, use_cases: list[str], workdir: Path) -> None:
     path = workdir / f"{level}-{'-'.join(use_cases)}.rules"
-    render(level, use_cases, path)
+    # The longer keys. test_reference_file_loads and test_detection load the plain.
+    render(level, use_cases, path, labels=True)
     sudo("auditctl", "-D")
     unexplained = []
     for rule in rules(path):
@@ -231,7 +239,8 @@ def test_reference_file_loads(profile: str) -> None:
 
 def events(key: str) -> int:
     """Return how many events the audit log holds for a key."""
-    out = sudo("ausearch", "--input-logs", "-k", key, "--raw", check=False).stdout
+    # -w matches the whole key, as "socket" is part of "raw_socket".
+    out = sudo("ausearch", "--input-logs", "-w", "-k", key, "--raw", check=False).stdout
     return sum(1 for line in out.splitlines() if line.startswith("type=SYSCALL"))
 
 
@@ -247,14 +256,17 @@ def settle() -> None:
 
     The marker joins the same queue, so once it is in the log, so is the rest.
     """
-    marker = f"hyperi_settle_{time.monotonic_ns()}"
-    sudo("auditctl", "-m", marker, check=False)
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        log = sudo("grep", "-q", marker, "/var/log/audit/audit.log", check=False)
-        if log.returncode == 0:
-            return
-        time.sleep(0.2)
+    # A full backlog drops a marker, and a rotation moves it to another file.
+    for _ in range(3):
+        marker = f"hyperi_settle_{time.monotonic_ns()}"
+        sudo("auditctl", "-m", marker)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            log = sudo("grep", "-q", marker, "/var/log/audit/audit.log", check=False)
+            if log.returncode == 0:
+                return
+            time.sleep(0.2)
+    pytest.fail("none of three markers reached the audit log in 30 s")
 
 
 def fires(key: str, script: str) -> tuple[bool, int]:
@@ -288,7 +300,8 @@ def test_detection(
     result, dropped = fires(key, script)
     if level in on.split():
         loaded = sudo("auditctl", "-l", check=False).stdout
-        mine = [x for x in loaded.splitlines() if key in x]
+        named = re.compile(rf"(?:-k |key=){re.escape(key)}(?=\s|$)")
+        mine = [line for line in loaded.splitlines() if named.search(line)]
         assert result, (
             f"{key} did not fire at {level}, {dropped} events lost. Loaded: {mine}"
         )

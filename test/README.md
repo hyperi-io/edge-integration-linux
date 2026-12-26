@@ -19,18 +19,20 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 
 | File | Checks |
 |---|---|
-| `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. Each current distro and Ubuntu 20.04 then runs the TLS check on its own `/usr/bin/python3`. All shared cases give the right records, two scans reach the receiver and a program another account can write is rejected. Off EL a forged record doesn't reach the receiver. |
+| `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. The forwarder sets a work directory on SUSE and el6 alone. On Leap 16.1 a work directory the host sets has to exist, and is kept. `test_filters.py` runs the command that looks for one. On Rocky 9 and Leap 16.1 the SELinux policy builds and loads, and both ports are labelled. Each current distro and Ubuntu 20.04 then runs the TLS check on its own `/usr/bin/python3`. All shared cases give the right records, two scans reach the receiver and a program another account can write is rejected. Off EL a forged record doesn't reach the receiver. |
 | `test_compliance.py` | On one current distro: the TLS check is off by default and a site's own `/etc/hyperi-tls` stays, `--check` reaches the end, a site profile installs, a wrong one fails the deploy and leaves the one before, and turning the check off removes it, part-installed or whole. |
 | `test_tls_judge.py`, `test_tls_check.py` | The TLS judge and reader as plain functions, with no container. |
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and each bad input in `INVALID` fails with the right message. |
-| `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, how the rules are fitted to the host's system calls and programs, and which rules a host can't hold. |
+| `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, how the rules are fitted to the host's system calls and programs, which rules a host can't hold, and each key's name. `audit-keys.txt` has every key a release has used, and one that goes missing fails. |
+| `test_attack.py` | No container: each ATT&CK id in the template is current, or retired with a successor. It lists the retired ones. To update `attack/`, copy the folder unchanged from [hyperi-agent](https://github.com/hyperi-io/hyperi-agent/tree/main/attack). |
 | `test_transports.py` | On Debian 13, Ubuntu 24.04 and Rocky 9: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. `relp` is also delivered through the receiver's `imrelp` listener. |
 
-The harness does not cover five things, and a passing run says nothing about them:
+The harness doesn't cover six things, and a passing run says nothing about them:
 
 - No rule is loaded, so nothing here shows a rule loads or fires. The kernel tests cover that.
 - The service tasks never run, because the containers have no init. `test_deploy.py` covers restarts and the locked-kernel path on Ubuntu alone, and forces neither a stale rules file nor two loads at once. No CI job restarts auditd through the `RefuseManualStop` drop-in on EL, where the unit needs it.
 - auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote. `test_deploy.py` starts it with that file on Ubuntu alone.
+- No container enforces SELinux. The policy module is built and loaded on Rocky 9 and Leap 16.1, and nothing here shows rsyslog reads the audit log under it.
 - `anon` and `relp-tls` stop at config validity. `syslog-tls` in `server` mode is delivered.
 - On EL 7 and later journald takes local logs, and the containers run none. The checks that a tag can't start a second line and that a TLS record can't be forged skip those distros.
 

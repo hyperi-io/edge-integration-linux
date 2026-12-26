@@ -7,6 +7,7 @@ Removal is by hand, as root on each host. The TLS check is the exception, becaus
 | Wrote `/etc/audit/rules.d/hyperi-audit.rules` | Deleting it. The other files in `rules.d` were never touched. |
 | Set nine values in `/etc/audit/auditd.conf` | Restoring the file from config management or a backup ([the values](configuration.md#auditdconf)). Reinstalling the audit package keeps a changed config file. |
 | Wrote `/etc/rsyslog.d/99-hyperi-rsyslog.conf` | Deleting it, then its queue files in rsyslog's work directory. |
+| Created `/var/lib/rsyslog`, where the host's config set no work directory and it wasn't there | Deleting it if nothing else uses it. |
 | Appended `$IncludeConfig /etc/rsyslog.d/*.conf` to `/etc/rsyslog.conf`, where nothing included `rsyslog.d` | Deleting that line, where it is the file's only mention of `rsyslog.d`. |
 | Set `USE_AUGENRULES="yes"` in `/etc/sysconfig/auditd` (el6) | Setting it back to `"no"`. |
 | Loaded the SELinux module `rsyslog_read_audit_logs` and labelled the receiver ports | `semodule -r` and `semanage port -d`. The port labels are harmless to leave. |
@@ -15,9 +16,10 @@ Removal is by hand, as root on each host. The TLS check is the exception, becaus
 
 Turn the TLS check off first, if it is on. Then remove the rest:
 
-1. Delete the rules file and the forwarder:
+1. Note the work directory if the first line prints one. If your own rsyslog queues or `imfile` inputs use it too, set it in `/etc/rsyslog.conf`. Then delete the rules file and the forwarder:
 
    ```sh
+   grep -i workdirectory /etc/rsyslog.d/99-hyperi-rsyslog.conf
    rm -f /etc/audit/rules.d/hyperi-audit.rules /etc/rsyslog.d/99-hyperi-rsyslog.conf
    rm -rf /var/lib/hyperi_audit
    ```
@@ -38,11 +40,11 @@ Turn the TLS check off first, if it is on. Then remove the rest:
    systemctl restart auditd rsyslog
    ```
 
-7. Delete the queue files the forwarder left in rsyslog's work directory, named `hyperi_audit*`, `hyperi_syslog*` and `hyperi_compliance*`. The `WorkDirectory` or `workDirectory` setting in `/etc/rsyslog.conf` names the directory.
+7. Delete what the forwarder left in rsyslog's work directory: the queue files named `hyperi_audit*`, `hyperi_syslog*` and `hyperi_compliance*`, and the read position in `audit.log`. That is `audit_log` on el6 and an `imfile-state:` file elsewhere. The directory is the one step 1 printed, or the one your rsyslog config sets.
 8. Check the host:
 
    ```sh
-   auditctl -l | grep -c 'key=T1059_root_tmp'   # 0
+   auditctl -l | grep -cE 'key=(T1059_)?root_tmp'   # 0
    test -e /etc/rsyslog.d/99-hyperi-rsyslog.conf || echo removed
    systemctl is-active auditd rsyslog            # active, twice
    ```

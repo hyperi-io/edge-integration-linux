@@ -151,7 +151,7 @@ def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) 
     assert "Kernel holds" in said
     assert "WARNING: Kernel holds" not in said
     rules = sudo("auditctl", "-l")
-    assert "key=T1059_root_tmp" in rules
+    assert "key=root_tmp" in rules
     for top in ("/opt", "/etc", "/var/lib", "/var/log"):
         assert f"dir={top}/hyperi-tls" in rules
     after = pid("rsyslog"), pid("auditd")

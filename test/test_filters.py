@@ -1,14 +1,20 @@
-"""The role's filters that fit the rules to a host and explain any it can't hold."""
+"""What the role works out about a host, with no container.
+
+The audit keys' names, which rules a host can't hold, and whether its rsyslog
+config sets a work directory.
+"""
 
 import importlib.util
+import re
+import subprocess
+from collections import defaultdict
 from pathlib import Path
 
 import pytest
+import yaml
 
-_PLUGIN = (
-    Path(__file__).resolve().parent.parent
-    / "roles/hyperi_audit/filter_plugins/hyperi_audit.py"
-)
+_REPO = Path(__file__).resolve().parent.parent
+_PLUGIN = _REPO / "roles/hyperi_audit/filter_plugins/hyperi_audit.py"
 _spec = importlib.util.spec_from_file_location("hyperi_audit_filters", _PLUGIN)
 assert _spec is not None
 assert _spec.loader is not None
@@ -35,6 +41,70 @@ RULES = "\n".join(
         "-e 2",
     ]
 )
+
+
+@pytest.mark.parametrize(
+    ("keys", "plain"),
+    [
+        ("-k T1059_root_tmp", "-k root_tmp"),
+        ("-k T1548.001_setuid_set", "-k setuid_set"),
+        ("-k T1685_logging -k T1562.006_logging", "-k logging"),
+        ("-k T1685.004_audittools -k audittools", "-k audittools"),
+        ("-k T1105_curl -k susp_activity", "-k curl -k susp_activity"),
+        ("-k T1087.001_localuser -k T1098_account", "-k localuser"),
+        (
+            "-k T1040_sniff -k T1049_recon -k susp_activity",
+            "-k sniff -k susp_activity",
+        ),
+        ("-k T1098_account", "-k chage"),
+        ("-k exclude_locklvm", "-k exclude_locklvm"),
+        ("-F key=32bit-abi", "-F key=32bit-abi"),
+    ],
+)
+def test_a_key_loses_its_attack_id_with_labels_off(keys: str, plain: str) -> None:
+    text = f"# -w /x -k T1059_comment\n-w /etc/x -p wa {keys}\n-e 2\n"
+    named = f"# -w /x -k T1059_comment\n-w /etc/x -p wa {plain}\n-e 2\n"
+    assert filters.name_keys(text, labels=False) == named
+    assert filters.name_keys(text, labels=True) == text
+
+
+def template_keys() -> list[list[str]]:
+    """Return each template rule's keys, in order."""
+    template = _REPO / "roles/hyperi_audit/templates/hyperi-audit.rules.j2"
+    lines = template.read_text(encoding="utf-8").splitlines()
+    pattern = r"(?:-k |-F key=|wdir\([^,]+, '\w+', ')([\w.-]+)"
+    found = [re.findall(pattern, x) for x in lines if not x.startswith("#")]
+    return [keys for keys in found if keys]
+
+
+def test_no_key_is_renamed_or_dropped() -> None:
+    kept = (_REPO / "test/audit-keys.txt").read_text(encoding="utf-8").splitlines()
+    now = set()
+    for keys in template_keys():
+        rule = f"-w /x {' '.join(f'-k {key}' for key in keys)}"
+        plain = re.findall(r"-k (\S+)", filters.name_keys(rule, labels=False))
+        now.add(f"{' '.join(keys)} = {' '.join(plain)}")
+    gone = sorted(set(kept) - now)
+    assert not gone, "a saved search on these keys finds nothing now"
+    assert not now - set(kept), "add each new key to test/audit-keys.txt"
+
+
+def test_a_plain_key_means_one_thing() -> None:
+    names = defaultdict(set)
+    for keys in template_keys():
+        labelled = [key for key in keys if filters._ATTACK_ID.match(key)]
+        key = (labelled or keys)[0]
+        names[filters.plain_key(key)].add(key)
+    assert len(names) > 100
+    assert not {name: keys for name, keys in names.items() if len(keys) > 1}
+    # SigmaHQ's.
+    assert not {"network_connect_4", "susp_activity"} & names.keys()
+
+
+def test_the_docs_list_each_plain_key_that_is_not_the_text_after_the_id() -> None:
+    page = (_REPO / "docs/configuration.md").read_text(encoding="utf-8")
+    listed = re.findall(r"^\| `(T\d{4}[.\d]*_\w+)` \| `(\w+)`", page, re.MULTILINE)
+    assert dict(listed) == filters._PLAIN_KEYS
 
 
 def test_rule_dirs_lists_each_needed_directory_once_in_order() -> None:
@@ -141,3 +211,71 @@ def test_exec_paths_lists_each_watched_program_once() -> None:
         [INSMOD, SUDO, "-w /sbin/rmmod -p x -k mod", INSMOD, "# -w /bin/off -p x"]
     )
     assert filters.exec_paths(text) == ["/sbin/insmod", "/sbin/rmmod"]
+
+
+@pytest.mark.parametrize(
+    ("name", "line", "is_set"),
+    [
+        ("rsyslog.conf", "$WorkDirectory /var/spool/rsyslog", True),
+        ("rsyslog.conf", "$WorkDirectory\t/data", True),
+        ("rsyslog.conf", 'global(workDirectory="/data")', True),
+        ("rsyslog.conf", 'global(\n\tworkDirectory = "/data"\n)', True),
+        ("rsyslog.conf", 'global(a="#" workDirectory="/data")', True),
+        ("rsyslog.conf", 'template(string=" workDirectory=x")', False),
+        ("rsyslog.conf", "#$WorkDirectory /data", False),
+        ("rsyslog.conf", "*.info /var/log/messages # no WorkDirectory here", False),
+        ("rsyslog.d/10-site.conf", "$workdirectory /data", True),
+        ("rsyslog.d/10-site.conf.bak", "$WorkDirectory /data", False),
+        ("rsyslog.d/.10-site.conf", "$WorkDirectory /data", False),
+        ("rsyslog.d/off/10-site.conf", "$WorkDirectory /data", False),
+        ("rsyslog.d/99-hyperi-rsyslog.conf", "$WorkDirectory /data", False),
+    ],
+)
+def test_the_hosts_own_work_directory_is_found(
+    name: str, line: str, is_set: bool, tmp_path: Path
+) -> None:
+    (tmp_path / "rsyslog.d/off").mkdir(parents=True)
+    (tmp_path / "rsyslog.conf").touch()
+    (tmp_path / "rsyslog.d/50-gone.conf").symlink_to(tmp_path / "gone")
+    (tmp_path / name).write_text(f"{line}\n", encoding="utf-8")
+    assert _sets_a_work_directory(tmp_path) is is_set
+
+
+def test_rsyslog_below_7_takes_the_main_file_alone(tmp_path: Path) -> None:
+    (tmp_path / "rsyslog.d").mkdir()
+    own = "$WorkDirectory /data\n"
+    (tmp_path / "rsyslog.d/site.conf").write_text(own, encoding="utf-8")
+    (tmp_path / "rsyslog.conf").touch()
+    assert not _sets_a_work_directory(tmp_path, depth="0")
+    (tmp_path / "rsyslog.conf").write_text(own, encoding="utf-8")
+    assert _sets_a_work_directory(tmp_path, depth="0")
+
+
+def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
+    (tmp_path / "rsyslog.d").mkdir()
+    (tmp_path / "rsyslog.conf").touch()
+    (tmp_path / "managed").write_text("$WorkDirectory /data\n", encoding="utf-8")
+    (tmp_path / "rsyslog.d/10-site.conf").symlink_to(tmp_path / "managed")
+    assert _sets_a_work_directory(tmp_path)
+
+
+def _sets_a_work_directory(etc: Path, depth: str = "1") -> bool:
+    """Run the command the role runs, on a copy of /etc."""
+    tasks = _REPO / "roles/hyperi_audit/tasks/rsyslog.yml"
+    argv = next(
+        t["ansible.builtin.command"]["argv"]
+        for t in yaml.safe_load(tasks.read_text(encoding="utf-8"))
+        if t.get("register") == "hyperi_audit_workdir"
+    )
+    found = subprocess.run(
+        [
+            depth if "legacy" in arg else re.sub(r"^/etc\b", str(etc), arg)
+            for arg in argv
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    )
+    return bool(found.stdout)
