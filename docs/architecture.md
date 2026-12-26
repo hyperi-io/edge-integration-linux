@@ -33,7 +33,7 @@ flowchart LR
     class endpoint group
 ```
 
-*Figure 1. L3 Components -- edge-integration-linux endpoint. The dashed box is outside the role.* Up: top of edge-integration-linux.
+*Figure 1. L3 Components -- edge-integration-linux endpoint. The syslog receiver is outside the role.* Up: top of edge-integration-linux.
 
 ## How data flows
 

@@ -41,6 +41,9 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         # The rest of the matrix sets its own, and keeps it.
         unset = distro["family"] == "suse" or distro["id"] == "oraclelinux-6"
         assert ("workdirectory" in forwarder.lower()) is unset
+        if unset and distro["family"] == "suse":
+            made = harness.exec_in(name, "stat -c '%U %a' /var/lib/rsyslog").stdout
+            assert made == "root 700\n"
 
         harness.ensure_audit_log(name)
         harness.start_rsyslog(name)
@@ -67,6 +70,7 @@ def test_the_hosts_own_work_directory_has_to_exist(network: str) -> None:
         harness.converge(distro)
         forwarder = harness.read_file(name, harness.FORWARDER_PATH)
         assert "workdirectory" not in forwarder.lower()
+        assert harness.exec_in(name, "test -e /var/lib/rsyslog").returncode != 0
     finally:
         harness.teardown_uut(distro)
 
@@ -104,7 +108,9 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
             " && semodule --cil -E rsyslog_read_audit_logs && cat *.cil"
         )
         cil = harness.exec_in(name, show).stdout
-        assert "auditd_log_t" in cil
+        for kind in ("dir", "file"):
+            allowed = rf"allow syslogd_t auditd_log_t \({kind} \([^)]*\bread\b"
+            assert re.search(allowed, cil), cil
         assert "watch" not in cil
         known = unknown | {"hyperi_audit_selinux_watch": {"stat": {"exists": True}}}
         harness.converge(distro, known)
