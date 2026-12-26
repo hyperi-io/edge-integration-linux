@@ -95,8 +95,8 @@ Most mistakes here leave the ruleset loading cleanly while a detection goes quie
 
 1. Check every syscall name is in the x86_64 or aarch64 table (`ausyscall aarch64 --dump`). The role drops the names a host lacks before writing the file, because `auditctl` drops a whole rule over one unknown name. So `-S unlink -S unlinkat` covers x64 and arm64 in one line.
 2. Key it `T<MITRE technique>_<what>`, such as `T1059_root_tmp`. Use a plain name, such as `audittools`, where no technique fits.
-3. Keep every existing key. Keys are the output contract: rename one and every search and alert on it goes blind.
-4. Where a SigmaHQ rule matches on a key name, put both keys on the rule (`-k T1071_connect4 -k network_connect_4`). Two keys cost nothing extra.
+3. Keep every existing key. Keys are the output contract: rename one and every search and alert on it goes blind. A second key on a rule that had one does the same to a plain text search, because the kernel writes two keys as one hex string ([design notes](ruleset-design-notes.md#keys-order-and-scoping)).
+4. Where a SigmaHQ rule matches on a key name, put both keys on the rule (`-k T1071_connect4 -k network_connect_4`).
 5. Put a `never` rule above every `always` rule it is meant to silence.
 6. Watch a directory with the `wdir()` macro and add the path to `roles/hyperi_audit/vars/main.yml`. The render fails on a path missing from that list.
 7. Most selective field first. The kernel stops at the first field that fails.

@@ -16,7 +16,9 @@ The exit filter is first-match-wins, and the excludes match on auid plus a path 
 
 `T1548.001_priv_ctx_exec` MUST keep `-F auid!=unset`. Daemons have auid=unset and uid=0, so `auid!=uid` is true for every daemon execve.
 
-A rule may carry more than one `-k` (auditctl.8): one rule and one record, at no extra cost, searchable by either key. SigmaHQ's `network_service_scanning` matches `key='network_connect_4'` literally and `susp_c2_commands` matches `key='susp_activity'`, so those rules keep both keys. The tool watches (wget, curl, nmap and the rest) each log an EXECVE record with argv, which Sigma's `type: EXECVE` rules match, at a fraction of the cost of a general `-S execve`. None of this assumes SigmaHQ is in the pipeline: every rule earns its place on its own MITRE key.
+A rule may carry more than one `-k` (auditctl.8): one rule and one record, at no extra cost to the host. The kernel joins the keys with byte 0x01 and logs them as unquoted hex, so `-k T1071_connect4 -k network_connect_4` arrives as `key=54313037315F636F6E6E65637434016E6574776F726B5F636F6E6E6563745F34`. `ausearch -k` finds either key, but a search or a Sigma rule at the receiver finds neither until its parser decodes the hex and splits it at 0x01.
+
+SigmaHQ's `network_service_scanning` matches `key='network_connect_4'` literally and `susp_c2_commands` matches `key='susp_activity'`, so those rules keep both keys. The tool watches (wget, curl, nmap and the rest) each log an EXECVE record with argv, which Sigma's `type: EXECVE` rules match, at a fraction of the cost of a general `-S execve`. None of this assumes SigmaHQ is in the pipeline: every rule earns its place on its own MITRE key.
 
 ## Why individual rules exist
 
