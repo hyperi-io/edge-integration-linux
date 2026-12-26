@@ -3,9 +3,7 @@
 
 # Ansible
 *.retry
-# Created by ansible on the first local run from this directory. Git stays quiet
-# about it while its subdirs are empty, so it is easy to miss -- see the denylist
-# in build-tarball.sh, which must also exclude it.
+# Created by ansible on the first local run from this directory.
 .ansible/
 
 # The release workflow's tools

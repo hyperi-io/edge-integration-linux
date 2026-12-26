@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "The org preset, plus test/: config:recommended ignores test directories, and every resolver surface here lives in test/.",
+  "description": "The org preset, plus test/: config:recommended ignores test directories, and the Python and Ansible surfaces here live in test/.",
   "extends": ["github>hyperi-io/renovate-config"],
   "ignorePaths": ["**/node_modules/**"],
   "packageRules": [
