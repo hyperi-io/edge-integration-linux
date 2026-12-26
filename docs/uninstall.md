@@ -4,7 +4,8 @@ No task reverses a deploy, so removal is by hand, as root on each host. Removing
 
 | The role | Reverse it by |
 |---|---|
-| Wrote `/etc/audit/rules.d/hyperi-audit.rules` | Deleting it. The other files in `rules.d` were never touched. |
+| Wrote `/etc/audit/rules.d/hyperi-audit.rules` | Deleting it. |
+| Removed `-a task,never` from `/etc/audit/rules.d/audit.rules` (SUSE and Amazon Linux 2023 ship it) | Adding that line back in step 1, if you want syscall auditing off. |
 | Set nine values in `/etc/audit/auditd.conf` | Restoring the file from config management or a backup ([the values](configuration.md#auditdconf)). Reinstalling the audit package keeps a changed config file. |
 | Wrote `/etc/rsyslog.d/99-hyperi-rsyslog.conf` | Deleting it, then its queue files in rsyslog's work directory. |
 | Created `/var/lib/rsyslog`, where the host's config set no work directory and it wasn't there | Deleting it if nothing else uses it. The SELinux label on one that was there is the policy's own and can stay. |

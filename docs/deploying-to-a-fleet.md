@@ -26,6 +26,15 @@ Copy `site.yml` to `fleet.yml` and add the ramp, the hard stop and the gate:
   roles:
     - role: hyperi_audit
   post_tasks:
+    - name: Check whether the role asked for a reboot
+      ansible.builtin.stat:
+        path: /var/run/hyperi-audit-reboot
+      register: reboot_due
+
+    - name: Reboot
+      ansible.builtin.reboot:
+      when: reboot_due.stat.exists
+
     - name: Read the service states
       ansible.builtin.service_facts:
 
@@ -45,6 +54,8 @@ Copy `site.yml` to `fleet.yml` and add the ramp, the hard stop and the gate:
       ansible.builtin.shell: touch /etc/cron.d/hyperi-probe && rm /etc/cron.d/hyperi-probe
       changed_when: false
 ```
+
+The role asks for a reboot on its first run on SUSE and Amazon Linux 2023, because processes already running stay unaudited until then ([rulesets](rulesets.md)). Take the `Reboot` step out if you reboot hosts another way. While `/var/run/hyperi-audit-reboot` is on a host, it still waits for that reboot, and its event check can fail.
 
 `serial` runs the play in batches of 1, then 5, then 20% of the hosts. `max_fail_percentage: 0` aborts the play when any host in a batch fails, a failed `post_tasks` step included, so a red gate stops the next batch.
 

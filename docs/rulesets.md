@@ -35,7 +35,9 @@ flowchart LR
 
 The template renders on the host, so the rules match what is there. The webserver overlay resolves account names to that host's uids, and every directory watch takes the cheaper form where the directory exists ([the cost of a rule](#the-cost-of-a-rule)). What each level and overlay holds is in [configuration](configuration.md#levels).
 
-The role writes `/etc/audit/rules.d/hyperi-audit.rules` and leaves every other file in `rules.d` alone. `augenrules` merges the directory in `ls -1v` order and keeps the last `-b`, `-f`, `--backlog_wait_time` and `-e` it reads. `hyperi-audit.rules` sorts after `audit.rules` and every `NN-*.rules`, so its control lines win, and a local file that sorts after it can override them.
+The role writes `/etc/audit/rules.d/hyperi-audit.rules`. It also removes `-a task,never` from `audit.rules` where it finds it. SUSE and Amazon Linux 2023 ship that line, and it stops the kernel auditing syscalls. Reboot after the run that removes it: a process that started while it was loaded stays unaudited until it restarts, and a kernel an older release locked keeps the rule until then.
+
+`augenrules` merges the directory in `ls -1v` order and keeps the last `-b`, `-f`, `--backlog_wait_time` and `-e` it reads. `hyperi-audit.rules` sorts after `audit.rules` and every `NN-*.rules`, so its control lines win, and a local file that sorts after it can override them.
 
 The kernel checks rules in load order and the first one that matches an event decides it, file watches included. `test/lab/semantics.sh` checks this on a live kernel, and it holds on kernels 6.12, 6.8 and 5.14. The template is laid out around three consequences:
 
@@ -62,12 +64,15 @@ Each profile is published as a plain auditd rules file, for any x64 or arm64 hos
 
 The keys in these files have no ATT&CK ids. The same four files with ids are in https://github.com/hyperi-io/edge-integration-linux/tree/main/rules/attack-labels. Where a host's rules already have ids and something searches on them, use those.
 
+First delete `-a task,never` from any file in `/etc/audit/rules.d`, or no rule fires. SUSE and Amazon Linux 2023 ship it in `audit.rules`. Reboot once the rules are loaded, because a process that started under that line stays unaudited until it restarts.
+
 Copy one to `/etc/audit/rules.d/hyperi-audit.rules` and run `augenrules --load`. The last line, `-e 2`, locks the rules until the next reboot, so check first: `augenrules --load` prints each rule the kernel rejects, and `auditctl -l | wc -l` against the file's rule count shows how many loaded. Other files in `rules.d` load too, and one that sorts after `hyperi-audit.rules` can change its settings. `internet` is `medium` with the `edge` and `webserver` overlays, its webshell rules set for uid 33 (`www-data`) and 48 (`apache`).
 
 A syscall some supported host lacks, such as `open` on arm64 or `fchmodat2` before kernel 6.6, has a rule line of its own, so on that host only the line fails, and the `-i` at the top skips it. A directory missing on the host fails the same way. The files are generated from the template, and CI fails if they drift from it or if a heavier level stops holding every rule of the lighter one.
 
-The role does four things a static file cannot:
+The role also does what a static file can't:
 
+- Removes `-a task,never` from `audit.rules`, and stops when another file has it.
 - Points exec watches at the real binary. A watch on a symlink never fires, and `/usr/bin/python3`, `/bin/nc` and `/sbin/reboot` are symlinks on most distros.
 - Watches each login account's `authorized_keys` (`medium`) and shell start-up files (`high`).
 - Leaves out rules for components the host does not have, such as Puppet or SSSD.

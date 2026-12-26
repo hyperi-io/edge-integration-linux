@@ -26,7 +26,17 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         if labelled:
             old = "-w /x -p wa -k T1059_old"
             harness.exec_in(name, f"echo '{old}' > {harness.RULES_PATH}")
-        harness.converge(distro)
+        # SUSE and Amazon Linux 2023 ship this rule, which turns syscall auditing off.
+        stock = "/etc/audit/rules.d/audit.rules"
+        off = ["-a task,never", "-A never,task"]
+        seeded = "\\n".join(["# kept", *off, "-b 1024"])
+        harness.exec_in(name, f"printf -- '\\n{seeded}\\n' >> {stock}")
+        before = harness.read_file(name, stock).splitlines()
+        assert {"# kept", *off, "-b 1024"} <= set(before)
+        said = " ".join(harness.converge(distro).stdout.split())
+        assert "Reboot this host. It had -a task,never" in said
+        after = harness.read_file(name, stock).splitlines()
+        assert after == [line for line in before if line.strip() not in off]
 
         rules = harness.read_file(name, harness.RULES_PATH)
         state, key = ("on", "T1059_root_tmp") if labelled else ("off", "root_tmp")
@@ -162,5 +172,15 @@ def test_the_rules_unit_skips_its_load_on_a_locked_kernel(network: str) -> None:
             check = f"{condition} | PATH=/stub:$PATH sh"
             got = harness.exec_in(name, check).returncode
             assert (got == 0) is loads, says
+        # The kernel's own rules decide whether a reboot is due, not the file.
+        stock = "/etc/audit/rules.d/audit.rules"
+        for holds, asks in {"-a never,task": True, "No rules": False}.items():
+            says = f'case $1 in -s) echo enabled 2;; -l) echo "{holds}";; esac'
+            stub = f"printf '#!/bin/sh\\n{says}\\n' > /usr/sbin/auditctl"
+            seed = f"echo '-a task,never' >> {stock}; rm -f /run/hyperi-audit-reboot"
+            assert harness.exec_in(name, f"{stub}; {seed}").returncode == 0
+            said = " ".join(harness.converge(distro).stdout.split())
+            assert ("Its locked kernel has -a task,never" in said) is asks, holds
+            assert ("Reboot this host" in said) is asks, holds
     finally:
         harness.teardown_uut(distro)

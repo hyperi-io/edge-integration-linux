@@ -55,7 +55,7 @@ It renders six level and overlay combinations with `render.yml` and loads each r
 env HYPERI_AUDIT_DEPLOY_TESTS=1 uv run --locked pytest -m kernel test_deploy.py
 ```
 
-A first deploy has to load and lock every rule the host can load, and restart rsyslog and auditd. A repeat deploy has to restart nothing. After a hand edit to `auditd.conf`, a deploy has to put the value back and restart auditd on the locked kernel.
+A first deploy has to load and lock every rule the host can load, and restart rsyslog and auditd. A repeat deploy has to restart nothing. After a hand edit to `auditd.conf`, a deploy has to put the value back and restart auditd on the locked kernel. A host with `-a task,never` has to lose it and record an event, and a site file with that rule has to stop the deploy.
 
 ## CI
 

@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Most failures name themselves: the role checks its inputs and the host before it changes anything, and fails with a message that says what to set. Find the message below. When a run succeeds and records still do not arrive, walk the path at the end of this page.
+Most failures name themselves: the role checks its inputs before it changes anything, checks the host as it goes, and fails with a message that says what to set. Find the message below. When a run succeeds and records still do not arrive, walk the path at the end of this page.
 
 | Message contains | Cause | Fix |
 |---|---|---|
@@ -15,6 +15,7 @@ Most failures name themselves: the role checks its inputs and the host before it
 | `hyperi_audit_tls_permitted_peer must be set` | The receiver is addressed by IP, and the certificate check needs a name. | Set it to the name in the receiver's certificate. |
 | `relp and relp-tls need rsyslog 7 or later` | The host runs rsyslog 5 or 6. | Use `syslog-tls` or `tcp` for that host. |
 | `could not parse versions` | `rsyslogd -v` or `ausearch -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
+| `has -a task,never` | The file it names has a rule that turns syscall auditing off, so no other rule fires. The run stopped before it changed anything. | Remove that line, run the role again and reboot. |
 | `Check the rsyslog config parses` fails | `rsyslogd -N1` found an error in the merged rsyslog config. | Run `rsyslogd -N1` on the host and fix the line it names. A second `$IncludeConfig /etc/rsyslog.d/*.conf` added by hand is the usual one. |
 | `can not be accessed` | rsyslog can't open the work directory its config sets. | Create the directory, or give rsyslog access to it. |
 | `no working or state file directory` | rsyslog has no work directory it can use. | Set one that exists in `/etc/rsyslog.conf`. |
@@ -27,6 +28,7 @@ Warnings do not stop the run, and each one says something you may want to act on
 |---|---|---|
 | `hyperi_audit_profile_override=... is deprecated` | The deprecated variable picked the level and overlays it names. | Move to `hyperi_audit_level` and `hyperi_audit_use_cases`. |
 | `The kernel audit config is locked (enabled=2)` | An earlier run locked the rules. `auditd.conf` changes apply now, and the rules at the next reboot. | Reboot when it suits, then check `auditctl -l`. |
+| `Reboot this host` | `-a task,never` turned syscall auditing off here. Processes already running stay unaudited, and a locked kernel audits no syscall at all. Every run says so until the reboot. | Reboot. |
 | `have MITRE ATT&CK ids in their keys, so they keep them` | `hyperi_audit_attack_labels` isn't set, and the rules file on the host has ids in its keys. | Set `true` to keep the ids. `false` renames the keys, so update your searches first ([ATT&CK labels](configuration.md#attck-labels)). |
 | `webserver overlay: none of [...] exists here` | No account in `hyperi_audit_webserver_users` exists on the host, so no webshell rules were added. | Add the account your web server runs as. |
 | `WARNING: Kernel holds N of the M rules` | The kernel loaded fewer rules than `augenrules` merged, beyond the ones the line names as unloadable here (a missing directory, no SELinux, a repeated rule). On el6 and el7 the kernel does not know some syscalls, and that is expected. On a current kernel a rule failed to parse. | Load the rules one at a time with `auditctl` to find the line it rejects. |
