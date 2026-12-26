@@ -335,13 +335,30 @@ def ask(uid, soname, call, shared, names):
         return unread(target, str(e))
     except (AttributeError, IndexError, OSError, struct.error):
         return unread(target, "error")
+    drop_unused_groups(offered, names["groups"])
     facts = []
     for check, values in offered.items():
         fact = {"target": target, "check": check, "method": "api", "values": values}
-        if check in available:
+        if values is None:
+            fact["unreadable"] = "error"
+            del fact["values"]
+        elif check in available:
             fact["available"] = available[check]
         facts.append(fact)
     return facts
+
+
+def drop_unused_groups(offered, known):
+    """Drop the groups only TLS 1.3 uses from an offer without it.
+
+    GnuTLS can list them all the same, and one could meet a rule that asks for
+    it. A list with none left becomes None.
+    """
+    if "0x0304" in offered["tls.versions"]:
+        return
+    unused = {row["code"] for row in known.values() if row.get("tls12") == "never"}
+    left = [code for code in offered["tls.groups"] if code not in unused]
+    offered["tls.groups"] = left or None
 
 
 def unread(target, why):
@@ -400,11 +417,12 @@ def host_name():
     lines = []
     with contextlib.suppress(OSError):
         lines = read_text("/etc/hostname").splitlines()
-    words = [line.split() for line in lines if not line.lstrip().startswith("#")]
-    name = next((word[0] for word in words if word), "")
-    # systemd too takes a localhost name as none set.
-    none = not name or re.search(r"(^|\.)localhost(\.localdomain)?\Z", name.lower())
-    return os.uname().nodename if none else name
+    lines = [line.strip() for line in lines]
+    name = next((line for line in lines if line and not line.startswith("#")), "")
+    # systemd fills in a `?` itself, and takes a localhost name as none set.
+    is_name = re.match(r"[A-Za-z0-9._-]{1,253}\Z", name)
+    is_local = re.search(r"(^|\.)localhost(\.localdomain)?\Z", name.lower())
+    return name if is_name and not is_local else os.uname().nodename
 
 
 def device():

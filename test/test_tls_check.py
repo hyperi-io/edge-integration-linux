@@ -5,6 +5,8 @@ import json
 import os
 import stat
 import struct
+import subprocess
+import sys
 from pathlib import Path
 
 import hyperi_tls_check as check
@@ -13,6 +15,10 @@ import pytest
 
 CONTRACT = Path(check.PROGRAM).parent / "compliance"
 SHARED = json.loads((CONTRACT / "compliance.json").read_text(encoding="utf-8"))
+SCHEMAS = {
+    name: json.loads((CONTRACT / f"schema/{name}.schema.json").read_text("utf-8"))
+    for name in ("profile", "state")
+}
 NOT_ROOTS = "can be changed by an account that is not an administrator"
 
 
@@ -90,6 +96,100 @@ def test_a_hello_cut_short_is_an_error_for_every_check(
         SHARED["names"],
     )
     assert [fact["unreadable"] for fact in facts] == ["error"] * 4
+
+
+@pytest.mark.parametrize(
+    ("version", "groups", "found"),
+    [
+        (0x0304, [0x11EC, 0x0018], {"values": ["0x11EC", "0x0018"]}),
+        (0x0303, [0x11EC, 0x0018, 0x0100], {"values": ["0x0018", "0x0100"]}),
+        (0x0303, [0x11EC], {"unreadable": "error"}),
+        (0x0303, [], {"unreadable": "error"}),
+    ],
+    ids=["tls-1.3", "tls-1.2", "none-left", "none-sent"],
+)
+def test_a_group_only_tls_1_3_uses_counts_only_with_it(
+    monkeypatch: pytest.MonkeyPatch, version: int, groups: list[int], found: dict
+) -> None:
+    monkeypatch.setattr(check, "load", lambda _: object())
+    listed = struct.pack(f"!H{len(groups)}H", 2 * len(groups), *groups)
+    offered = b"\x02" + struct.pack("!H", version)
+    hello = client_hello([0x1302], {10: listed, 43: offered})
+    known = {
+        "secp384r1": {"code": "0x0018"},
+        "ffdhe2048": {"code": "0x0100", "tls12": "4.0"},
+        "X25519MLKEM768": {"code": "0x11EC", "tls12": "never"},
+    }
+    facts = check.ask(
+        "os-gnutls",
+        "libgnutls.so.30",
+        lambda *_: ({"version": "3.8.9"}, hello, {}),
+        SHARED,
+        {"groups": known},
+    )
+    fact = next(fact for fact in facts if fact["check"] == "tls.groups")
+    assert {k: v for k, v in fact.items() if k in ("values", "unreadable")} == found
+
+
+# A library reads its config once, so this runs in a process of its own.
+READ_FACTS = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import hyperi_tls_check as check
+check.untrusted_part = lambda path: None
+shared = json.loads(check.read_text(sys.argv[2]))
+print(json.dumps(check.read_facts(shared, {})))
+"""
+
+
+def test_openssl_held_below_tls_1_3_fails_on_its_version(tmp_path: Path) -> None:
+    config = tmp_path / "openssl.cnf"
+    config.write_text(
+        "openssl_conf = init\n[init]\nssl_conf = ssl\n[ssl]\nsystem_default = held\n"
+        "[held]\nMaxProtocol = TLSv1.2\n",
+        encoding="utf-8",
+    )
+    ran = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            READ_FACTS,
+            check.PROGRAM,
+            str(CONTRACT / "compliance.json"),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env={"OPENSSL_CONF": str(config)},
+        check=True,
+        timeout=60,
+    )
+    facts = [f for f in json.loads(ran.stdout) if f["target"]["id"] == "os-openssl"]
+    offered = {fact["check"]: fact["values"] for fact in facts}
+    assert offered["tls.versions"] == ["0x0303"]
+    assert "0x1302" not in offered["tls.ciphers"]
+    assert "0x11EC" not in offered["tls.groups"]
+
+    case = {
+        "set": "tls",
+        "boot": "b",
+        "now": "2026-12-26T00:00:00Z",
+        "interval_secs": 3600,
+        "scan_uid": "0" * 32,
+        "checker_hash": "",
+        "product": {"name": check.NAME, "version": "1.2.3"},
+        "device": {
+            "hostname": "web1",
+            "uid": "1",
+            "os": {"name": "L", "type": "linux"},
+        },
+        "profile": "cnsa2",
+        "state": None,
+        "facts": facts,
+    }
+    sent, _ = judge.run_scan(case, SHARED, SCHEMAS)
+    verdict = {r["compliance"]["control"]: r["compliance"]["status"] for r in sent}
+    assert verdict["tls.versions"] == "Fail"
 
 
 def test_this_host_s_libraries_say_what_they_offer() -> None:
@@ -176,15 +276,11 @@ def test_a_scan_writes_its_records_then_its_state(
     host: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config = {"version": "1.2.3", "profile": "cnsa2"}
-    schemas = {
-        name: json.loads((CONTRACT / f"schema/{name}.schema.json").read_text("utf-8"))
-        for name in ("profile", "state")
-    }
 
     def scan() -> list[dict]:
         before = len(records(host))
         (host / "CONFIG").write_text(json.dumps(config), encoding="utf-8")
-        check.scan(judge, SHARED, schemas, config)
+        check.scan(judge, SHARED, SCHEMAS, config)
         return records(host)[before:]
 
     product, *checks, summary = scan()
@@ -214,7 +310,7 @@ def test_a_scan_writes_its_records_then_its_state(
 
     monkeypatch.setattr(check, "write_records", full_disk)
     with pytest.raises(OSError, match="no space left"):
-        check.scan(judge, SHARED, schemas, config)
+        check.scan(judge, SHARED, SCHEMAS, config)
     assert (host / "STATE").read_text(encoding="utf-8") == state
 
 
@@ -235,7 +331,11 @@ def test_the_product_record_is_the_contract_s_example(start: bool) -> None:
     ("text", "name"),
     [
         ("web1.example\n", "web1.example"),
-        ("\n # a comment\n  web1 # web\nweb2\n", "web1"),
+        ("\n # a comment\n  web_1 \nweb2\n", "web_1"),
+        ("web1 # web\nweb2\n", None),
+        ("web-????\n", None),
+        ("w" * 253, "w" * 253),
+        ("w" * 254, None),
         ("", None),
         ("localhost\n", None),
         ("Localhost.localdomain\n", None),
@@ -246,6 +346,10 @@ def test_the_product_record_is_the_contract_s_example(start: bool) -> None:
     ids=[
         "set",
         "comment",
+        "two-words",
+        "filled-in-by-systemd",
+        "longest",
+        "too-long",
         "empty",
         "localhost",
         "localdomain",
