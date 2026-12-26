@@ -117,9 +117,9 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
         # of its repository can't install it.
         devel = harness.exec_in(name, "rpm -q selinux-policy-devel")
         assert devel.returncode != 0
-        ports = harness.exec_in(name, "semanage port -l | grep ^syslogd_port_t").stdout
-        assert "12201" in ports
-        assert "12205" in ports
+        listed = "semanage port -l | sed -n 's/^syslogd_port_t *tcp *//p'"
+        ports = harness.exec_in(name, listed).stdout.strip().split(", ")
+        assert {"12201", "12205"} <= set(ports)
     finally:
         harness.teardown_uut(distro)
 
