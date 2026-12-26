@@ -1,6 +1,7 @@
 ---
 # Writes rules/hyperi-audit-<profile>.rules: the ruleset for any x64 or arm64
-# host, for use without Ansible. test_reference.py fails when they drift.
+# host, for use without Ansible. rules/attack-labels/ has the same files with ATT&CK
+# ids in the keys. test_reference.py fails when they drift.
 #   cd test && uv run ansible-playbook render_reference.yml
 - name: Render the reference rulesets
   hosts: localhost
@@ -30,17 +31,24 @@
       ansible.builtin.include_vars:
         file: ../roles/hyperi_audit/vars/main.yml
 
+    - name: Create the folder for the files with ATT&CK ids
+      ansible.builtin.file:
+        path: "{{ out_dir }}/attack-labels"
+        state: directory
+        mode: "0755"
+
     # Every directory takes the cheap dir= form. One a host lacks fails to load
     # and -i skips it.
     - name: Write each profile
       ansible.builtin.copy:
         content: "{{ lookup('ansible.builtin.template', template_src) | hyperi_audit_split_syscalls(portable) }}"
-        dest: "{{ out_dir }}/hyperi-audit-{{ item.key }}.rules"
+        dest: "{{ out_dir }}/{{ item.1 }}hyperi-audit-{{ item.0.key }}.rules"
         mode: "0644"
-      loop: "{{ profiles | dict2items }}"
+      loop: "{{ profiles | dict2items | product(['', 'attack-labels/']) }}"
       loop_control:
-        label: "{{ item.key }}"
+        label: "{{ item.1 }}{{ item.0.key }}"
       vars:
-        hyperi_audit_effective_level: "{{ item.value.level }}"
-        hyperi_audit_effective_use_cases: "{{ item.value.use_cases }}"
+        hyperi_audit_effective_level: "{{ item.0.value.level }}"
+        hyperi_audit_effective_use_cases: "{{ item.0.value.use_cases }}"
+        hyperi_audit_labelled: "{{ item.1 | length > 0 }}"
         hyperi_audit_present_dirs: "{{ hyperi_audit_watch_dirs }}"

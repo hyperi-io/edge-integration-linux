@@ -1,5 +1,5 @@
 # {{ ansible_managed }}
-# HyperI auditd ruleset. Level {{ hyperi_audit_effective_level }}, overlays: {{ hyperi_audit_effective_use_cases | join(', ') or 'none' }}.
+# HyperI auditd ruleset. Level {{ hyperi_audit_effective_level }}, overlays: {{ hyperi_audit_effective_use_cases | join(', ') or 'none' }}, ATT&CK labels {{ 'on' if hyperi_audit_labelled | bool else 'off' }}.
 # Source: edge-integration-linux, roles/hyperi_audit/templates/hyperi-audit.rules.j2
 # License: Apache-2.0. Copyright (c) 2026 HYPERI PTY LIMITED.
 #
@@ -11,8 +11,8 @@
 # by a performance review, because breadth accrues and CPU does not.
 #   Neo23x0 (Florian Roth) -> ACSC (ASD) OpenSCAP -> NIST -> DISA STIG
 #   -> alphagov/GDS -> US DoD -> SigmaHQ
-# Detection keys carry MITRE ATT&CK technique IDs where mapped. Keys are part
-# of the output contract: rename one and every search on it goes blind.
+# With ATT&CK labels on, a key starts with its MITRE technique id where one maps.
+# Keys are part of the output contract: rename one and every search on it goes blind.
 #
 # SIGMA ALIGNMENT. Where the events feed SigmaHQ rules, a Sigma auditd rule
 # whose event we never emit is a dead detection - it loads, looks like
@@ -114,7 +114,7 @@
 -w {{ path }}/ -p {{ perm }} -k {{ key }}
 {%- endif %}
 {%- endmacro %}
-{% filter hyperi_audit_fit_syscalls(hyperi_audit_syscalls | default({}), hyperi_audit_exec_links | default({})) %}
+{% filter hyperi_audit_name_keys(hyperi_audit_labelled | bool) | hyperi_audit_fit_syscalls(hyperi_audit_syscalls | default({}), hyperi_audit_exec_links | default({})) %}
 
 ## --- Control ---------------------------------------------------------------
 -D
@@ -528,8 +528,8 @@
 {% if lvl >= 2 and 'edge' not in uc %}
 ## Every outbound connect: the largest event source on a busy host. The edge
 ## overlay drops it, as the edge firewall records it.
-## Dual-keyed: SigmaHQ's network_service_scanning matches network_connect_4
-## literally. One rule, one record. Keep both keys.
+## Dual-keyed: SigmaHQ's network_service_scanning matches network_connect_4,
+## once the receiver has decoded two keys' hex. Keep both.
 -a always,exit -F arch=b64 -S connect -F a2=16 -F success=1 -k T1071_connect4 -k network_connect_4
 -a always,exit -F arch=b64 -S connect -F a2=28 -F success=1 -k T1071_connect6
 {% endif %}
@@ -540,8 +540,8 @@
 {% endif %}
 
 ## --- Tools: download, remote access, decode --------------------------------
-## Dual-keyed: SigmaHQ's susp_c2_commands matches susp_activity literally.
-## One rule, one record. Keep both keys.
+## Dual-keyed: SigmaHQ's susp_c2_commands matches susp_activity, once the
+## receiver has decoded two keys' hex. Keep both.
 -w /usr/bin/wget  -p x -k T1105_wget -k susp_activity
 -w /usr/bin/curl  -p x -k T1105_curl -k susp_activity
 -w /usr/bin/ssh   -p x -k T1021.004_ssh -k susp_activity
@@ -652,7 +652,8 @@
 -a always,exit -F arch=b64 -F path=/usr/bin/zstd    -F perm=x -F auid!=unset -k T1560_archive
 -a always,exit -F arch=b64 -F path=/usr/bin/xz      -F perm=x -F auid!=unset -k T1560_archive
 ## Rarely run, high-signal whoever runs them. Each logs an EXECVE record with
-## argv, at a fraction of the cost of a broad -S execve. Dual-keyed as above.
+## argv, at a fraction of the cost of a broad -S execve. Those with
+## susp_activity are dual-keyed as above.
 -w /usr/bin/nmap     -p x -k T1046_recon -k susp_activity
 -w /usr/bin/ss       -p x -k T1049_recon -k susp_activity
 -w /usr/bin/netstat  -p x -k T1049_recon -k susp_activity
