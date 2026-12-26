@@ -5,9 +5,9 @@ Both streams travel as plain TCP syslog unless you pick otherwise. RELP adds ack
 | `hyperi_audit_transport` | rsyslog action | Acknowledged | Encrypted | Package the role installs |
 |---|---|---|---|---|
 | `tcp` (default) | `omfwd` | no | no | none |
-| `syslog-tls` | `omfwd` with the `gtls` driver | no | yes | `rsyslog-gnutls` |
-| `relp` | `omrelp` | yes | no | `rsyslog-relp` |
-| `relp-tls` | `omrelp` with `tls="on"` | yes | yes | `rsyslog-relp` |
+| `syslog-tls` | `omfwd` with the `gtls` driver | no | yes | `rsyslog-gnutls` (`rsyslog-module-gtls` on SUSE) |
+| `relp` | `omrelp` | yes | no | `rsyslog-relp` (`rsyslog-module-relp` on SUSE) |
+| `relp-tls` | `omrelp` with `tls="on"` | yes | yes | `rsyslog-relp` (`rsyslog-module-relp` on SUSE) |
 
 Every transport gets the same disk-assisted queue per stream, so a receiver outage spools records to disk, up to 1 GB a stream. Past that cap rsyslog drops new records. TCP syslog can lose the records in flight when a connection breaks, and RELP resends anything the receiver did not acknowledge.
 

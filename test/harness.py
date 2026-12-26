@@ -280,7 +280,13 @@ def converge(
     cmd = [*playbook, "-i", f"{name},", "converge.yml", "-e", json.dumps(variables)]
     if dry_run:
         cmd.append("--check")
-    ran = run(cmd, check=check, cwd=HERE, env=ansible_env(legacy=legacy))
+    try:
+        ran = run(cmd, check=check, cwd=HERE, env=ansible_env(legacy=legacy))
+    except RuntimeError as e:
+        # zypper waits on a stalled server without a word to Ansible.
+        if distro["family"] == "suse":
+            e.add_note(exec_in(name, "tail -n 40 /var/log/zypper.log").stdout)
+        raise
     if not legacy:
         for line in ran.stderr.splitlines():
             if "DEPRECATION WARNING" in line:
