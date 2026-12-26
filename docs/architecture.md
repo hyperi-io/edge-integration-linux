@@ -33,7 +33,7 @@ flowchart LR
     class endpoint group
 ```
 
-*Figure 1. L3 Components -- edge-integration-linux endpoint. The dashed box is outside the role.* Up: top of edge-integration-linux.
+*Figure 1. L3 Components -- edge-integration-linux endpoint. The syslog receiver is outside the role.* Up: top of edge-integration-linux.
 
 ## How data flows
 
@@ -59,7 +59,7 @@ The transport is plain TCP unless you pick TLS or RELP ([transport](transport.md
 
 ## External dependencies
 
-The role installs nothing beyond the distro's packages: `rsyslog`, `audit` (`auditd` on Debian, Ubuntu and SLES), `findutils` where it's missing, `rsyslog-gnutls` for `syslog-tls`, `rsyslog-relp` for RELP, and the SELinux policy tools on SELinux hosts. It upgrades `rsyslog` and the audit package to the distro's latest release on every run.
+The role installs nothing beyond the distro's packages: `rsyslog`, `audit` (`auditd` on Debian, Ubuntu and SLES), `findutils` where it's missing, `rsyslog-gnutls` for `syslog-tls`, `rsyslog-relp` for RELP, and the SELinux policy tools on SELinux hosts where the role forwards. It upgrades `rsyslog` and the audit package to the distro's latest release on every run.
 
 The syslog receiver is the one swappable part. Any receiver that takes syslog over TCP works, and EdgeStream Hub is HyperI's (https://hyperi-io.github.io/edgestream-hub/). Ansible runs on a control node and reaches each host over SSH, so the hosts need no agent.
 
@@ -87,15 +87,16 @@ What changes from host to host:
 | audit below 2.8 or 2.6 | `log_format = RAW`, `flush = incremental` | Older auditd will not start on the newer values |
 | No rsyslog work directory set (SUSE, el6) | `/var/lib/rsyslog` as the work directory | The disk queues need one |
 | Debian and Ubuntu | `log_group = adm` | rsyslog runs as `syslog` in group `adm` and must read `audit.log` |
-| SELinux enabled | A policy module letting rsyslog read the audit log, and port labels for the receiver ports | `syslogd_t` can do neither by default |
+| SELinux enabled | A policy module letting rsyslog read the audit log, port labels for the receiver ports, and the policy's own label on `/var/lib/rsyslog` where the role set it | By default `syslogd_t` can't read the log or use the ports, and a directory Ansible makes has a label it can't write |
 | el6 | `USE_AUGENRULES="yes"` | Its init script otherwise ignores `rules.d` |
+| audit 4 (`audit-rules.service`) | A drop-in that skips the unit's rule load on a locked kernel | SUSE 16's auditd stays stopped when that load fails |
 | Kernel locked by `-e 2` | `auditd.conf` changes at restart, new rules at the next reboot | The kernel rejects rule changes until reboot |
 
 ## Design considerations
 
 - Both streams are plaintext by default, and `syslog-tls` or `relp-tls` encrypts them. [Security considerations](security-considerations.md) covers what the role changes on the host.
 - The disk-assisted queues hold records through a receiver outage. `--backlog_wait_time 0` trades lost events for a host that never stalls on a full kernel backlog.
-- The role fingerprints each service's config, `auditd.conf` and `rules.d` for auditd and `rsyslog.conf` and `rsyslog.d` for rsyslog. It restarts a service when its fingerprint differs from the one in `/var/lib/hyperi_audit/applied.json`, and writes that file only after the restart and rule load succeed. A run that fails part-way is finished by the next one. It then logs how many of the merged rules the kernel holds.
+- The role fingerprints each service's config, `auditd.conf` and `rules.d` for auditd and `rsyslog.conf`, `rsyslog.d` and the SELinux policy source for rsyslog. It restarts a service when its fingerprint differs from the one in `/var/lib/hyperi_audit/applied.json`, and writes that file only after the restart and rule load succeed. A run that fails part-way is finished by the next one. It then logs how many of the merged rules the kernel holds.
 - Every rule costs each syscall it can match, so the ruleset uses the cheapest form each watch allows ([the cost of a rule](rulesets.md#the-cost-of-a-rule)).
 
 ## Why it's built this way

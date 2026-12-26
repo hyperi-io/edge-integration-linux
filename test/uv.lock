@@ -286,6 +286,7 @@ source = { virtual = "." }
 [package.dev-dependencies]
 dev = [
     { name = "ansible-core" },
+    { name = "jinja2" },
     { name = "pytest" },
     { name = "pyyaml" },
 ]
@@ -303,6 +304,7 @@ lint = [
 [package.metadata.requires-dev]
 dev = [
     { name = "ansible-core", specifier = ">=2.22" },
+    { name = "jinja2", specifier = ">=3.1" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pyyaml", specifier = ">=6" },
 ]

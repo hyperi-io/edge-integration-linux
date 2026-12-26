@@ -1,0 +1,20 @@
+{# rsyslog follows a file with inotify, and a policy that knows the watch
+   permission denies that without it. An older policy rejects the name. #}
+{% set watch = ' watch' if hyperi_audit_selinux_watch.stat.exists else '' %}
+# What the reference policy's logging_read_audit_log(syslogd_t) grants, written
+# out so that it compiles without selinux-policy-devel, and watch.
+module rsyslog_read_audit_logs 1.1;
+
+require {
+    type syslogd_t;
+    type auditd_log_t;
+    type var_t;
+    class dir { getattr ioctl lock open read search{{ watch }} };
+    class file { getattr ioctl lock open read{{ watch }} };
+    class lnk_file { getattr read };
+}
+
+allow syslogd_t var_t:dir { getattr open search };
+allow syslogd_t auditd_log_t:dir { getattr ioctl lock open read search{{ watch }} };
+allow syslogd_t auditd_log_t:file { getattr ioctl lock open read{{ watch }} };
+allow syslogd_t auditd_log_t:lnk_file { getattr read };

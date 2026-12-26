@@ -7,11 +7,12 @@ No task reverses a deploy, so removal is by hand, as root on each host. Removing
 | Wrote `/etc/audit/rules.d/hyperi-audit.rules` | Deleting it. The other files in `rules.d` were never touched. |
 | Set nine values in `/etc/audit/auditd.conf` | Restoring the file from config management or a backup ([the values](configuration.md#auditdconf)). Reinstalling the audit package keeps a changed config file. |
 | Wrote `/etc/rsyslog.d/99-hyperi-rsyslog.conf` | Deleting it, then its queue files in rsyslog's work directory. |
-| Created `/var/lib/rsyslog`, where the host's config set no work directory and it wasn't there | Deleting it if nothing else uses it. |
+| Created `/var/lib/rsyslog`, where the host's config set no work directory and it wasn't there | Deleting it if nothing else uses it. The SELinux label on one that was there is the policy's own and can stay. |
 | Appended `$IncludeConfig /etc/rsyslog.d/*.conf` to `/etc/rsyslog.conf`, where nothing included `rsyslog.d` | Deleting that line, where it is the file's only mention of `rsyslog.d`. |
-| Set `USE_AUGENRULES="yes"` in `/etc/sysconfig/auditd` (el6) | Setting it back to `"no"`. |
+| Wrote `/etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf` (audit 4) | Deleting it, then `systemctl daemon-reload`. |
+| Set `USE_AUGENRULES="yes"` in `/etc/sysconfig/auditd` (el6) | Running `augenrules`, then setting it back to `"no"`. |
 | Loaded the SELinux module `rsyslog_read_audit_logs` and labelled the receiver ports | `semodule -r` and `semanage port -d`. The port labels are harmless to leave. |
-| Installed `rsyslog-gnutls` or `rsyslog-relp` for a TLS or RELP transport | Removing the package, if nothing else uses it. |
+| Installed `rsyslog-gnutls` or `rsyslog-relp` for a TLS or RELP transport, the SELinux policy tools on SELinux hosts where it forwarded, and `findutils` where it was missing | Removing the package, if nothing else uses it. |
 
 To remove it:
 
@@ -20,6 +21,7 @@ To remove it:
    ```sh
    grep -i workdirectory /etc/rsyslog.d/99-hyperi-rsyslog.conf
    rm -f /etc/audit/rules.d/hyperi-audit.rules /etc/rsyslog.d/99-hyperi-rsyslog.conf
+   rm -f /etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf
    rm -rf /var/lib/hyperi_audit
    ```
 
@@ -31,15 +33,16 @@ To remove it:
    semodule -r rsyslog_read_audit_logs
    ```
 
-5. Check `auditctl -s`. If it shows `enabled 2`, the kernel is locked: reboot, and skip the next step.
-6. Otherwise load the remaining rules and restart the services. EL's auditd unit sets `RefuseManualStop=yes`, so restart auditd there with `service auditd restart` in place of `systemctl`:
+5. Check `auditctl -s`. If it shows `enabled 2`, the kernel is locked: reboot, and skip the next step. On el6 first run `augenrules` and set `USE_AUGENRULES="no"`. With `"no"` the boot loads `/etc/audit/audit.rules` as it stands.
+6. Otherwise load the remaining rules and restart the services. EL's auditd unit sets `RefuseManualStop=yes`, so restart auditd there with `service auditd restart` in place of `systemctl`. el6 has no `systemctl`: use `service auditd restart` and `service rsyslog restart`.
 
    ```sh
+   systemctl daemon-reload
    augenrules --load
    systemctl restart auditd rsyslog
    ```
 
-7. Delete what the forwarder left in rsyslog's work directory: the queue files named `hyperi_audit*` and `hyperi_syslog*`, and the read position in `audit.log`. That is `audit_log` on el6 and an `imfile-state:` file elsewhere. The directory is the one step 1 printed, or the one your rsyslog config sets.
+7. Delete what the forwarder left in rsyslog's work directory: the queue files named `hyperi_audit*` and `hyperi_syslog*`, and the read position in `audit.log`. That is `audit_log` on el6 and elsewhere the file `grep -l audit.log imfile-state:*` prints there. The directory is the one step 1 printed, or the one your rsyslog config sets. On SUSE look in `/` too.
 8. Check the host:
 
    ```sh

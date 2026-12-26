@@ -8,6 +8,7 @@ requires-python = ">=3.14"
 # Used to run the tests and never shipped.
 dev = [
     "ansible-core>=2.22",
+    "jinja2>=3.1",
     "pytest>=9.2",
     "pyyaml>=6",
 ]
