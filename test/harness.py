@@ -55,6 +55,7 @@ CONFIG_PROBLEMS = (
     "not found",
     "more than once",
     "already in this config",
+    "no working or state file directory",
 )
 
 
