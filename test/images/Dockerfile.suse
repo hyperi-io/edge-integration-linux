@@ -4,6 +4,10 @@
 # BASE comes from matrix.yml.
 ARG BASE
 FROM ${BASE}
-RUN zypper --non-interactive --gpg-auto-import-keys refresh \
+# Leap 15.6 asks download.opensuse.org, which can redirect to a mirror that stalls
+# for a minute a package. Leap 16 already uses openSUSE's CDN.
+RUN sed -i 's|http://download.opensuse.org|https://cdn.opensuse.org|' /etc/zypp/repos.d/*.repo \
+ && ! grep -rq download.opensuse.org /etc/zypp/repos.d \
+ && zypper --non-interactive --gpg-auto-import-keys refresh \
  && zypper --non-interactive install python311 sudo procps rsyslog audit util-linux-systemd \
  && zypper clean --all

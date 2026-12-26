@@ -11,6 +11,11 @@ hyperi_audit_forward: true
 # medium plus more.
 hyperi_audit_level: medium
 
+# true starts each audit key with its MITRE ATT&CK technique id (T1059_root_tmp),
+# false leaves the name alone (root_tmp). Empty keeps what the rules on the host
+# have, and a new host gets plain names.
+hyperi_audit_attack_labels: ""
+
 # Overlays applied on top of the level. Any of: webserver, edge, container-host.
 # docs/configuration.md describes what each one adds and removes.
 hyperi_audit_use_cases: []

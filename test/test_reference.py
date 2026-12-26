@@ -6,6 +6,7 @@ rules a heavier level replaces with a broader one.
 """
 
 import hashlib
+import re
 from pathlib import Path
 
 import pytest
@@ -14,15 +15,18 @@ import harness
 
 RULES = harness.HERE.parent / "rules"
 PROFILES = ("low", "medium", "high", "internet")
+# The same files with ATT&CK ids in their keys.
+LABELLED = "attack-labels/"
+ATTACK_ID = re.compile(r"T\d{4}(?:\.\d{3})?_")
 
 
 def _systemd_dir(path: str) -> str:
-    return f"-a always,exit -F arch=b64 -F perm=wa -F dir={path} -k T1543.002_systemd"
+    return f"-a always,exit -F arch=b64 -F perm=wa -F dir={path} -k systemd"
 
 
 def _ptrace(a0: str = "") -> str:
     request = f" -F a0={a0}" if a0 else ""
-    return f"-a always,exit -F arch=b64 -S ptrace{request} -k T1055.008_ptrace"
+    return f"-a always,exit -F arch=b64 -S ptrace{request} -k ptrace"
 
 
 # lighter-level rule -> the heavier-level rule that covers it (None: dropped).
@@ -48,9 +52,19 @@ def rule_lines(text: str) -> list[str]:
     return [x for x in text.splitlines() if x and not x.startswith("#")]
 
 
-def committed(profile: str) -> str:
+def file_name(profile: str, folder: str = "") -> str:
+    """Return a reference file's path under rules/."""
+    return f"{folder}hyperi-audit-{profile}.rules"
+
+
+def committed(profile: str, folder: str = "") -> str:
     """Return the committed reference ruleset for a profile."""
-    return (RULES / f"hyperi-audit-{profile}.rules").read_text(encoding="utf-8")
+    return (RULES / file_name(profile, folder)).read_text(encoding="utf-8")
+
+
+def keys_of(rule: str) -> list[str]:
+    """Return a rule's keys in order."""
+    return re.findall(r"-k (\S+)", rule)
 
 
 def test_reference_files_are_current(tmp_path: Path) -> None:
@@ -65,10 +79,11 @@ def test_reference_files_are_current(tmp_path: Path) -> None:
         env=harness.ansible_env(),
     )
     stale = [
-        p
+        file_name(p, folder)
         for p in PROFILES
-        if (tmp_path / f"hyperi-audit-{p}.rules").read_text(encoding="utf-8")
-        != committed(p)
+        for folder in ("", LABELLED)
+        if (tmp_path / file_name(p, folder)).read_text(encoding="utf-8")
+        != committed(p, folder)
     ]
     assert not stale, (
         f"rules/ is stale for {stale}: run "
@@ -110,6 +125,19 @@ def test_every_rule_is_keyed() -> None:
                 assert " -k " not in line, f"{profile}: exclude with a key: {line}"
             elif line.startswith(("-a ", "-w ")):
                 assert " -k " in line or "key=" in line, f"{profile}: no key: {line}"
+
+
+@pytest.mark.parametrize("profile", PROFILES)
+def test_the_two_forms_differ_in_their_keys_alone(profile: str) -> None:
+    plain, labelled = (rule_lines(committed(profile, f)) for f in ("", LABELLED))
+    assert not [rule for rule in plain if ATTACK_ID.search(rule)]
+    for rule, label in zip(plain, labelled, strict=True):
+        others = {key for key in keys_of(label) if not ATTACK_ID.match(key)}
+        assert others <= set(keys_of(rule)), rule
+    assert [x.partition(" -k ")[0].split() for x in plain] == [
+        x.partition(" -k ")[0].split() for x in labelled
+    ]
+    assert len(set(plain)) == len(set(labelled))
 
 
 def test_files_end_locked() -> None:
