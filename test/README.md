@@ -19,9 +19,10 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 
 | File | Checks |
 |---|---|
-| `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. The forwarder sets a work directory on SUSE and el6 alone. On Leap 16.1 a work directory the host sets has to exist, and is kept. |
+| `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. The forwarder sets a work directory on SUSE and el6 alone. On Leap 16.1 a work directory the host sets has to exist, and is kept. `test_filters.py` runs the command that looks for one. |
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and each bad input in `INVALID` fails with the right message. |
-| `test_filters.py` | The role's filter plugins as plain functions, with no container: the audit keys' names, which directories the path rules need, and which rules a host can't hold. Also the command that looks for the host's work directory. |
+| `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, which rules a host can't hold, and each key's name. `audit-keys.txt` has every key a release has used, and one that goes missing fails. |
+| `test_attack.py` | No container: each ATT&CK id in the template is current, or retired with a successor. It lists the retired ones. To update `attack/`, copy the folder unchanged from [hyperi-agent](https://github.com/hyperi-io/hyperi-agent/tree/main/attack). |
 | `test_transports.py` | On Debian 13, Ubuntu 24.04 and Rocky 9: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. `relp` is also delivered through the receiver's `imrelp` listener. |
 
 The harness does not cover five things, and a passing run says nothing about them:

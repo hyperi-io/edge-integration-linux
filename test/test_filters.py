@@ -68,16 +68,33 @@ def test_a_key_loses_its_attack_id_with_labels_off(keys: str, plain: str) -> Non
     assert filters.name_keys(text, labels=True) == text
 
 
-def test_a_plain_key_means_one_thing() -> None:
+def template_keys() -> list[list[str]]:
+    """Return each template rule's keys, in order."""
     template = _REPO / "roles/hyperi_audit/templates/hyperi-audit.rules.j2"
     lines = template.read_text(encoding="utf-8").splitlines()
+    pattern = r"(?:-k |-F key=|wdir\([^,]+, '\w+', ')([\w.-]+)"
+    found = [re.findall(pattern, x) for x in lines if not x.startswith("#")]
+    return [keys for keys in found if keys]
+
+
+def test_no_key_is_renamed_or_dropped() -> None:
+    kept = (_REPO / "test/audit-keys.txt").read_text(encoding="utf-8").splitlines()
+    now = set()
+    for keys in template_keys():
+        rule = f"-w /x {' '.join(f'-k {key}' for key in keys)}"
+        plain = re.findall(r"-k (\S+)", filters.name_keys(rule, labels=False))
+        now.add(f"{' '.join(keys)} = {' '.join(plain)}")
+    gone = sorted(set(kept) - now)
+    assert not gone, "a saved search on these keys finds nothing now"
+    assert not now - set(kept), "add each new key to test/audit-keys.txt"
+
+
+def test_a_plain_key_means_one_thing() -> None:
     names = defaultdict(set)
-    for line in lines:
-        keys = re.findall(r"(?:-k |wdir\([^,]+, '\w+', ')([\w.-]+)", line)
-        if keys and not line.startswith("#"):
-            labelled = [key for key in keys if filters._ATTACK_ID.match(key)]
-            key = (labelled or keys)[0]
-            names[filters.plain_key(key)].add(key)
+    for keys in template_keys():
+        labelled = [key for key in keys if filters._ATTACK_ID.match(key)]
+        key = (labelled or keys)[0]
+        names[filters.plain_key(key)].add(key)
     assert len(names) > 100
     assert not {name: keys for name, keys in names.items() if len(keys) > 1}
     # SigmaHQ's.
