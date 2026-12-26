@@ -42,7 +42,11 @@ distros:
     base: amazonlinux:2023
     family: el
     eol: false
-  - id: opensuse-leap-15.6
+  - id: opensuse-leap-16.1
+    base: opensuse/leap:16.1
+    family: suse
+    eol: false
+  - id: opensuse-leap-15.6      # ended upstream, kept for SLES 15
     base: opensuse/leap:15.6
     family: suse
     eol: false
