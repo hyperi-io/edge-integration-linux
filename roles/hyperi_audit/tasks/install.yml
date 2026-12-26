@@ -25,6 +25,23 @@
   until: hyperi_audit_install is success
   notify: hyperi_audit restart
 
+# EL 10 has auditctl and augenrules in a package that audit only recommends.
+- name: Check whether augenrules came with auditd
+  ansible.builtin.stat:
+    path: /sbin/augenrules
+  register: hyperi_audit_augenrules
+
+- name: Install the rule loader
+  ansible.builtin.package:
+    name: audit-rules
+    state: present
+  register: hyperi_audit_rules_install
+  retries: 6
+  delay: 10
+  until: hyperi_audit_rules_install is success
+  when: not hyperi_audit_augenrules.stat.exists
+  notify: hyperi_audit restart
+
 # A minimal Amazon Linux 2023 has no find, which the tasks below run.
 - name: Install find
   ansible.builtin.package:
