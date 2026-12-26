@@ -82,7 +82,7 @@
   ansible.builtin.file:
     path: "{{ item.path }}"
     state: directory
-    follow: false
+    follow: "{{ item.path != '/var/log/hyperi-tls' }}"
     owner: "{{ item.owner }}"
     group: "{{ item.group }}"
     mode: "{{ item.mode }}"

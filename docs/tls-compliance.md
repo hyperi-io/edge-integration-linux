@@ -69,7 +69,7 @@ A profile only judges. It never changes what the host accepts.
 | `/var/lib/hyperi-tls` | The last result of each check, and a hash of what it found | root and `hyperi-tls` |
 | `/var/log/hyperi-tls` | The records rsyslog reads | root. `hyperi-tls` can write in the records files and can't add or replace one |
 
-`hyperi-tls` is a locked system account with no shell and no home. On Ubuntu `syslog` joins its group, so rsyslog can read the records. The account can't replace the records file, because rsyslog often runs as root and would send whatever a link there pointed at. Ubuntu's `syslog` account can write `/var/log` and so can swap the whole folder. A deploy that finds a link in its place, or in place of the records file, stops.
+`hyperi-tls` is a locked system account with no shell and no home. On Ubuntu `syslog` joins its group, so rsyslog can read the records. The account can't replace the records file, because rsyslog often runs as root and would send whatever a link there pointed at. Ubuntu's `syslog` account can write `/var/log` and so can swap the whole folder. A deploy that finds a link in its place, or in place of the records file, stops. Swapped at the moment a deploy or logrotate is at work, the folder can still send one new file, `records.ndjson`, to a place of `syslog`'s choosing. `hyperi-tls` can write in that file and `syslog` can't.
 
 Before each run the program checks that root alone can write its files, its units and every folder above them. Otherwise it checks nothing and sends one summary with `compliance.status_code` set to `untrusted`. The summary names the path, and so does `journalctl -t hyperi-compliance`. A run that stops on an error it didn't expect sends one with `error`. The unit fails both times.
 

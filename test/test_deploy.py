@@ -317,5 +317,11 @@ def test_turning_the_check_off_removes_it_from_a_running_host() -> None:
     deploy(compliance=False)
     assert sudo("systemctl", "is-active", TIMER, check=False).strip() == "inactive"
     assert "hyperi-tls" not in sudo("systemctl", "list-unit-files", "--no-pager")
-    for path in ("/opt/hyperi-tls", "/etc/hyperi-tls", "/etc/logrotate.d/hyperi-tls"):
+    for path in (
+        "/opt/hyperi-tls",
+        "/etc/hyperi-tls",
+        "/var/lib/hyperi-tls",
+        "/etc/logrotate.d/hyperi-tls",
+        "/etc/tmpfiles.d/hyperi-tls.conf",
+    ):
         assert not os.path.exists(path)

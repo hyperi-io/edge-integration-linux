@@ -3,7 +3,7 @@
   ansible.builtin.stat:
     path: "{{ item }}"
   loop:
-    - /opt/hyperi-tls/hyperi_tls_check.py
+    - /opt/hyperi-tls/compliance
     - /etc/systemd/system/hyperi-tls.timer
   register: hyperi_audit_compliance_found
 
@@ -19,6 +19,13 @@
         state: stopped
       when: hyperi_audit_compliance_found.results[1].stat.exists and hyperi_audit_start_services | bool
 
+    # One under way would write its state back.
+    - name: Stop the TLS check
+      ansible.builtin.systemd:
+        name: hyperi-tls.service
+        state: stopped
+      when: hyperi_audit_compliance_found.results[1].stat.exists and hyperi_audit_start_services | bool
+
     - name: Remove the TLS check's files
       ansible.builtin.file:
         path: "{{ item }}"
@@ -28,13 +35,13 @@
         - /etc/systemd/system/hyperi-tls.service
         - /etc/logrotate.d/hyperi-tls
         - /etc/tmpfiles.d/hyperi-tls.conf
-        - /opt/hyperi-tls/compliance
+        - /opt/hyperi-tls/hyperi_tls_check.py
         - /opt/hyperi-tls/hyperi_tls_judge.py
         - /etc/hyperi-tls/config.json
         - /var/lib/hyperi-tls/state.json
         - /var/lib/hyperi-tls/state.json.new
         # Last, as it is what the next run looks for if this one stops.
-        - /opt/hyperi-tls/hyperi_tls_check.py
+        - /opt/hyperi-tls/compliance
 
     # rmdir can't delete a site's file, whatever turns up in the folder.
     - name: Remove the TLS check's empty folders

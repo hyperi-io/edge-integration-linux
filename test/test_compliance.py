@@ -103,7 +103,7 @@ def test_a_deploy_stops_at_a_link_in_place_of_the_records(
     representative: tuple[Mapping, str], link: str, target: str
 ) -> None:
     distro, name = representative
-    look = f"stat -c '%U:%G %a' {target}"
+    look = f"stat -c '%U:%G %a' {target}; sha256sum {target} 2>/dev/null"
     before = harness.exec_in(name, look).stdout
     harness.exec_in(name, f"mkdir -p /var/log/hyperi-tls; rm -rf {link}")
     harness.exec_in(name, f"ln -s {target} {link}")
@@ -112,6 +112,9 @@ def test_a_deploy_stops_at_a_link_in_place_of_the_records(
     assert ran.returncode != 0
     assert "is link" in ran.stdout or "exists as a link" in ran.stdout
     assert harness.exec_in(name, look).stdout == before != ""
+    # What it made before it stopped goes with the check.
+    harness.converge(distro)
+    assert_absent(name)
 
 
 def test_a_profile_name_that_is_not_a_name_fails_the_deploy(
