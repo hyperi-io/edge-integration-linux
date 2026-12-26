@@ -95,20 +95,18 @@
 - name: Install the SELinux policy tools
   when: hyperi_audit_selinux_enabled | bool
   block:
-    - name: Install policycoreutils
+    - name: Install the SELinux policy compiler and loader
       ansible.builtin.package:
-        name: policycoreutils
+        name: [checkpolicy, policycoreutils]
         state: present
 
     # Package names differ across EL and SUSE releases. Each is installed if the
     # release has it.
-    - name: Install the SELinux policy build tools this release ships
+    - name: Install the SELinux management tools this release ships
       ansible.builtin.package:
         name: "{{ item }}"
         state: present
       loop:
-        - policycoreutils-devel
-        - selinux-policy-devel
         - policycoreutils-python-utils
         - policycoreutils-python
         - libselinux-python

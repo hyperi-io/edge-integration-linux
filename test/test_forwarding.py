@@ -92,6 +92,10 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
         harness.converge(distro, {"hyperi_audit_selinux_enabled": True})
         modules = harness.exec_in(name, "semodule -l").stdout
         assert "rsyslog_read_audit_logs" in modules
+        # It needs the exact version of the policy the host has, so a host ahead
+        # of its repository can't install it.
+        devel = harness.exec_in(name, "rpm -q selinux-policy-devel")
+        assert devel.returncode != 0
         ports = harness.exec_in(name, "semanage port -l | grep ^syslogd_port_t").stdout
         assert "12201" in ports
         assert "12205" in ports

@@ -16,6 +16,14 @@
   loop: "{{ [hyperi_audit_port_audit, hyperi_audit_port_syslog] | unique }}"
   when: hyperi_audit_seports.stdout is not search('(?m)^\\S+\\s+tcp\\s+(.*[ ,])?' ~ item ~ '(,|$)')
 
+# A directory Ansible makes takes its parent's label, which rsyslog can't write.
+- name: Give the forwarder's work directory the label the host's policy sets
+  ansible.builtin.file:
+    path: /var/lib/rsyslog
+    setype: _default
+  when: not hyperi_audit_rsyslog_workdir_set | bool
+  notify: hyperi_audit restart
+
 - name: Check whether the audit log read policy is loaded
   ansible.builtin.command:
     argv: [semodule, -l]
@@ -25,18 +33,6 @@
 - name: Build and load the audit log read policy
   when: hyperi_audit_semodules.stdout is not search('(?m)^rsyslog_read_audit_logs(\\s|$)')
   block:
-    - name: Check for the SELinux policy build tooling
-      ansible.builtin.stat:
-        path: /usr/share/selinux/devel/Makefile
-      register: hyperi_audit_selinux_makefile
-
-    - name: Fail when the policy build tooling is missing
-      ansible.builtin.assert:
-        that:
-          - hyperi_audit_selinux_makefile.stat.exists
-        fail_msg: "SELinux policy build tooling is missing: install policycoreutils-devel (or selinux-policy-devel) for this release"
-        quiet: true
-
     # mkdtemp: a 0700 root-owned directory with an unpredictable name.
     - name: Create a private build directory
       ansible.builtin.tempfile:
@@ -56,7 +52,13 @@
 
         - name: Compile the policy module
           ansible.builtin.command:
-            argv: [make, -f, /usr/share/selinux/devel/Makefile, rsyslog_read_audit_logs.pp]
+            argv: [checkmodule, -M, -m, -o, rsyslog_read_audit_logs.mod, rsyslog_read_audit_logs.te]
+            chdir: "{{ hyperi_audit_selinux_build.path }}"
+          changed_when: true
+
+        - name: Package the policy module
+          ansible.builtin.command:
+            argv: [semodule_package, -o, rsyslog_read_audit_logs.pp, -m, rsyslog_read_audit_logs.mod]
             chdir: "{{ hyperi_audit_selinux_build.path }}"
           changed_when: true
 
