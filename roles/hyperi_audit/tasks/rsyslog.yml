@@ -52,6 +52,14 @@
     mode: "0644"
   notify: hyperi_audit restart
 
+# SUSE's rsyslog.conf includes a file the unit's ExecStartPre makes. Until the
+# service has started once it is missing, and rsyslog 8.2608 calls that an error.
+- name: Make the file SUSE's rsyslog.conf includes
+  ansible.builtin.command:
+    argv: [/usr/sbin/rsyslog-service-prepare]
+    creates: /run/rsyslog/additional-log-sockets.conf
+    removes: /usr/sbin/rsyslog-service-prepare
+
 # rsyslogd -N1 parses the whole config without starting the daemon. It exits
 # non-zero on some warnings, so only an error line fails the run.
 - name: Check the rsyslog config parses
