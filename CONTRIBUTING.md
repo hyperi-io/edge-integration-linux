@@ -83,5 +83,5 @@ CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on y
 
 - Outbound to EdgeStream Hub, HyperI's syslog receiver: the role sends to its syslog listeners, UDP, TCP and TLS, so a transport change here has to match what EdgeStream Hub accepts. RELP waits on EdgeStream Hub adding RELP ingest ([issue #2](https://github.com/hyperi-io/edge-integration-linux/issues/2)).
 - Outbound to `hyperi-io/renovate-config`: `renovate.json` extends its preset, so its rules decide how harness dependencies get updated.
-- Outbound to hyperi-ci's runner variables: `HYPERCI_RUNNERS` is a JSON map that picks the runner for `lint`, `harness` and the release job, and has to be set. `HYPERCI_DOCKERHUB_MIRROR` can be unset.
+- Outbound to hyperi-ci's runner variables: `HYPERCI_RUNNERS` is a JSON map that picks the runner for `lint`, `harness` and the release job. The release job needs it. Without it the other two use a GitHub-hosted runner, in a public repo or on a fork's pull request. `HYPERCI_DOCKERHUB_MIRROR` can be unset.
 - Inbound: deployments take the role from a clone or the release tarball, and no repo builds on it in code.

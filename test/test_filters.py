@@ -62,17 +62,15 @@ def test_a_key_loses_its_attack_id_with_labels_off(keys: str, plain: str) -> Non
     assert filters.name_keys(text, labels=True) == text
 
 
-# Ids MITRE has replaced, each on a rule beside its replacement.
-RETIRED = {"T1070.002", "T1562", "T1562.001", "T1562.006"}
-
-
 def test_a_plain_key_means_one_thing() -> None:
     template = _REPO / "roles/hyperi_audit/templates/hyperi-audit.rules.j2"
     lines = template.read_text(encoding="utf-8").splitlines()
-    rules = "\n".join(line for line in lines if not line.startswith("#"))
     names = defaultdict(set)
-    for key in re.findall(r"\bT\d{4}(?:\.\d{3})?_\w+", rules):
-        if key.partition("_")[0] not in RETIRED:
+    for line in lines:
+        keys = re.findall(r"(?:-k |wdir\('[^']+', '\w+', ')([\w.-]+)", line)
+        if keys and not line.startswith("#"):
+            labelled = [key for key in keys if filters._ATTACK_ID.match(key)]
+            key = (labelled or keys)[0]
             names[filters.plain_key(key)].add(key)
     assert len(names) > 100
     assert not {name: keys for name, keys in names.items() if len(keys) > 1}

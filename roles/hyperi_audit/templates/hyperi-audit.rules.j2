@@ -1,5 +1,5 @@
 # {{ ansible_managed }}
-# HyperI auditd ruleset. Level {{ hyperi_audit_effective_level }}, overlays: {{ hyperi_audit_effective_use_cases | join(', ') or 'none' }}, ATT&CK labels {{ 'on' if hyperi_audit_labelled | default(false) | bool else 'off' }}.
+# HyperI auditd ruleset. Level {{ hyperi_audit_effective_level }}, overlays: {{ hyperi_audit_effective_use_cases | join(', ') or 'none' }}, ATT&CK labels {{ 'on' if hyperi_audit_labelled | bool else 'off' }}.
 # Source: edge-integration-linux, roles/hyperi_audit/templates/hyperi-audit.rules.j2
 # License: Apache-2.0. Copyright (c) 2026 HYPERI PTY LIMITED.
 #
@@ -114,7 +114,7 @@
 -w {{ path }}/ -p {{ perm }} -k {{ key }}
 {%- endif %}
 {%- endmacro %}
-{% filter hyperi_audit_name_keys(hyperi_audit_labelled | default(false) | bool) | hyperi_audit_fit_syscalls(hyperi_audit_syscalls | default({}), hyperi_audit_exec_links | default({})) %}
+{% filter hyperi_audit_name_keys(hyperi_audit_labelled | bool) | hyperi_audit_fit_syscalls(hyperi_audit_syscalls | default({}), hyperi_audit_exec_links | default({})) %}
 
 ## --- Control ---------------------------------------------------------------
 -D

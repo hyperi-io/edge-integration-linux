@@ -20,7 +20,7 @@ The role checks every input before it touches the host, so a bad value fails the
 | `hyperi_audit_tls_client_cert` | empty | absolute path on the endpoint | The endpoint's certificate. Required for `mutual`. |
 | `hyperi_audit_tls_client_key` | empty | absolute path on the endpoint | The endpoint's private key. Required for `mutual`. |
 | `hyperi_audit_tls_permitted_peer` | empty | a certificate name, no spaces or quotes | The name the receiver's certificate must carry under `server` and `mutual`. Empty means the receiver address. Required when the receiver address is an IP. |
-| `hyperi_audit_attack_labels` | empty | `true`, `false`, empty | `true` starts each audit key with its MITRE ATT&CK technique id. Empty keeps what the host has, and a new host gets plain names ([ATT&CK labels](#attck-labels)). |
+| `hyperi_audit_attack_labels` | empty | `true`, `false`, empty | `true` starts an audit key with its MITRE ATT&CK technique id, where one maps. Empty keeps what the host has, and a new host gets plain names ([ATT&CK labels](#attck-labels)). |
 | `hyperi_audit_port_audit` | `12201` | 1 to 65535 | Receiver port for the audit stream. |
 | `hyperi_audit_port_syslog` | `12205` | 1 to 65535 | Receiver port for the syslog stream. |
 | `hyperi_audit_start_services` | `true` | boolean | `false` writes the config and leaves services alone. The container harness uses it, because its containers run no init. |

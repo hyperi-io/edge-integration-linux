@@ -27,6 +27,11 @@ _PLAIN_KEYS = {
 }
 
 
+def _rejoin(lines: Sequence[str], text: str) -> str:
+    """Join lines, ending as the text they came from does."""
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+
+
 def _is_exec_rule(line: str) -> bool:
     return " -p x" in line or "-F perm=x" in line
 
@@ -60,8 +65,7 @@ def name_keys(text: str, labels: bool) -> str:
             names = dict.fromkeys(plain_key(key) for key in kept)
             line = _KEY.sub("", line) + "".join(f" -k {name}" for name in names)
         out.append(line)
-    trailer = "\n" if text.endswith("\n") else ""
-    return "\n".join(out) + trailer
+    return _rejoin(out, text)
 
 
 def fit_syscalls(
@@ -109,8 +113,7 @@ def fit_syscalls(
                 continue
             seen.add(rule)
         out.append(line)
-    trailer = "\n" if text.endswith("\n") else ""
-    return "\n".join(out) + trailer
+    return _rejoin(out, text)
 
 
 def exec_paths(text: str) -> list[str]:
@@ -157,8 +160,7 @@ def split_syscalls(text: str, portable: Sequence[str]) -> str:
         if common:
             out.append(f"{head}{''.join(f' -S {n}' for n in common)}{tail}")
         out.extend(f"{head} -S {n}{tail}" for n in names if n not in keep)
-    trailer = "\n" if text.endswith("\n") else ""
-    return "\n".join(out) + trailer
+    return _rejoin(out, text)
 
 
 def _rule_lines(text: str) -> list[str]:

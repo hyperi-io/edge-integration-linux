@@ -164,6 +164,25 @@ def test_attack_labels_stay_as_the_host_has_them_until_a_site_chooses(
         assert kept == (setting == {"hyperi_audit_attack_labels": None})
 
 
+def test_the_old_rules_file_decides_only_without_the_current_one(
+    representative: tuple[Mapping, str],
+) -> None:
+    distro, name = representative
+    old = "/etc/audit/rules.d/hs-audit.rules"
+    harness.converge(distro, extra_vars={"hyperi_audit_attack_labels": False})
+    try:
+        harness.exec_in(name, f"echo '-w /x -p wa -k T1059_old' > {old}")
+        harness.converge(distro)
+        rules = harness.read_file(name, harness.RULES_PATH)
+        assert "-k T1059_root_tmp" not in rules
+        harness.exec_in(name, f"rm {harness.RULES_PATH}")
+        harness.converge(distro)
+        rules = harness.read_file(name, harness.RULES_PATH)
+        assert "-k T1059_root_tmp" in rules
+    finally:
+        harness.exec_in(name, f"rm -f {old} {harness.RULES_PATH}")
+
+
 def test_legacy_variable_still_names_the_receiver(
     representative: tuple[Mapping, str],
 ) -> None:

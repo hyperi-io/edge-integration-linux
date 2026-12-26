@@ -123,12 +123,13 @@
     - hyperi_audit_webserver_uids | length == 0
 
 # Searching the folder, a file that isn't there is 1 and one it can't read is 2.
-# hs-audit.rules is this role's file from before it was renamed.
-- name: Look for ATT&CK ids in the rules this host already has
+# hs-audit.rules is this role's file from before it was renamed. Nothing removes
+# it, so it counts only on a host without the current file, which sorts after it.
+- name: Count the ATT&CK ids in the rules this host already has
   ansible.builtin.command:
     argv:
       - grep
-      - -RqE
+      - -RcE
       - --include=hyperi-audit.rules
       - --include=hs-audit.rules
       - '^-[aw] .* -k T[0-9]{4}(\.[0-9]{3})?_'
@@ -136,14 +137,14 @@
   register: hyperi_audit_labels_found
   changed_when: false
   failed_when: hyperi_audit_labels_found.rc not in [0, 1]
-  check_mode: false
 
 - name: Record whether the keys have ATT&CK ids
   ansible.builtin.set_fact:
     hyperi_audit_labelled: >-
       {{ hyperi_audit_attack_labels | bool
          if hyperi_audit_attack_labels | string | lower in ['true', 'false']
-         else hyperi_audit_labels_found.rc == 0 }}
+         else (hyperi_audit_labels_found.stdout_lines | sort | last | default(':0')).split(':')
+              | last | int > 0 }}
 
 - name: Say that the keys keep their ATT&CK ids
   ansible.builtin.debug:

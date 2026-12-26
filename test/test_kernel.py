@@ -289,7 +289,8 @@ def test_detection(
     result, dropped = fires(key, script)
     if level in on.split():
         loaded = sudo("auditctl", "-l", check=False).stdout
-        mine = re.findall(rf"^.*key={re.escape(key)}$", loaded, re.MULTILINE)
+        named = re.compile(rf"(?:-k |key=){re.escape(key)}(?=\s|$)")
+        mine = [line for line in loaded.splitlines() if named.search(line)]
         assert result, (
             f"{key} did not fire at {level}, {dropped} events lost. Loaded: {mine}"
         )
