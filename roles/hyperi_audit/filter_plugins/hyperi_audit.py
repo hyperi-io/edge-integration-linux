@@ -12,7 +12,7 @@ _ATTACK_ID = re.compile(r"^T\d{4}(?:\.\d{3})?_")
 
 # Keys that would share one name without their id, and mean different things.
 _PLAIN_KEYS = {
-    "T1098_account": "account_files",
+    "T1098_account": "chage",
     "T1136_account": "account_tools",
     "T1003.007_process_vm": "process_vm_read",
     "T1055_process_vm": "process_vm_write",

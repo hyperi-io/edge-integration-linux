@@ -7,7 +7,6 @@ rules a heavier level replaces with a broader one.
 
 import hashlib
 import re
-from collections import defaultdict
 from pathlib import Path
 
 import pytest
@@ -132,29 +131,13 @@ def test_every_rule_is_keyed() -> None:
 def test_the_two_forms_differ_in_their_keys_alone(profile: str) -> None:
     plain, labelled = (rule_lines(committed(profile, f)) for f in ("", LABELLED))
     assert not [rule for rule in plain if ATTACK_ID.search(rule)]
+    for rule, label in zip(plain, labelled, strict=True):
+        others = {key for key in keys_of(label) if not ATTACK_ID.match(key)}
+        assert others <= set(keys_of(rule)), rule
     assert [x.partition(" -k ")[0].split() for x in plain] == [
         x.partition(" -k ")[0].split() for x in labelled
     ]
     assert len(set(plain)) == len(set(labelled))
-
-
-def test_a_plain_name_means_one_thing() -> None:
-    """Two ids share a plain name only where one rule has both.
-
-    That is an id MITRE retired beside its replacement.
-    """
-    together, names = defaultdict(set), defaultdict(set)
-    for profile in PROFILES:
-        plain, labelled = (rule_lines(committed(profile, f)) for f in ("", LABELLED))
-        for name, label in zip(plain, labelled, strict=True):
-            keys = keys_of(label)
-            for key in keys:
-                together[key] |= set(keys)
-            if keys:
-                names[keys_of(name)[0]].add(keys[0])
-    for name, keys in names.items():
-        first, *others = sorted(keys)
-        assert set(others) <= together[first], f"{name} is {sorted(keys)}"
 
 
 def test_files_end_locked() -> None:

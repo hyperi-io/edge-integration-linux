@@ -22,7 +22,7 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         harness.converge(distro)
 
         rules = harness.read_file(name, harness.RULES_PATH)
-        assert "Level medium, overlays: none." in rules
+        assert "Level medium, overlays: none, ATT&CK labels off." in rules
         assert rules.rstrip().endswith("-e 2")
         forwarder = harness.read_file(name, harness.FORWARDER_PATH)
         assert harness.RECEIVER_ADDRESS in forwarder

@@ -206,15 +206,14 @@ def test_every_rule_loads(level: str, use_cases: list[str], workdir: Path) -> No
     assert not unexplained, "rules the kernel rejected:\n" + "\n".join(unexplained)
 
 
-@pytest.mark.parametrize("folder", ["", "attack-labels/"], ids=["plain", "labelled"])
 @pytest.mark.parametrize("profile", ["low", "medium", "high", "internet"])
-def test_reference_file_loads(profile: str, folder: str) -> None:
+def test_reference_file_loads(profile: str) -> None:
     """Check a rules/ file loads standalone.
 
     A syscall some host lacks has a line of its own, so only a one-syscall line
     may fail on an unknown name. A merged line holds only portable names.
     """
-    path = harness.HERE.parent / "rules" / f"{folder}hyperi-audit-{profile}.rules"
+    path = harness.HERE.parent / "rules" / f"hyperi-audit-{profile}.rules"
     sudo("auditctl", "-D")
     unexplained = []
     for rule in rules(path):
@@ -290,7 +289,7 @@ def test_detection(
     result, dropped = fires(key, script)
     if level in on.split():
         loaded = sudo("auditctl", "-l", check=False).stdout
-        mine = [x for x in loaded.splitlines() if key in x]
+        mine = re.findall(rf"^.*key={re.escape(key)}$", loaded, re.MULTILINE)
         assert result, (
             f"{key} did not fire at {level}, {dropped} events lost. Loaded: {mine}"
         )

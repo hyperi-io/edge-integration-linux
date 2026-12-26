@@ -69,8 +69,7 @@ CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on y
 
 | Don't | Do | Why |
 |---|---|---|
-| Add a syscall to an existing `-S` list | Give it a line to itself | An unknown syscall makes `auditctl` drop the whole rule, and `-i` hides it. |
-| Rename or remove a key | Add a key and keep the old one | Keys are the output contract. Searches, alerts and SigmaHQ rules match them literally. |
+| Rename, remove or add a key on a rule | Leave its keys alone, when MITRE moves an id too | Keys are the output contract. Searches, alerts and SigmaHQ rules match them literally, and a second key turns both into one hex string. |
 | Put a `never` rule below the `always` rule it should silence | Put it above | The first matching rule in load order decides, file watches included. |
 | Move the execution rules below the excludes | Keep them at the top | An exclude above them hides a root exec. |
 | Scope a session exclude with `auid>=1000` alone | Add `auid!=unset` | Unset is 4294967295, which is over 1000, so the exclude would match every daemon. |

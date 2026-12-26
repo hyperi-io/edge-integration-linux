@@ -30,7 +30,7 @@ SELECTIONS = [
     ),
     (
         {"hyperi_audit_level": "medium", "hyperi_audit_use_cases": ["edge"]},
-        ["pam"],
+        ["pam", "perm_mod"],
         ["connect4", "socket"],
     ),
     (
@@ -45,8 +45,8 @@ SELECTIONS = [
     ),
     (
         {"hyperi_audit_profile_override": "internet"},
-        ["webshell"],
-        ["connect4"],
+        ["webshell", "perm_mod"],
+        ["connect4", "socket"],
     ),
 ]
 
@@ -149,14 +149,19 @@ def test_attack_labels_stay_as_the_host_has_them_until_a_site_chooses(
 ) -> None:
     distro, name = representative
     for setting, key in (
-        ({"hyperi_audit_attack_labels": True}, "T1059_root_tmp"),
-        ({}, "T1059_root_tmp"),
         ({"hyperi_audit_attack_labels": False}, "root_tmp"),
         ({}, "root_tmp"),
+        ({"hyperi_audit_attack_labels": True}, "T1059_root_tmp"),
+        # A key with no value in a vars file.
+        ({"hyperi_audit_attack_labels": None}, "T1059_root_tmp"),
+        ({"hyperi_audit_attack_labels": False}, "root_tmp"),
     ):
-        harness.converge(distro, extra_vars=setting)
+        ran = harness.converge(distro, extra_vars=setting)
         rules = harness.read_file(name, harness.RULES_PATH)
-        assert re.search(rf"-k {key}$", rules, re.MULTILINE), (setting, key)
+        found = set(re.findall(r"-k (\S*root_tmp)$", rules, re.MULTILINE))
+        assert found == {key}, setting
+        kept = "hyperi_audit_attack_labels to true or false to choose" in ran.stdout
+        assert kept == (setting == {"hyperi_audit_attack_labels": None})
 
 
 def test_legacy_variable_still_names_the_receiver(
@@ -179,7 +184,8 @@ def test_forward_off_keeps_the_rules_and_removes_the_forwarder(
     )
     left = harness.exec_in(name, f"test -e {harness.FORWARDER_PATH}")
     assert left.returncode != 0, "the forwarder drop-in is still there"
-    assert "pam" in harness.read_file(name, harness.RULES_PATH)
+    rules = harness.read_file(name, harness.RULES_PATH)
+    assert re.search(r"-k pam$", rules, re.MULTILINE)
 
 
 @pytest.mark.parametrize(

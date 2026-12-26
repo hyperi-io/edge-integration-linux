@@ -52,7 +52,7 @@ The last step makes an event, and the gate is complete once you check it arrived
 
 ```yaml
     - name: Check the event reached the receiver
-      ansible.builtin.command: grep -qE "{{ ansible_facts['hostname'] }}.*key=.(T1053.003_)?cron" /var/log/remote/audit.log
+      ansible.builtin.command: grep -qE '{{ ansible_facts["hostname"] }}.*key="(T1053[.]003_)?cron"' /var/log/remote/audit.log
       delegate_to: receiver.example.com
       register: seen
       until: seen.rc == 0

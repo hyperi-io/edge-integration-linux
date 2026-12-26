@@ -329,7 +329,7 @@
 -w /usr/sbin/adduser  -p x -k account_tools
 ## gpasswd and chage: account changes the useradd and group* watches miss.
 -a always,exit -F arch=b64 -F path=/usr/bin/gpasswd -F perm=x -F auid!=unset -F auid>=1000 -k account_tools
--a always,exit -F arch=b64 -F path=/usr/bin/chage   -F perm=x -F auid!=unset -F auid>=1000 -k account_files
+-a always,exit -F arch=b64 -F path=/usr/bin/chage   -F perm=x -F auid!=unset -F auid>=1000 -k chage
 -w /etc/security/opasswd -k opasswd
 -w /usr/bin/ldapsearch -p x -k ldap
 -a always,exit -F arch=b64 -S setresuid -F a0=0 -F exe=/usr/bin/sudo -k sudo
