@@ -34,6 +34,9 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         forwarder = harness.read_file(name, harness.FORWARDER_PATH)
         assert harness.RECEIVER_ADDRESS in forwarder
         assert 'port="12201"' in forwarder or ":12201" in forwarder
+        # The rest of the matrix sets its own, and keeps it.
+        unset = distro["family"] == "suse" or distro["id"] == "oraclelinux-6"
+        assert ("workdirectory" in forwarder.lower()) is unset
 
         harness.ensure_audit_log(name)
         harness.start_rsyslog(name)

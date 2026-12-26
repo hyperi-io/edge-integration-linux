@@ -11,6 +11,8 @@ Both streams travel as plain TCP syslog unless you pick otherwise. RELP adds ack
 
 Every transport gets the same disk-assisted queue per stream, so a receiver outage spools records to disk, up to 1 GB a stream. Past that cap rsyslog drops new records. TCP syslog can lose the records in flight when a connection breaks, and RELP resends anything the receiver did not acknowledge.
 
+The queue files go in rsyslog's work directory. The role keeps the one set in `/etc/rsyslog.conf` or a `.conf` file in `/etc/rsyslog.d`, and names `/var/lib/rsyslog` where neither sets one. It doesn't look in files included from elsewhere, so move the setting if yours is there. If your rsyslog drops root, set a directory that account can write.
+
 The syslog stream goes out in rsyslog's built-in forward format with a space for each control character in a tag, or an escape such as `#012` from newer releases. A default forward template of your own (`$ActionForwardDefaultTemplate`) doesn't change it, but does change the audit stream over TCP.
 
 EdgeStream Hub takes syslog over UDP, TCP and TLS, so use `tcp` or `syslog-tls` with it. RELP ingest is not in EdgeStream Hub yet, tracked in [issue #2](https://github.com/hyperi-io/edge-integration-linux/issues/2). Any rsyslog `imrelp` listener, syslog-ng or other RELP receiver takes `relp` and `relp-tls`.

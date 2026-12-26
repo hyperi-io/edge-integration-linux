@@ -1,11 +1,17 @@
-"""The role's filters: the audit keys' names, and which rules a host can't hold."""
+"""What the role works out about a host, with no container.
+
+The audit keys' names, which rules a host can't hold, and whether its rsyslog
+config sets a work directory.
+"""
 
 import importlib.util
 import re
+import subprocess
 from collections import defaultdict
 from pathlib import Path
 
 import pytest
+import yaml
 
 _REPO = Path(__file__).resolve().parent.parent
 _PLUGIN = _REPO / "roles/hyperi_audit/filter_plugins/hyperi_audit.py"
@@ -139,3 +145,55 @@ def test_unloadable_names_each_rule_the_host_cannot_hold(
 def test_rulesets_without_path_rules_need_nothing(text: str) -> None:
     assert filters.rule_dirs(text) == []
     assert filters.unloadable(text, [], selinux=False) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "line", "is_set"),
+    [
+        ("rsyslog.conf", "$WorkDirectory /var/spool/rsyslog", True),
+        ("rsyslog.conf", "$WorkDirectory\t/data", True),
+        ("rsyslog.conf", 'global(workDirectory="/data")', True),
+        ("rsyslog.conf", 'global(\n\tworkDirectory = "/data"\n)', True),
+        ("rsyslog.conf", "#$WorkDirectory /data", False),
+        ("rsyslog.conf", "*.info /var/log/messages # no WorkDirectory here", False),
+        ("rsyslog.d/10-site.conf", "$workdirectory /data", True),
+        ("rsyslog.d/10-site.conf.bak", "$WorkDirectory /data", False),
+        ("rsyslog.d/off/10-site.conf", "$WorkDirectory /data", False),
+        ("rsyslog.d/99-hyperi-rsyslog.conf", "$WorkDirectory /data", False),
+    ],
+)
+def test_the_hosts_own_work_directory_is_found(
+    name: str, line: str, is_set: bool, tmp_path: Path
+) -> None:
+    (tmp_path / "rsyslog.d/off").mkdir(parents=True)
+    (tmp_path / "rsyslog.conf").touch()
+    (tmp_path / "rsyslog.d/50-gone.conf").symlink_to(tmp_path / "gone")
+    (tmp_path / name).write_text(f"{line}\n", encoding="utf-8")
+    assert _sets_a_work_directory(tmp_path) is is_set
+
+
+def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
+    (tmp_path / "rsyslog.d").mkdir()
+    (tmp_path / "rsyslog.conf").touch()
+    (tmp_path / "managed").write_text("$WorkDirectory /data\n", encoding="utf-8")
+    (tmp_path / "rsyslog.d/10-site.conf").symlink_to(tmp_path / "managed")
+    assert _sets_a_work_directory(tmp_path)
+
+
+def _sets_a_work_directory(etc: Path) -> bool:
+    """Run the command the role runs, on a copy of /etc."""
+    tasks = _REPO / "roles/hyperi_audit/tasks/rsyslog.yml"
+    argv = next(
+        t["ansible.builtin.command"]["argv"]
+        for t in yaml.safe_load(tasks.read_text(encoding="utf-8"))
+        if t.get("register") == "hyperi_audit_workdir"
+    )
+    found = subprocess.run(
+        [re.sub(r"^/etc\b", str(etc), arg) for arg in argv],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    )
+    return bool(found.stdout)

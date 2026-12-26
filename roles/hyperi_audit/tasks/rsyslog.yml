@@ -24,22 +24,44 @@
 
 # The queues and imfile's state need a work directory, and SUSE and el6 set none.
 # rsyslog 8.2608 then forwards nothing, and older ones write to /.
-- name: Check whether the host's config sets rsyslog's work directory
+# find lists the files that set one, out of those rsyslog loads: no backup and no
+# subfolder, but a symlink's target.
+- name: Look for a work directory in the host's rsyslog config
   ansible.builtin.command:
     argv:
-      - grep
-      - -rEqi
-      - --exclude=99-hyperi-rsyslog.conf
-      - '^([^#]*[ (,])?\$?workDirectory[ =]'
+      - find
+      - -L
       - /etc/rsyslog.conf
       - /etc/rsyslog.d
+      - -maxdepth
+      - "1"
+      - -type
+      - f
+      - -name
+      - "*.conf"
+      - "!"
+      - -name
+      - 99-hyperi-rsyslog.conf
+      - -exec
+      - grep
+      - -Eqi
+      - '^([^#]*[[:space:](,])?\$?workDirectory[[:space:]=]'
+      - "{}"
+      - ;
+      - -print
   register: hyperi_audit_workdir
   changed_when: false
-  failed_when: hyperi_audit_workdir.rc > 1
 
 - name: Record whether the work directory is set
   ansible.builtin.set_fact:
-    hyperi_audit_rsyslog_workdir_set: "{{ hyperi_audit_workdir.rc == 0 }}"
+    hyperi_audit_rsyslog_workdir_set: "{{ hyperi_audit_workdir.stdout | length > 0 }}"
+
+# An existing one keeps its owner and mode, which a host that runs rsyslog as
+# another account relies on.
+- name: Check whether the forwarder's work directory exists
+  ansible.builtin.stat:
+    path: /var/lib/rsyslog
+  register: hyperi_audit_workdir_default
 
 - name: Create the work directory the forwarder names
   ansible.builtin.file:
@@ -48,7 +70,9 @@
     owner: root
     group: root
     mode: "0700"
-  when: not hyperi_audit_rsyslog_workdir_set | bool
+  when:
+    - not hyperi_audit_rsyslog_workdir_set | bool
+    - not hyperi_audit_workdir_default.stat.exists
 
 - name: Include rsyslog.d from rsyslog.conf
   ansible.builtin.lineinfile:
