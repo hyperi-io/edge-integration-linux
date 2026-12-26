@@ -100,13 +100,15 @@
         name: policycoreutils
         state: present
 
-    # Package names differ across EL releases. Each is installed if the release has it.
+    # Package names differ across EL and SUSE releases. Each is installed if the
+    # release has it.
     - name: Install the SELinux policy build tools this release ships
       ansible.builtin.package:
         name: "{{ item }}"
         state: present
       loop:
         - policycoreutils-devel
+        - selinux-policy-devel
         - policycoreutils-python-utils
         - policycoreutils-python
         - libselinux-python

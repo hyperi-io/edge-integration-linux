@@ -15,7 +15,7 @@ No task reverses a deploy, so removal is by hand, as root on each host. Removing
 
 To remove it:
 
-1. Note the work directory if the first line prints one, then delete the rules file and the forwarder:
+1. Note the work directory if the first line prints one. If your own rsyslog queues or `imfile` inputs use it too, set it in `/etc/rsyslog.conf`. Then delete the rules file and the forwarder:
 
    ```sh
    grep -i workdirectory /etc/rsyslog.d/99-hyperi-rsyslog.conf

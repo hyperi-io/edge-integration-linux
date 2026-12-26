@@ -68,3 +68,32 @@ def test_the_hosts_own_work_directory_has_to_exist(network: str) -> None:
         assert "workdirectory" not in forwarder.lower()
     finally:
         harness.teardown_uut(distro)
+
+
+# The policy a host with SELinux on already has, and its images don't.
+_SELINUX_POLICY = {
+    "rocky-9": "dnf -q -y install selinux-policy-targeted",
+    "opensuse-leap-16.1": "zypper -n -q install selinux-policy-targeted",
+}
+
+
+@pytest.mark.parametrize(
+    "distro",
+    [d for d in harness.DISTROS if d["id"] in _SELINUX_POLICY],
+    ids=lambda d: d["id"],
+)
+def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> None:
+    try:
+        harness.bake(distro)
+        name = harness.start_uut(distro)
+        policy = harness.exec_in(name, _SELINUX_POLICY[distro["id"]])
+        assert policy.returncode == 0, policy.stderr
+        # An extra var wins over what the role reads from the container.
+        harness.converge(distro, {"hyperi_audit_selinux_enabled": True})
+        modules = harness.exec_in(name, "semodule -l").stdout
+        assert "rsyslog_read_audit_logs" in modules
+        ports = harness.exec_in(name, "semanage port -l | grep ^syslogd_port_t").stdout
+        assert "12201" in ports
+        assert "12205" in ports
+    finally:
+        harness.teardown_uut(distro)

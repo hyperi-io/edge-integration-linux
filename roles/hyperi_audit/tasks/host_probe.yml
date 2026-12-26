@@ -14,7 +14,8 @@
       {{ ((ansible_facts['getent_passwd'] | default({})).values()
          | rejectattr('1', 'equalto', '0')
          | rejectattr('5', 'search', '(nologin|false|sync|shutdown|halt)$')
-         | rejectattr('4', 'in', ['', '/', '/nonexistent'])
+         | selectattr('4', 'match', '/')
+         | rejectattr('4', 'in', ['/', '/nonexistent'])
          | sort(attribute='1')
          | map(attribute='4') | unique
          | list)[:(hyperi_audit_user_watch_max | int)] }}
@@ -23,11 +24,12 @@
 # /etc/init.d, and prints only the paths that are directories here.
 - name: Check which watched and home directories exist
   ansible.builtin.command:
-    argv: "{{ ['find', '-L'] + hyperi_audit_probe_dirs + ['-maxdepth', '0', '-type', 'd'] }}"
+    argv: "{{ ['find', '-L', '/'] + hyperi_audit_probe_dirs + ['-maxdepth', '0', '-type', 'd'] }}"
   register: hyperi_audit_dir_find
   changed_when: false
-  # 1 is a path that isn't here. Any other failure would drop rules unseen.
-  failed_when: hyperi_audit_dir_find.rc > 1
+  # find exits 1 for a path that isn't here. With no / the probe didn't run, and
+  # the ruleset would lose its directory rules unseen.
+  failed_when: "'/' not in hyperi_audit_dir_find.stdout_lines"
   vars:
     hyperi_audit_probe_dirs: "{{ hyperi_audit_watch_dirs + hyperi_audit_user_homes + hyperi_audit_user_homes | map('regex_replace', '$', '/.ssh') | list }}"
 
