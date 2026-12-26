@@ -175,6 +175,7 @@
       - /etc/audit/rules.d/hyperi-audit.rules
   register: hyperi_audit_labels_found
   changed_when: false
+  check_mode: false
   failed_when: hyperi_audit_labels_found.rc not in [0, 1, 2]
   when: hyperi_audit_attack_labels | string | lower not in ['true', 'false']
 
