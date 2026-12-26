@@ -12,6 +12,7 @@ import re
 import subprocess
 import time
 import uuid
+import warnings
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -273,7 +274,12 @@ def converge(
     legacy = bool(distro.get("eol"))
     playbook = LEGACY_PLAYBOOK if legacy else ["ansible-playbook"]
     cmd = [*playbook, "-i", f"{name},", "converge.yml", "-e", json.dumps(variables)]
-    return run(cmd, check=check, cwd=HERE, env=ansible_env(legacy=legacy))
+    ran = run(cmd, check=check, cwd=HERE, env=ansible_env(legacy=legacy))
+    if not legacy:
+        for line in ran.stderr.splitlines():
+            if "DEPRECATION WARNING" in line:
+                warnings.warn(line, stacklevel=2)
+    return ran
 
 
 def exec_in(name: str, script: str) -> subprocess.CompletedProcess[str]:
