@@ -1,0 +1,225 @@
+---
+# The TLS check runs as an account of its own from a systemd timer, and rsyslog
+# reads the file it writes. Root alone can write anything that decides what it does.
+
+- name: Ask systemd for its version
+  ansible.builtin.command:
+    argv: [systemctl, --version]
+  register: hyperi_audit_systemd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: hyperi_audit_start_services | bool
+
+# The unit's system call filter needs systemd 239.
+- name: Fail where the host can't run the TLS check
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_rsyslog_version is version('8', '>=')
+      - not hyperi_audit_start_services | bool or hyperi_audit_systemd_version is version('239', '>=')
+    fail_msg: >-
+      hyperi_audit_compliance needs rsyslog 8 or later and systemd 239 or later, and this host
+      has rsyslog {{ hyperi_audit_rsyslog_version }} and systemd {{ hyperi_audit_systemd_version }}
+    quiet: true
+  vars:
+    hyperi_audit_systemd_version: "{{ hyperi_audit_systemd.stdout | default('') | regex_search('[0-9]+') | default('0', true) }}"
+
+- name: Install python3 and logrotate
+  ansible.builtin.package:
+    name: [python3, logrotate]
+    state: present
+  register: hyperi_audit_compliance_packages
+
+- name: Ask python3 for its version
+  ansible.builtin.command:
+    argv: [/usr/bin/python3, -I, -c, "import ctypes, sys; print(*sys.version_info[:2], sep='.')"]
+  register: hyperi_audit_host_python
+  changed_when: false
+  check_mode: false
+  when: not (ansible_check_mode and hyperi_audit_compliance_packages is changed)
+
+- name: Fail where python3 is too old for the TLS check
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_host_python.stdout is version('3.6', '>=')
+    fail_msg: "hyperi_audit_compliance needs python3 3.6 or later, and this host has {{ hyperi_audit_host_python.stdout }}"
+    quiet: true
+  when: hyperi_audit_host_python is not skipped
+
+- name: Create the check's group
+  ansible.builtin.group:
+    name: hyperi-tls
+    system: true
+  register: hyperi_audit_compliance_group
+
+- name: Create the check's account, which nobody can log in to
+  ansible.builtin.user:
+    name: hyperi-tls
+    group: hyperi-tls
+    system: true
+    shell: /sbin/nologin
+    home: /nonexistent
+    create_home: false
+    password: "!"
+    comment: HyperI TLS check
+  register: hyperi_audit_compliance_account
+
+# Ubuntu's rsyslog drops from root to syslog, which must read the records. A first
+# dry run has no group to add it to.
+- name: Let rsyslog's account read the records
+  ansible.builtin.user:
+    name: syslog
+    groups: hyperi-tls
+    append: true
+  when:
+    - ansible_facts['distribution'] == 'Ubuntu'
+    - not (ansible_check_mode and hyperi_audit_compliance_group is changed)
+  notify: hyperi_audit restart
+
+- name: Create the check's own folder
+  ansible.builtin.file:
+    path: /opt/hyperi-tls
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: hyperi_audit_compliance_home
+
+# Turning the check off looks for this first, as a site can have folders of these names.
+- name: Mark the check as installed by this role
+  ansible.builtin.copy:
+    content: "The hyperi_audit role installed the TLS check here.\n"
+    dest: /opt/hyperi-tls/hyperi_audit.installed
+    owner: root
+    group: root
+    mode: "0644"
+  when: not (ansible_check_mode and hyperi_audit_compliance_home is changed)
+
+# Ubuntu's syslog account can write /var/log, so it can put a link in either path there.
+# Followed as root, the link would give away the file it names.
+- name: Create the check's other folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    follow: "{{ item.path != '/var/log/hyperi-tls' }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: /opt/hyperi-tls/compliance, owner: root, group: root, mode: "0755"}
+    - {path: /etc/hyperi-tls, owner: root, group: root, mode: "0755"}
+    - {path: /etc/tmpfiles.d, owner: root, group: root, mode: "0755"}
+    - {path: /var/log/hyperi-tls, owner: root, group: hyperi-tls, mode: "0750"}
+    - {path: /var/lib/hyperi-tls, owner: hyperi-tls, group: hyperi-tls, mode: "0700"}
+  loop_control:
+    label: "{{ item.path }}"
+  register: hyperi_audit_compliance_dirs
+
+# On a first dry run these folders don't exist yet, and every step needs them.
+- name: Install the check and its schedule
+  when: not (ansible_check_mode and hyperi_audit_compliance_dirs is changed)
+  vars:
+    # The release writes its version at the top of the changelog.
+    hyperi_audit_release: >-
+      {{ (lookup('ansible.builtin.file', role_path ~ '/../../CHANGELOG.md')
+          | regex_findall('(?m)^#+ \[?([0-9]+\.[0-9]+\.[0-9]+)'))[0] }}
+    hyperi_audit_compliance_settings:
+      version: "{{ hyperi_audit_release }}"
+      profile: "{{ hyperi_audit_compliance_profile }}"
+  block:
+    # The account can write this file and can't replace it.
+    - name: Create the records file
+      ansible.builtin.copy:
+        content: ""
+        dest: /var/log/hyperi-tls/records.ndjson
+        force: false
+        mode: "0640"
+      register: hyperi_audit_compliance_records
+
+    - name: Give the records file to the check's account
+      ansible.builtin.file:
+        path: /var/log/hyperi-tls/records.ndjson
+        state: file
+        follow: false
+        owner: hyperi-tls
+        group: hyperi-tls
+        mode: "0640"
+      when: not (ansible_check_mode and hyperi_audit_compliance_records is changed)
+
+    - name: Install the check
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "/opt/hyperi-tls/{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - {src: hyperi_tls/hyperi_tls_check.py, dest: hyperi_tls_check.py}
+        - {src: hyperi_tls/hyperi_tls_judge.py, dest: hyperi_tls_judge.py}
+        - {src: compliance/compliance.json, dest: compliance/compliance.json}
+        - {src: compliance/schema/profile.schema.json, dest: compliance/profile.schema.json}
+        - {src: compliance/schema/state.schema.json, dest: compliance/state.schema.json}
+      loop_control:
+        label: "{{ item.dest }}"
+      register: hyperi_audit_compliance_program
+
+    # As the check's account, because root must not run a file from /opt that nothing has looked at.
+    - name: Check the profile can be used
+      ansible.builtin.command:
+        argv: [runuser, -u, hyperi-tls, --, /usr/bin/python3, -I, -B, /opt/hyperi-tls/hyperi_tls_check.py, --check-profile]
+        # Ansible before 2.19 turns JSON text back into a mapping unless the filter is here.
+        stdin: "{{ hyperi_audit_compliance_settings | to_nice_json }}"
+      changed_when: false
+
+    - name: Write the check's config
+      ansible.builtin.copy:
+        content: "{{ hyperi_audit_compliance_settings | to_nice_json }}"
+        dest: /etc/hyperi-tls/config.json
+        owner: root
+        group: root
+        mode: "0644"
+      register: hyperi_audit_compliance_config
+
+    - name: Have the host rotate the records file, and recreate it at a boot without one
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - {src: hyperi-tls.logrotate, dest: /etc/logrotate.d/hyperi-tls}
+        - {src: hyperi-tls.tmpfiles, dest: /etc/tmpfiles.d/hyperi-tls.conf}
+      loop_control:
+        label: "{{ item.dest }}"
+
+    - name: Write the check's service and timer
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [hyperi-tls.service, hyperi-tls.timer]
+      register: hyperi_audit_compliance_units
+
+    - name: Start the timer
+      ansible.builtin.systemd:
+        name: hyperi-tls.timer
+        enabled: true
+        state: "{{ 'restarted' if hyperi_audit_compliance_units is changed else 'started' }}"
+        daemon_reload: true
+      when:
+        - hyperi_audit_start_services | bool
+        - not (ansible_check_mode and hyperi_audit_compliance_units is changed)
+
+    # The next hour can be 70 minutes away. A run of the old check can be under way.
+    - name: Run the changed check now
+      ansible.builtin.systemd:
+        name: hyperi-tls.service
+        state: restarted
+        no_block: true
+      when:
+        - hyperi_audit_start_services | bool
+        - hyperi_audit_compliance_program is changed or hyperi_audit_compliance_config is changed or hyperi_audit_compliance_units is changed
+        - not (ansible_check_mode and hyperi_audit_compliance_units is changed)

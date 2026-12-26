@@ -4,7 +4,7 @@ Read this before you deploy to hosts you care about. The role runs as root, chan
 
 The default transport is plain TCP to ports 12201 and 12205. Audit records hold the commands people ran, the files they touched and every privilege change, so anyone on the path can read them and anyone in the path can alter them. On any link you do not control, set `hyperi_audit_transport: syslog-tls` with `hyperi_audit_tls_mode: server` or `mutual` ([transport](transport.md)). `anon` encrypts but authenticates nobody, so it stops a passive listener and not an active one.
 
-The endpoint opens no listening port. It connects out to the receiver, and on SELinux hosts the role labels the receiver ports `syslogd_port_t` so rsyslog may do that.
+The endpoint opens no listening port, the TLS check included. It connects out to the receiver, and on SELinux hosts the role labels the receiver ports `syslogd_port_t` so rsyslog may do that.
 
 ## Forged log lines
 
@@ -37,12 +37,15 @@ While auditd restarts, the kernel holds records in its backlog, and a busy host 
 | Edits nine values in `/etc/audit/auditd.conf` in place | No backup is kept. Capture the stock file first if you may want it back. |
 | Sets `log_group = adm` on Debian and Ubuntu | Every member of `adm` can read `audit.log`. Elsewhere it stays `root`. |
 | Writes the rules file `0640` and the rsyslog drop-in `0644`, both owned by root | The drop-in names the receiver and the certificate paths, never key material. |
-| Sets rsyslog's work directory to `/var/lib/rsyslog` where the host sets none | Your own queues and `imfile` inputs use it too. It holds unsent audit records, and the role creates it `0700` for root. |
-| Runs `/usr/sbin/rsyslog-service-prepare` on SUSE where rsyslog has never started | The rsyslog package's own script. It makes a file SUSE's `rsyslog.conf` includes. |
-| Loads the SELinux module `rsyslog_read_audit_logs` | It grants `syslogd_t` read access to the audit log, and nothing more. |
+| Sets rsyslog's work directory to `/var/lib/rsyslog` where the host sets none | Your own queues and `imfile` inputs use it too. It holds unsent audit records. The role creates it `0700` for root and leaves the owner and mode of one that exists. Check who can read yours. |
+| Runs `/usr/sbin/rsyslog-service-prepare` on SUSE where rsyslog hasn't started since the last boot | The rsyslog package's own script. It makes a file SUSE's `rsyslog.conf` includes. |
+| Loads the SELinux module `rsyslog_read_audit_logs` | It lets `syslogd_t` read the audit log, watch it for new lines and open and search any `var_t` directory. |
+| Runs `restorecon -R` on `/var/lib/rsyslog` on SELinux hosts where the role set it as the work directory | A label set there with `chcon` goes. One set with `semanage fcontext` stays. |
+| Adds a drop-in to `audit-rules.service` where audit 4 has it | It skips the rule load once `-e 2` has locked the kernel. Without it a restart of auditd on SUSE 16 fails and leaves auditd stopped. |
 | Lifts `RefuseManualStop` for the auditd restart | Through a drop-in under `/run`, removed when the restart ends and gone at reboot. The packaged unit file is not edited. |
+| Installs a program and a systemd timer, with `hyperi_audit_compliance: true` alone | It runs as a locked account with no network and no capabilities. Root alone can write the program ([what runs on the host](tls-compliance.md#what-runs-on-the-host)). |
 
-[Uninstall](uninstall.md) reverses each of these by hand. There is no task that undoes a deploy.
+No task undoes a deploy. [Uninstall](uninstall.md) says what to remove by hand. The package upgrades stay. The TLS check is the exception: a run with `hyperi_audit_compliance: false` removes all but its account and records.
 
 Use SSH keys for the connection, and keep any `become` password in an `ansible-vault` file or type it at `-K`. Never write `ansible_password` in plain text in an inventory, and keep SSH host key checking on.
 

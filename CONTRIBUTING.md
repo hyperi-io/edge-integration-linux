@@ -4,7 +4,7 @@ Issues and pull requests are welcome at https://github.com/hyperi-io/edge-integr
 
 ## Reporting a problem
 
-Open an issue with the distro and release of the host, the `rsyslogd -v` and `auditctl -v` versions, the variables you set, and the failing task's output. For a ruleset problem, add the key involved and what you ran to trigger it.
+Open an issue with the distro and release of the host, the `rsyslogd -v` and `ausearch -v` versions, the variables you set, and the failing task's output. For a ruleset problem, add the key involved and what you ran to trigger it.
 
 ## Sending a change
 
@@ -19,7 +19,7 @@ A change to role behaviour updates the docs in the same pull request. Do not edi
 
 ### What this is
 
-One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and configures auditd and rsyslog on Linux hosts, renders an audit ruleset per host from a Jinja template, and points rsyslog at a syslog receiver. It is not a receiver, not an audisp plugin and not an agent: nothing of it runs on the host once the play ends, and the receiver is someone else's software.
+One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and configures auditd and rsyslog on Linux hosts, renders an audit ruleset per host from a Jinja template, and points rsyslog at a syslog receiver. It is not a receiver, not an audisp plugin and not an agent: the receiver is someone else's software, and nothing of ours stays running on the host. The TLS check, off by default, runs each hour and exits ([what runs on the host](docs/tls-compliance.md#what-runs-on-the-host)).
 
 ### Where things live
 
@@ -28,10 +28,12 @@ One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and
 | `site.yml` | The play: every host in the inventory gets the role. |
 | `roles/hyperi_audit/defaults/main.yml` | Every public variable and its default. |
 | `roles/hyperi_audit/vars/main.yml` | The directories the ruleset watches. |
-| `roles/hyperi_audit/tasks/main.yml` | Task order: `validate`, `install`, `rsyslog`, `auditd`, `selinux`, `services`, which includes `restart`. |
+| `roles/hyperi_audit/tasks/main.yml` | Task order: `validate`, `install`, `compliance` or `compliance_off`, `rsyslog`, `auditd`, `selinux`, `services`, which includes `restart`. |
 | `roles/hyperi_audit/templates/hyperi-audit.rules.j2` | The ruleset. Its header explains lineage, layers, cost and order. |
 | `roles/hyperi_audit/templates/99-hyperi-rsyslog.j2`, `99-hyperi-rsyslog-legacy.j2` | The forwarder, for rsyslog 7 and later and for older rsyslog. |
-| `roles/hyperi_audit/files/rsyslog_read_audit_logs.te` | The SELinux policy that lets rsyslog read the audit log. |
+| `roles/hyperi_audit/templates/rsyslog_read_audit_logs.te.j2` | The SELinux policy that lets rsyslog read the audit log. |
+| `roles/hyperi_audit/files/hyperi_tls/` | The TLS check that runs on the host: a reader and a judge, standard library alone, for python3 3.6 and later. |
+| `roles/hyperi_audit/files/compliance/` | The profiles, schemas and cases all our reporters share, copied from a hyperi-agent release tag. Never edit it here. |
 | `environments/example` | The inventory template. |
 | `test/` | The Docker harness, the kernel tests and `render.yml` ([test/README.md](test/README.md)). |
 | `test/lab/` | Throwaway VMs with a kernel of their own, the syscall benchmark and the rule-order probes. |
@@ -45,7 +47,10 @@ Lint, the same tools as CI's lint job, from the repo root:
 ```sh
 (cd test && uv sync --locked --group lint)
 test/.venv/bin/ansible-lint
-(cd test && .venv/bin/ruff format --check . && .venv/bin/ruff check . && .venv/bin/ty check)
+(cd test && .venv/bin/ruff format --check . ../roles/hyperi_audit)
+(cd test && .venv/bin/ruff check . ../roles/hyperi_audit)
+(cd test && .venv/bin/ty check . ../roles/hyperi_audit)
+(cd test && uv run --locked --group lint pytest test_reference.py test_filters.py test_attack.py test_tls_judge.py test_tls_check.py)
 test/.venv/bin/shellcheck build-tarball.sh test/run.sh test/lab/*.sh
 test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile
 test/.venv/bin/actionlint

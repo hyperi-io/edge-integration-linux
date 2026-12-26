@@ -1,15 +1,16 @@
 # openSUSE Leap target image. Leap 15's python3 is 3.6, so there it bakes in
 # python311 and matrix.yml points ansible_python_interpreter at it.
-# Leap reports ansible_distribution "openSUSE Leap", so the role installs "audit".
 # BASE comes from matrix.yml.
 ARG BASE
 FROM ${BASE}
 # Leap 15.6 asks download.opensuse.org, which can redirect to a mirror that stalls
-# for a minute a package. Leap 16 already uses openSUSE's CDN.
+# for a minute a package. Leap 16 already uses openSUSE's CDN. The metadata stays
+# in the image: a deploy would fetch 180 MB again, and each stalled file costs it
+# a minute.
 RUN sed -i 's|http://download.opensuse.org|https://cdn.opensuse.org|' /etc/zypp/repos.d/*.repo \
  && ! grep -rq download.opensuse.org /etc/zypp/repos.d \
  && . /etc/os-release \
  && case "${VERSION_ID}" in 15.*) python=python311 ;; *) python=python3 ;; esac \
  && zypper --non-interactive --gpg-auto-import-keys refresh \
  && zypper --non-interactive install "${python}" sudo procps rsyslog audit util-linux-systemd \
- && zypper clean --all
+ && zypper clean

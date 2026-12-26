@@ -1,7 +1,7 @@
 ---
 - name: Pick the auditd package name
   ansible.builtin.set_fact:
-    hyperi_audit_auditd_package: "{{ 'auditd' if ansible_facts['os_family'] == 'Debian' or ansible_facts['distribution'] == 'SLES' else 'audit' }}"
+    hyperi_audit_auditd_package: "{{ 'auditd' if ansible_facts['os_family'] == 'Debian' else 'audit' }}"
     hyperi_audit_selinux_enabled: "{{ ((ansible_facts['selinux'] | default({})).status | default('disabled')) == 'enabled' }}"
 
 # A fresh Debian or Ubuntu cloud image has an empty package index.
@@ -25,6 +25,23 @@
   until: hyperi_audit_install is success
   notify: hyperi_audit restart
 
+# EL 10 has auditctl and augenrules in a package that audit only recommends.
+- name: Check whether augenrules came with auditd
+  ansible.builtin.stat:
+    path: /sbin/augenrules
+  register: hyperi_audit_augenrules
+
+- name: Install the rule loader
+  ansible.builtin.package:
+    name: audit-rules
+    state: present
+  register: hyperi_audit_rules_install
+  retries: 6
+  delay: 10
+  until: hyperi_audit_rules_install is success
+  when: not hyperi_audit_augenrules.stat.exists
+  notify: hyperi_audit restart
+
 # A minimal Amazon Linux 2023 has no find, which the tasks below run.
 - name: Install find
   ansible.builtin.package:
@@ -40,6 +57,7 @@
     argv: [rsyslogd, -v]
   register: hyperi_audit_rsyslogd_v
   changed_when: false
+  check_mode: false
 
 # ausearch, not auditctl: auditctl needs CAP_AUDIT_CONTROL even to print its version.
 - name: Read the auditd version
@@ -47,6 +65,7 @@
     argv: [ausearch, -v]
   register: hyperi_audit_auditctl_v
   changed_when: false
+  check_mode: false
 
 - name: Record the versions
   ansible.builtin.set_fact:
@@ -56,8 +75,8 @@
 - name: Fail when a version could not be read
   ansible.builtin.assert:
     that:
-      - hyperi_audit_rsyslog_version | length > 0
-      - hyperi_audit_auditd_version | length > 0
+      - hyperi_audit_rsyslog_version | default('', true) | length > 0
+      - hyperi_audit_auditd_version | default('', true) | length > 0
     fail_msg: >-
       could not parse versions from `rsyslogd -v` ({{ hyperi_audit_rsyslogd_v.stdout_lines | first | default('') }})
       or `ausearch -v` ({{ hyperi_audit_auditctl_v.stdout_lines | first | default('') }})
@@ -83,7 +102,7 @@
 
 - name: Install the rsyslog transport module
   ansible.builtin.package:
-    name: "{{ 'rsyslog-gnutls' if hyperi_audit_transport == 'syslog-tls' else 'rsyslog-relp' }}"
+    name: "{{ hyperi_audit_transport_modules[hyperi_audit_transport.split('-')[0]] }}"
     state: latest # noqa: package-latest
   register: hyperi_audit_transport_install
   retries: 6
@@ -91,25 +110,33 @@
   until: hyperi_audit_transport_install is success
   when: hyperi_audit_transport != 'tcp'
   notify: hyperi_audit restart
+  vars:
+    hyperi_audit_suse: "{{ ansible_facts['os_family'] == 'Suse' }}"
+    hyperi_audit_transport_modules:
+      syslog: "{{ 'rsyslog-module-gtls' if hyperi_audit_suse else 'rsyslog-gnutls' }}"
+      relp: "{{ 'rsyslog-module-relp' if hyperi_audit_suse else 'rsyslog-relp' }}"
 
 - name: Install the SELinux policy tools
-  when: hyperi_audit_selinux_enabled | bool
+  when: hyperi_audit_selinux_enabled | bool and hyperi_audit_forward | bool
   block:
-    - name: Install policycoreutils
+    - name: Install the SELinux policy compiler and loader
       ansible.builtin.package:
-        name: policycoreutils
+        name: "{{ ['checkpolicy', 'policycoreutils'] + (['semodule-utils'] if ansible_facts['os_family'] == 'Debian' else []) }}"
         state: present
+      register: hyperi_audit_selinux_tools
+      retries: 6
+      delay: 10
+      until: hyperi_audit_selinux_tools is success
 
-    # Package names differ across EL and SUSE releases. Each is installed if the
-    # release has it.
-    - name: Install the SELinux policy build tools this release ships
+    # Package names differ across EL, SUSE and Debian releases. Each is installed
+    # if the release has it.
+    - name: Install the SELinux management tools this release ships
       ansible.builtin.package:
         name: "{{ item }}"
         state: present
       loop:
-        - policycoreutils-devel
-        - selinux-policy-devel
         - policycoreutils-python-utils
         - policycoreutils-python
         - libselinux-python
+      register: hyperi_audit_selinux_managers
       failed_when: false

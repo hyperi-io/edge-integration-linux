@@ -6,12 +6,14 @@ config sets a work directory.
 
 import importlib.util
 import re
-import subprocess
 from collections import defaultdict
 from pathlib import Path
 
+import jinja2
 import pytest
 import yaml
+
+import harness
 
 _REPO = Path(__file__).resolve().parent.parent
 _PLUGIN = _REPO / "roles/hyperi_audit/filter_plugins/hyperi_audit.py"
@@ -164,6 +166,55 @@ def test_rulesets_without_path_rules_need_nothing(text: str) -> None:
     assert filters.unloadable(text, [], selinux=False) == []
 
 
+X64 = {"b64": ["mount", "openat", "unlink"], "b32": ["mount"]}
+INSMOD = "-a always,exit -F path=/sbin/insmod -F perm=x -k mod"
+RMMOD = "-a always,exit -F path=/sbin/rmmod -F perm=x -k mod"
+KMOD = "-a always,exit -F path=/usr/bin/kmod -F perm=x -k mod"
+
+
+@pytest.mark.parametrize(
+    ("rule", "fitted"),
+    [
+        (
+            "-a always,exit -F arch=b64 -S mount -S open -S openat -k m",
+            "-a always,exit -F arch=b64 -S mount -S openat -k m",
+        ),
+        (
+            "-a always,exit -F arch=b32 -S openat -S unlink -k m",
+            "## no such syscall here: openat unlink",
+        ),
+        (
+            "-a always,exit -F arch=b64 -S unlinkat -S unlink -k m",
+            "-a always,exit -F arch=b64 -S unlink -k m",
+        ),
+        (f"{INSMOD}\n{RMMOD}\n{SUDO}", f"{KMOD}\n{SUDO}"),
+        ("-w /sbin/insmod -p x -k mod\n", "-w /usr/bin/kmod -p x -k mod\n"),
+        ("-w /sbin/insmod -p wa -k mod", "-w /sbin/insmod -p wa -k mod"),
+    ],
+    ids=[
+        "one-missing",
+        "all-missing",
+        "shared-prefix",
+        "same-target",
+        "watch",
+        "write",
+    ],
+)
+def test_a_ruleset_is_fitted_to_the_host(rule: str, fitted: str) -> None:
+    links = dict.fromkeys(["/sbin/insmod", "/sbin/rmmod"], "/usr/bin/kmod")
+    assert filters.fit_syscalls(rule, X64, links) == fitted
+    # A host whose tables could not be read keeps every syscall.
+    if " -S " in rule:
+        assert filters.fit_syscalls(rule, {}) == rule
+
+
+def test_exec_paths_lists_each_watched_program_once() -> None:
+    text = "\n".join(
+        [INSMOD, SUDO, "-w /sbin/rmmod -p x -k mod", INSMOD, "# -w /bin/off -p x"]
+    )
+    assert filters.exec_paths(text) == ["/sbin/insmod", "/sbin/rmmod"]
+
+
 @pytest.mark.parametrize(
     ("name", "line", "is_set"),
     [
@@ -174,6 +225,13 @@ def test_rulesets_without_path_rules_need_nothing(text: str) -> None:
         ("rsyslog.conf", 'global(a="#" workDirectory="/data")', True),
         ("rsyslog.conf", 'template(string=" workDirectory=x")', False),
         ("rsyslog.conf", "#$WorkDirectory /data", False),
+        ("rsyslog.conf", "  # $WorkDirectory /data", False),
+        ("rsyslog.conf", '/* global(workDirectory="/data") */', False),
+        ("rsyslog.conf", '/* a site */ global(workDirectory="/data")', True),
+        ("rsyslog.conf", '/** x **/ a /* global(workDirectory="/data") */', False),
+        ("rsyslog.conf", 'input(file="/a") global(workDirectory="/data")', True),
+        ("rsyslog.conf", 'global(myWorkDirectory="/data")', False),
+        ("rsyslog.conf", "$WorkDirectoryMax /data", False),
         ("rsyslog.conf", "*.info /var/log/messages # no WorkDirectory here", False),
         ("rsyslog.d/10-site.conf", "$workdirectory /data", True),
         ("rsyslog.d/10-site.conf.bak", "$WorkDirectory /data", False),
@@ -197,9 +255,9 @@ def test_rsyslog_below_7_takes_the_main_file_alone(tmp_path: Path) -> None:
     own = "$WorkDirectory /data\n"
     (tmp_path / "rsyslog.d/site.conf").write_text(own, encoding="utf-8")
     (tmp_path / "rsyslog.conf").touch()
-    assert not _sets_a_work_directory(tmp_path, depth="0")
+    assert not _sets_a_work_directory(tmp_path, legacy=True)
     (tmp_path / "rsyslog.conf").write_text(own, encoding="utf-8")
-    assert _sets_a_work_directory(tmp_path, depth="0")
+    assert _sets_a_work_directory(tmp_path, legacy=True)
 
 
 def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
@@ -210,7 +268,7 @@ def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
     assert _sets_a_work_directory(tmp_path)
 
 
-def _sets_a_work_directory(etc: Path, depth: str = "1") -> bool:
+def _sets_a_work_directory(etc: Path, *, legacy: bool = False) -> bool:
     """Run the command the role runs, on a copy of /etc."""
     tasks = _REPO / "roles/hyperi_audit/tasks/rsyslog.yml"
     argv = next(
@@ -218,15 +276,10 @@ def _sets_a_work_directory(etc: Path, depth: str = "1") -> bool:
         for t in yaml.safe_load(tasks.read_text(encoding="utf-8"))
         if t.get("register") == "hyperi_audit_workdir"
     )
-    found = subprocess.run(
-        [
-            depth if "legacy" in arg else re.sub(r"^/etc\b", str(etc), arg)
-            for arg in argv
-        ],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=True,
-    )
+    env = jinja2.Environment(autoescape=False)  # noqa: S701 - renders argv, not HTML
+    env.filters["bool"] = bool
+    rendered = [
+        env.from_string(arg).render(hyperi_audit_rsyslog_legacy=legacy) for arg in argv
+    ]
+    found = harness.run([re.sub(r"^/etc\b", str(etc), arg) for arg in rendered])
     return bool(found.stdout)

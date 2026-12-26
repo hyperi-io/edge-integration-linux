@@ -4,12 +4,12 @@ Every variable the `hyperi_audit` role reads, what each ruleset level and overla
 
 ## Role variables
 
-The role checks every input before it touches the host, so a bad value fails the run in the first few tasks with a message naming the variable.
+The role checks its inputs before it touches the host, so a bad value fails the run in the first few tasks with a message naming the variable. The contents of a TLS profile are checked later, by the check itself once it is installed.
 
 | Variable | Default | Accepts | Effect |
 |---|---|---|---|
 | `hyperi_audit_receiver_address` | the value of `collector_address`, else empty | host name or IP address | The receiver for both streams. Required while `hyperi_audit_forward` is true. A value that is empty, or holds anything but letters, digits, `.`, `:` and `-`, fails the run. |
-| `hyperi_audit_forward` | `true` | `true`, `false` | `false` keeps auditd and its ruleset, removes the rsyslog forwarder and needs no receiver. Set it on hosts where [hyperi-agent](https://github.com/hyperi-io/hyperi-agent) reads `audit.log` and the system log and ships them, so each record reaches the receiver once. |
+| `hyperi_audit_forward` | `true` | `true`, `false` | `false` keeps auditd and its ruleset, removes the rsyslog forwarder and needs no receiver. If the forwarder set rsyslog's work directory ([transport](transport.md)), that setting goes too. Set your own first if other inputs use it. Use `false` on hosts where [hyperi-agent](https://github.com/hyperi-io/hyperi-agent) reads `audit.log` and the system log and ships them, so each record reaches the receiver once. |
 | `hyperi_audit_level` | `medium` | `low`, `medium`, `high` | Ruleset depth. Levels are cumulative: `medium` is `low` plus more, `high` is `medium` plus more. |
 | `hyperi_audit_use_cases` | `[]` | a list of `webserver`, `edge`, `container-host` | Overlays applied on top of the level. See [Overlays](#overlays). |
 | `hyperi_audit_webserver_users` | `www-data`, `apache`, `nginx`, `httpd`, `lighttpd`, `caddy` | account names | Accounts the `webserver` overlay treats as web servers. The role resolves the ones that exist on the host to uids at deploy time. When none exist it warns and adds no webshell rules. |
@@ -23,6 +23,8 @@ The role checks every input before it touches the host, so a bad value fails the
 | `hyperi_audit_attack_labels` | empty | `true`, `false`, empty | `true` starts an audit key with its MITRE ATT&CK technique id, where one maps. Empty keeps what the host has, and a new host gets plain names ([ATT&CK labels](#attck-labels)). |
 | `hyperi_audit_port_audit` | `12201` | 1 to 65535 | Receiver port for the audit stream. |
 | `hyperi_audit_port_syslog` | `12205` | 1 to 65535 | Receiver port for the syslog stream. |
+| `hyperi_audit_compliance` | `false` | `true`, `false` | `true` installs an hourly check that reports what TLS the host's own libraries offer ([TLS compliance reports](tls-compliance.md)). Also audits changes to the check's four folders, under the key `logging`. Setting this or `hyperi_audit_forward` to `false` removes the check, and its account and records stay ([uninstall](uninstall.md)). |
+| `hyperi_audit_compliance_profile` | `cnsa2` | `cnsa2`, `cnsa2-strict` or a mapping | The profile the check judges against. |
 | `hyperi_audit_start_services` | `true` | boolean | `false` writes the config and leaves services alone. The container harness uses it, because its containers run no init. |
 
 TLS file paths must be absolute with no quotes or whitespace, because they land inside rsyslog config.
@@ -114,7 +116,7 @@ Per-connection logging is the largest event source the ruleset has. On a busy ho
 
 ## auditd.conf
 
-The role edits `/etc/audit/auditd.conf` line by line and leaves every other line alone. An unknown key or value there stops `auditd` from starting, so the two version-dependent values are chosen from the `auditctl -v` the role reads on the host.
+The role edits `/etc/audit/auditd.conf` line by line and leaves every other line alone. An unknown key or value there stops `auditd` from starting, so the two version-dependent values are chosen from the `ausearch -v` the role reads on the host.
 
 | Setting | Value | Why |
 |---|---|---|

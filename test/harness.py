@@ -248,6 +248,7 @@ def converge(
     distro: Mapping,
     extra_vars: Mapping[str, object] | None = None,
     check: bool = True,
+    dry_run: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     """Apply the role in config-only mode over the community.docker connection.
 
@@ -257,6 +258,7 @@ def converge(
             their type. The receiver defaults to the harness receiver unless
             the caller names it, under either variable name.
         check: Raise when the play fails. Off for tests that expect a failure.
+        dry_run: Pass --check, so nothing changes.
 
     Returns:
         The completed ansible-playbook process.
@@ -276,7 +278,15 @@ def converge(
     legacy = bool(distro.get("eol"))
     playbook = LEGACY_PLAYBOOK if legacy else ["ansible-playbook"]
     cmd = [*playbook, "-i", f"{name},", "converge.yml", "-e", json.dumps(variables)]
-    ran = run(cmd, check=check, cwd=HERE, env=ansible_env(legacy=legacy))
+    if dry_run:
+        cmd.append("--check")
+    try:
+        ran = run(cmd, check=check, cwd=HERE, env=ansible_env(legacy=legacy))
+    except RuntimeError as e:
+        # zypper waits on a stalled server without a word to Ansible.
+        if distro["family"] == "suse":
+            e.add_note(exec_in(name, "tail -n 40 /var/log/zypper.log").stdout)
+        raise
     if not legacy:
         for line in ran.stderr.splitlines():
             if "DEPRECATION WARNING" in line:

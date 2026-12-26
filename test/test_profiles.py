@@ -156,12 +156,15 @@ def test_attack_labels_stay_as_the_host_has_them_until_a_site_chooses(
         ({"hyperi_audit_attack_labels": None}, "T1059_root_tmp"),
         ({"hyperi_audit_attack_labels": False}, "root_tmp"),
     ):
-        ran = harness.converge(distro, extra_vars=setting)
+        keeps = setting == {"hyperi_audit_attack_labels": None}
+        # A dry run finds the ids too.
+        for dry_run in (True, False) if keeps else (False,):
+            ran = harness.converge(distro, extra_vars=setting, dry_run=dry_run)
+            said = "hyperi_audit_attack_labels to true or false to choose" in ran.stdout
+            assert said == keeps
         rules = harness.read_file(name, harness.RULES_PATH)
         found = set(re.findall(r"-k (\S*root_tmp)$", rules, re.MULTILINE))
         assert found == {key}, setting
-        kept = "hyperi_audit_attack_labels to true or false to choose" in ran.stdout
-        assert kept == (setting == {"hyperi_audit_attack_labels": None})
 
 
 def test_the_old_rules_file_decides_only_without_the_current_one(

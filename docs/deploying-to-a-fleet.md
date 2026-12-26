@@ -11,7 +11,7 @@ Stage the rollout:
 3. A small ring of about 5% of each family.
 4. Wider rings of 20%, then the rest, ordered by criticality with the most critical hosts last.
 
-Move to the next stage once every batch in the current one gets through the gate below. Re-runs are safe: the role changes what differs, and restarts services when their config changed. When a batch fails, fix the cause and re-run the same `--limit`. Nothing reverses a deploy, so a host you need back as it was goes through [uninstall](uninstall.md) by hand.
+Move to the next stage once every batch in the current one gets through the gate below. Re-runs are safe: the role changes what differs, and restarts services when their config changed. When a batch fails, fix the cause and re-run the same `--limit`. Turning the TLS check off removes it. Nothing else reverses a deploy, so a host you need back as it was goes through [uninstall](uninstall.md) by hand.
 
 ## One play with a ramp and a hard stop
 

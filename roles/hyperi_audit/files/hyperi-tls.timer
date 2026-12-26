@@ -1,0 +1,12 @@
+# Source: edge-integration-linux, roles/hyperi_audit. License: Apache-2.0.
+[Unit]
+Description=Report this host's TLS compliance at boot and every hour
+
+[Timer]
+OnBootSec=2min
+OnCalendar=hourly
+# Spreads a fleet's reports.
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

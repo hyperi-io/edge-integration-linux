@@ -45,9 +45,20 @@ module(load="omrelp")
 
 # Any local user picks their own tag, and a newline in one would start a second
 # line at the receiver. This is rsyslog's default format with a space for each
-# control character: escape-cc crashes rsyslog below 8.11 on a tag it has to cut.
-template(name="hyperi_syslog" type="string" string="<%PRI%>%TIMESTAMP{{ ':::date-rfc3339' if transport in ['relp', 'relp-tls'] else '' }}% %HOSTNAME% %syslogtag:1:32:space-cc%%msg:::sp-if-no-1st-sp%%msg%")
+# control character, or an escape such as #012 on newer rsyslog. escape-cc crashes rsyslog below 8.11 on a tag it has to cut.
+{% set sent = '%syslogtag:1:32:space-cc%%msg:::sp-if-no-1st-sp%%msg%' %}
+template(name="hyperi_syslog" type="string" string="<%PRI%>%TIMESTAMP{{ ':::date-rfc3339' if transport in ['relp', 'relp-tls'] else '' }}% %HOSTNAME% {{ sent }}")
+{% if hyperi_audit_compliance_on | bool %}
+# The receiver knows the TLS check's records by their tag, so a line that starts
+# with it, after any space or symbol a receiver may skip, stays on this host.
+# hyperi_sent is the end of hyperi_syslog, because the cut can drop part of a tag.
+template(name="hyperi_sent" type="string" string="{{ sent }}")
+if not re_match(tolower(exec_template("hyperi_sent")), "^[^a-z]*hyperi-tls") then {
+  {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog', ' template="hyperi_syslog"') }}
+}
+{% else %}
 *.* {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog', ' template="hyperi_syslog"') }}
+{% endif %}
 
 # The audit stream has its own ruleset, so its lines never reach the *.* action.
 module(load="imfile")
@@ -55,3 +66,12 @@ input(type="imfile" File="/var/log/audit/audit.log" Tag="auditd" ruleset="hyperi
 ruleset(name="hyperi_audit") {
   {{ fwd(hyperi_audit_port_audit, 'hyperi_audit') }}
 }
+{% if hyperi_audit_compliance_on | bool %}
+
+# The TLS check's records. Root owns the folder, so the check's account can't put
+# a link there to a file it may not read itself.
+input(type="imfile" File="/var/log/hyperi-tls/records.ndjson" Tag="hyperi-tls:" Severity="notice" ruleset="hyperi_compliance" PersistStateInterval="1")
+ruleset(name="hyperi_compliance") {
+  {{ fwd(hyperi_audit_port_syslog, 'hyperi_compliance') }}
+}
+{% endif %}

@@ -13,7 +13,7 @@ import pytest
 
 import harness
 
-_FAMILY_IDS = ("debian-13", "ubuntu-24.04", "rocky-9")
+_FAMILY_IDS = ("debian-13", "ubuntu-24.04", "rocky-9", "opensuse-leap-16.1")
 _DISTROS = [d for d in harness.DISTROS if d["id"] in _FAMILY_IDS]
 
 # transport, port, strings the forwarder must contain, strings it must not,
@@ -56,6 +56,7 @@ def test_transport(
                 "hyperi_audit_tls_mode": "anon",
                 "hyperi_audit_port_audit": port,
                 "hyperi_audit_port_syslog": port,
+                "hyperi_audit_compliance": True,
             },
         )
 
@@ -114,6 +115,7 @@ def test_tls_server_mode_checks_the_peer(
         harness.seed_marker(name, marker)
         if delivered:
             harness.assert_delivered_once(marker, listener="tls")
+            harness.assert_a_tag_cannot_start_a_line(distro, "tls")
         else:
             harness.assert_not_delivered(marker)
     finally:

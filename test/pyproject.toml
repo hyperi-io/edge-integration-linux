@@ -5,6 +5,7 @@ description = "Docker test harness for the hyperi_audit Ansible role"
 requires-python = ">=3.14"
 dependencies = [
     "ansible-core>=2.22",
+    "jinja2>=3.1",
     "pytest>=9.2",
     "pyyaml>=6",
 ]
@@ -41,9 +42,13 @@ convention = "google"
 [tool.pytest.ini_options]
 addopts = "-ra -v"
 testpaths = ["."]
+pythonpath = ["../roles/hyperi_audit/files/hyperi_tls"]
 python_files = ["test_*.py"]
 norecursedirs = ["collections", ".venv", "images", "receiver"]
 markers = [
     "eol: end-of-life distro target, run as a best-effort CI job",
     "kernel: loads audit rules into the host kernel (HYPERI_AUDIT_KERNEL_TESTS=1, or HYPERI_AUDIT_DEPLOY_TESTS=1)",
 ]
+
+[tool.ty.environment]
+extra-paths = ["../roles/hyperi_audit/files/hyperi_tls"]
