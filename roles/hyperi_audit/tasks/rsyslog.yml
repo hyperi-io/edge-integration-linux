@@ -37,14 +37,14 @@
       - -type
       - f
       - -name
-      - "*.conf"
+      - "[!.]*.conf"
       - "!"
       - -name
       - 99-hyperi-rsyslog.conf
       - -exec
       - grep
       - -Eqi
-      - '^([^#]*[[:space:](,])?\$?workDirectory[[:space:]=]'
+      - '^(([^#"]|"[^"]*")*[[:space:](,])?\$?workDirectory[[:space:]=]'
       - "{}"
       - ;
       - -print
@@ -72,6 +72,7 @@
   when:
     - not hyperi_audit_rsyslog_workdir_set | bool
     - not hyperi_audit_workdir_default.stat.exists
+  notify: hyperi_audit restart
 
 - name: Include rsyslog.d from rsyslog.conf
   ansible.builtin.lineinfile:

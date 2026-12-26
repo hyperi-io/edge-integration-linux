@@ -38,7 +38,7 @@ To remove it:
    systemctl restart auditd rsyslog
    ```
 
-7. Delete the queue files the forwarder left in rsyslog's work directory, named `hyperi_audit*` and `hyperi_syslog*`. The `WorkDirectory` or `workDirectory` setting in `/etc/rsyslog.conf` or a `.conf` file in `/etc/rsyslog.d` names the directory. Where neither sets it the forwarder used `/var/lib/rsyslog`.
+7. Delete the queue files the forwarder left in rsyslog's work directory, named `hyperi_audit*` and `hyperi_syslog*`. The `WorkDirectory` or `workDirectory` setting in `/etc/rsyslog.conf` or a `.conf` file in `/etc/rsyslog.d` (on el6 the first alone) names the directory. Where neither sets it the forwarder used `/var/lib/rsyslog`.
 8. Check the host:
 
    ```sh
