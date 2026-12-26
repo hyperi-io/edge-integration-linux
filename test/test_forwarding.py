@@ -46,3 +46,22 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         harness.assert_a_tag_cannot_start_a_line(distro)
     finally:
         harness.teardown_uut(distro)
+
+
+def test_the_hosts_own_work_directory_has_to_exist(network: str) -> None:
+    distro = next(d for d in harness.DISTROS if d["id"] == "opensuse-leap-16.1")
+    try:
+        harness.bake(distro)
+        name = harness.start_uut(distro)
+        own = "/etc/rsyslog.d/10-site.conf"
+        harness.exec_in(name, f"echo '$WorkDirectory /srv/queue' > {own}")
+        stopped = harness.converge(distro, check=False)
+        assert stopped.returncode != 0
+        assert "/srv/queue can not be accessed" in stopped.stdout
+
+        harness.exec_in(name, "mkdir /srv/queue")
+        harness.converge(distro)
+        forwarder = harness.read_file(name, harness.FORWARDER_PATH)
+        assert "workdirectory" not in forwarder.lower()
+    finally:
+        harness.teardown_uut(distro)

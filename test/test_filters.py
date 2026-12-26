@@ -172,6 +172,16 @@ def test_the_hosts_own_work_directory_is_found(
     assert _sets_a_work_directory(tmp_path) is is_set
 
 
+def test_rsyslog_below_7_takes_the_main_file_alone(tmp_path: Path) -> None:
+    (tmp_path / "rsyslog.d").mkdir()
+    own = "$WorkDirectory /data\n"
+    (tmp_path / "rsyslog.d/site.conf").write_text(own, encoding="utf-8")
+    (tmp_path / "rsyslog.conf").touch()
+    assert not _sets_a_work_directory(tmp_path, depth="0")
+    (tmp_path / "rsyslog.conf").write_text(own, encoding="utf-8")
+    assert _sets_a_work_directory(tmp_path, depth="0")
+
+
 def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
     (tmp_path / "rsyslog.d").mkdir()
     (tmp_path / "rsyslog.conf").touch()
@@ -180,7 +190,7 @@ def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
     assert _sets_a_work_directory(tmp_path)
 
 
-def _sets_a_work_directory(etc: Path) -> bool:
+def _sets_a_work_directory(etc: Path, depth: str = "1") -> bool:
     """Run the command the role runs, on a copy of /etc."""
     tasks = _REPO / "roles/hyperi_audit/tasks/rsyslog.yml"
     argv = next(
@@ -189,7 +199,10 @@ def _sets_a_work_directory(etc: Path) -> bool:
         if t.get("register") == "hyperi_audit_workdir"
     )
     found = subprocess.run(
-        [re.sub(r"^/etc\b", str(etc), arg) for arg in argv],
+        [
+            depth if "legacy" in arg else re.sub(r"^/etc\b", str(etc), arg)
+            for arg in argv
+        ],
         capture_output=True,
         text=True,
         encoding="utf-8",

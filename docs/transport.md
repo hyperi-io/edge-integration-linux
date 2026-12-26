@@ -11,7 +11,7 @@ Both streams travel as plain TCP syslog unless you pick otherwise. RELP adds ack
 
 Every transport gets the same disk-assisted queue per stream, so a receiver outage spools records to disk, up to 1 GB a stream. Past that cap rsyslog drops new records. TCP syslog can lose the records in flight when a connection breaks, and RELP resends anything the receiver did not acknowledge.
 
-The queue files go in rsyslog's work directory. The role keeps the one set in `/etc/rsyslog.conf` or a `.conf` file in `/etc/rsyslog.d`, and names `/var/lib/rsyslog` where neither sets one. It doesn't look in files included from elsewhere, so move the setting if yours is there. If your rsyslog drops root, set a directory that account can write.
+The queue files go in rsyslog's work directory. The role keeps the one set in `/etc/rsyslog.conf` or a `.conf` file in `/etc/rsyslog.d` (the first alone on el6), and names `/var/lib/rsyslog` where it finds none. It doesn't look in files included from elsewhere, so move the setting if yours is there. The deploy stops if your directory doesn't exist, and an rsyslog that drops root needs one its account can write.
 
 The syslog stream goes out in rsyslog's built-in forward format with a space for each control character in a tag, or an escape such as `#012` from newer releases. A default forward template of your own (`$ActionForwardDefaultTemplate`) doesn't change it, but does change the audit stream over TCP.
 
@@ -91,4 +91,4 @@ all:
     hyperi_audit_port_syslog: "20515"
 ```
 
-The rendered config lands in `/etc/rsyslog.d/99-hyperi-rsyslog.conf`. The role runs `rsyslogd -N1` on it and fails the run on a parse error.
+The rendered config lands in `/etc/rsyslog.d/99-hyperi-rsyslog.conf`. The role runs `rsyslogd -N1` on it and fails the run on a parse error or a missing work directory.

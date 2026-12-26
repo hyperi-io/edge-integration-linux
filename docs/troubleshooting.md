@@ -16,7 +16,7 @@ Most failures name themselves: the role checks its inputs and the host before it
 | `relp and relp-tls need rsyslog 7 or later` | The host runs rsyslog 5 or 6. | Use `syslog-tls` or `tcp` for that host. |
 | `could not parse versions` | `rsyslogd -v` or `auditctl -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
 | `SELinux policy build tooling is missing` | `/usr/share/selinux/devel/Makefile` is absent, so the policy module cannot build. | Install `policycoreutils-devel` or `selinux-policy-devel`, then re-run. |
-| `Check the rsyslog config parses` fails | `rsyslogd -N1` found an error in the merged rsyslog config. | Run `rsyslogd -N1` on the host and fix the line it names. A second `$IncludeConfig /etc/rsyslog.d/*.conf` added by hand is the usual one. |
+| `Check the rsyslog config parses` fails | `rsyslogd -N1` found an error in the merged rsyslog config. | Run `rsyslogd -N1` on the host and fix the line it names. A second `$IncludeConfig /etc/rsyslog.d/*.conf` added by hand is the usual one. `can not be accessed` means the work directory your config sets doesn't exist, so create it. `no working or state file directory` means rsyslog has none, so set one in `/etc/rsyslog.conf`. |
 | `'_AnsiblePathHookFinder' object has no attribute 'find_spec'` | An `ansible-core` 2.12 run on Python 3.12 or later. | Run it with `uvx --python 3.10` ([legacy targets](deploying-to-legacy-targets.md)). |
 | `no matching key exchange method found` | The host offers only key exchanges current OpenSSH turns off. | Add `--ssh-common-args='-o KexAlgorithms=+<algorithm>'` ([legacy targets](deploying-to-legacy-targets.md)). |
 

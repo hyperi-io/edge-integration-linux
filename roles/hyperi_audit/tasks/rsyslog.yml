@@ -22,10 +22,9 @@
     hyperi_audit_include_re: >-
       ^\s*(\$IncludeConfig\s+/etc/rsyslog\.d/(\*(\.conf)?)?\s*$|include\(.*file="/etc/rsyslog\.d/\*(\.conf)?")
 
-# The queues and imfile's state need a work directory, and SUSE and el6 set none.
-# rsyslog 8.2608 then forwards nothing, and older ones write to /.
-# find lists the files that set one, out of those rsyslog loads: no backup and no
-# subfolder, but a symlink's target.
+# SUSE and el6 set no work directory, and rsyslog 8.2608 forwards nothing without
+# one. find lists the loaded files that set it. rsyslog below 7 reads them in
+# order, so there depth 0 takes rsyslog.conf alone.
 - name: Look for a work directory in the host's rsyslog config
   ansible.builtin.command:
     argv:
@@ -34,7 +33,7 @@
       - /etc/rsyslog.conf
       - /etc/rsyslog.d
       - -maxdepth
-      - "1"
+      - "{{ 0 if hyperi_audit_rsyslog_legacy | bool else 1 }}"
       - -type
       - f
       - -name
@@ -101,7 +100,8 @@
     removes: /usr/sbin/rsyslog-service-prepare
 
 # rsyslogd -N1 parses the whole config without starting the daemon. It exits
-# non-zero on some warnings, so only an error line fails the run.
+# non-zero on some warnings, so only an error line fails the run, or a work
+# directory it can't open and ignores.
 - name: Check the rsyslog config parses
   ansible.builtin.command:
     argv: [rsyslogd, -N1]
@@ -109,4 +109,4 @@
   changed_when: false
   failed_when: >-
     hyperi_audit_rsyslog_check.rc != 0
-    and (hyperi_audit_rsyslog_check.stdout ~ hyperi_audit_rsyslog_check.stderr) is search('(?i)error')
+    and (hyperi_audit_rsyslog_check.stdout ~ hyperi_audit_rsyslog_check.stderr) is search('(?i)error|can not be accessed|no working or state file directory')
