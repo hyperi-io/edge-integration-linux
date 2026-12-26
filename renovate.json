@@ -13,6 +13,19 @@
       "description": "Group the harness Ansible collections.",
       "matchManagers": ["ansible-galaxy"],
       "groupName": "harness-ansible-collections"
+    },
+    {
+      "description": "The release tools don't ship, and the preset's fix(deps) prefix would release the role for each bump.",
+      "matchFileNames": [".github/release/package.json"],
+      "groupName": "release-tools",
+      "commitMessagePrefix": "ci(deps):"
+    },
+    {
+      "description": "No PR check runs the release tools. The preset's 10.x needs a writer semantic-release 25 doesn't load, so both move by hand.",
+      "matchFileNames": [".github/release/package.json"],
+      "matchPackageNames": ["conventional-changelog-conventionalcommits", "semantic-release"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }
