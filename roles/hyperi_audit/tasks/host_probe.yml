@@ -26,7 +26,8 @@
     argv: "{{ ['find', '-L'] + hyperi_audit_probe_dirs + ['-maxdepth', '0', '-type', 'd'] }}"
   register: hyperi_audit_dir_find
   changed_when: false
-  failed_when: false
+  # 1 is a path that isn't here. Any other failure would drop rules unseen.
+  failed_when: hyperi_audit_dir_find.rc > 1
   vars:
     hyperi_audit_probe_dirs: "{{ hyperi_audit_watch_dirs + hyperi_audit_user_homes + hyperi_audit_user_homes | map('regex_replace', '$', '/.ssh') | list }}"
 

@@ -25,6 +25,16 @@
   until: hyperi_audit_install is success
   notify: hyperi_audit restart
 
+# A minimal Amazon Linux 2023 has no find, which the tasks below run.
+- name: Install find
+  ansible.builtin.package:
+    name: findutils
+    state: present
+  register: hyperi_audit_findutils
+  retries: 6
+  delay: 10
+  until: hyperi_audit_findutils is success
+
 - name: Read the rsyslog version
   ansible.builtin.command:
     argv: [rsyslogd, -v]

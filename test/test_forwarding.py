@@ -31,6 +31,8 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         state, key = ("on", "T1059_root_tmp") if labelled else ("off", "root_tmp")
         assert f"Level medium, overlays: none, ATT&CK labels {state}." in rules
         assert f" -k {key}\n" in rules
+        # The role found the directories that are here.
+        assert " -F dir=/etc/rsyslog.d " in rules
         assert rules.rstrip().endswith("-e 2")
         forwarder = harness.read_file(name, harness.FORWARDER_PATH)
         assert harness.RECEIVER_ADDRESS in forwarder
