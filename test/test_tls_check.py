@@ -101,28 +101,31 @@ def test_a_hello_cut_short_is_an_error_for_every_check(
 
 @pytest.mark.parametrize("kind", [10, 13], ids=["groups", "signatures"])
 @pytest.mark.parametrize(
-    ("version", "listed", "found"),
+    ("versions", "listed", "found"),
     [
-        (0x0304, [0x11EC, 0x0018], {"values": ["0x11EC", "0x0018"]}),
-        (0x0303, [0x11EC, 0x0018, 0x0100], {"values": ["0x0018", "0x0100"]}),
-        (0x0303, [0x11EC], {"unreadable": "error"}),
-        (0x0303, [], {"unreadable": "error"}),
+        ([0x0304], [0x11EC, 0x0018, 0x0401], {"values": ["0x11EC", "0x0018"]}),
+        ([0x0304, 0x0303], [0x11EC, 0x0401], {"values": ["0x11EC", "0x0401"]}),
+        ([0x0303], [0x11EC, 0x0018, 0x0100], {"values": ["0x0018", "0x0100"]}),
+        ([0x0303], [0x11EC], {"unreadable": "error"}),
+        ([0x0304], [0x0401], {"unreadable": "error"}),
+        ([0x0303], [], {"unreadable": "error"}),
     ],
-    ids=["tls-1.3", "tls-1.2", "none-left", "none-sent"],
+    ids=["tls-1.3", "both", "tls-1.2", "none-for-1.2", "none-for-1.3", "none-sent"],
 )
-def test_what_only_tls_1_3_uses_counts_only_with_it(
+def test_what_no_version_in_the_offer_uses_does_not_count(
     monkeypatch: pytest.MonkeyPatch,
-    version: int,
+    versions: list[int],
     listed: list[int],
     found: dict,
     kind: int,
 ) -> None:
     monkeypatch.setattr(check, "load", lambda _: object())
     data = struct.pack(f"!H{len(listed)}H", 2 * len(listed), *listed)
-    offered = b"\x02" + struct.pack("!H", version)
+    offered = struct.pack(f"!B{len(versions)}H", 2 * len(versions), *versions)
     hello = client_hello([0x1302], {kind: data, 43: offered})
     known = {
-        "old": {"code": "0x0018"},
+        "old": {"code": "0x0018", "tls13": "3.0"},
+        "certificates": {"code": "0x0401", "tls13": "never"},
         "since-4.0": {"code": "0x0100", "tls12": "4.0"},
         "new": {"code": "0x11EC", "tls12": "never"},
     }

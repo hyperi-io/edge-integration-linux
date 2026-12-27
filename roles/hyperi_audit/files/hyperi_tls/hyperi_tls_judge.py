@@ -695,7 +695,7 @@ def judge_axis(fact, live, key, profile, names, today, is_part):
     if not readable:
         verdict = unreadable(why, axis.wanted())
         verdict.found = joined(named(seen))
-    elif not values and not seen:
+    elif not values and not extra:
         return Verdict(OTHER, "tls_off", "TLS is off", wanted=axis.wanted(), live=state)
     else:
         shown_names = [

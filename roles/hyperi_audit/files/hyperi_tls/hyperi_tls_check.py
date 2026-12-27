@@ -372,16 +372,21 @@ def ask(uid, soname, call, shared, names):
 
 
 def drop_unused(offered, names):
-    """Drop the groups and signatures only TLS 1.3 uses from an offer without it.
+    """Drop the groups and signatures that no TLS version in the offer uses.
 
-    GnuTLS can list them all the same, and one could meet a rule that asks for
-    it. A list with none left becomes None.
+    A library can list them all the same: OpenSSL lists rsa_pkcs1_sha256 with TLS
+    1.3 alone, for certificates. A list with none left becomes None.
     """
-    if "0x0304" in offered["tls.versions"]:
+    versions = offered["tls.versions"]
+    if "0x0304" not in versions:
+        ruled_out_by = "tls12"
+    elif len(versions) == 1:
+        ruled_out_by = "tls13"
+    else:
         return
     for key in ("groups", "signatures"):
         rows = names[key].values()
-        unused = {row["code"] for row in rows if row.get("tls12") == "never"}
+        unused = {row["code"] for row in rows if row.get(ruled_out_by) == "never"}
         left = [code for code in offered["tls." + key] if code not in unused]
         offered["tls." + key] = left or None
 
