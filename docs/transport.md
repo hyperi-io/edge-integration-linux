@@ -11,15 +11,13 @@ Both streams travel as plain TCP syslog unless you pick otherwise. RELP adds ack
 
 Every transport gets the same disk-assisted queue per stream, so a receiver outage spools records to disk, up to 1 GB a stream. Past that cap rsyslog drops new records. TCP syslog can lose the records in flight when a connection breaks, and RELP resends anything the receiver did not acknowledge.
 
-The queue files and the read position in `audit.log` go in rsyslog's work directory. The role keeps the one set in `/etc/rsyslog.conf` or a `.conf` file in `/etc/rsyslog.d`. Move the setting there if yours is in a file included from elsewhere. On el6 it reads `/etc/rsyslog.conf` alone. The setting has to be above the `rsyslog.d` include there.
+The queue files and the read position in `audit.log` go in rsyslog's work directory. The role keeps the one set in `/etc/rsyslog.conf` or a `.conf` file in `/etc/rsyslog.d`. Move the setting there if yours is in a file included from elsewhere.
 
-Where it finds none (SUSE and el6 set none) it sets `/var/lib/rsyslog` for the whole of rsyslog. Where that directory is missing the role creates it for root alone. An rsyslog that drops root can't write there. Set a directory of its own first. On SUSE the `imfile` inputs already there send their files once more, because their read positions were in `/` before.
+Where it finds none (SUSE sets none) it sets `/var/lib/rsyslog` for the whole of rsyslog. Where that directory is missing the role creates it for root alone. An rsyslog that drops root can't write there. Set a directory of its own first. On SUSE the `imfile` inputs already there send their files once more, because their read positions were in `/` before.
 
 The syslog stream goes out in rsyslog's built-in forward format with a space or an escape such as `#012` for each control character in a tag, depending on the rsyslog version. A default forward template of your own (`$ActionForwardDefaultTemplate`) doesn't change it, but does change the audit stream over TCP.
 
 EdgeStream Hub takes syslog over UDP, TCP and TLS, so use `tcp` or `syslog-tls` with it. RELP ingest is not in EdgeStream Hub yet, tracked in [issue #2](https://github.com/hyperi-io/edge-integration-linux/issues/2). Any rsyslog `imrelp` listener, syslog-ng or other RELP receiver takes `relp` and `relp-tls`.
-
-RELP needs rsyslog 7 or later. On the rsyslog 5 and 6 hosts of the el6 era the role fails a RELP run and says to use `syslog-tls` or `tcp`. `syslog-tls` works there through the old directive syntax, which the role writes for you.
 
 The role sends audit to `hyperi_audit_port_audit` (default 12201) and syslog to `hyperi_audit_port_syslog` (default 12205). Point each at a listener of its own for the transport you picked, and open both on the receiver first. On one port a local user's line tagged `auditd` looks like an audit record. 6514 is the usual syslog over TLS port and 20514 the usual RELP port. On SELinux hosts the role labels any port that has no SELinux type yet as `syslogd_port_t`, so rsyslog can connect out on it.
 

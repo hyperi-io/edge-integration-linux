@@ -25,7 +25,7 @@ _CASES = [
         "syslog-tls",
         "6514",
         ['StreamDriver="gtls"', 'port="6514"', 'StreamDriverAuthMode="anon"'],
-        [":6514"],
+        [],
         False,
     ),
 ]
@@ -45,7 +45,6 @@ def test_transport(
     deliver: bool,
     receiver: str,
 ) -> None:
-    harness.skip_if_foreign_arch(distro)
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
@@ -93,7 +92,6 @@ _PEER_CASES = [(d, "", True) for d in _DISTROS if d["id"] != "ubuntu-24.04"] + [
 def test_tls_server_mode_checks_the_peer(
     distro: Mapping, peer: str, delivered: bool, receiver: str
 ) -> None:
-    harness.skip_if_foreign_arch(distro)
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
@@ -116,5 +114,7 @@ def test_tls_server_mode_checks_the_peer(
             harness.assert_delivered_once(marker, listener="tls")
         else:
             harness.assert_not_delivered(marker)
+            running = harness.exec_in(name, "grep -qx rsyslogd /proc/[0-9]*/comm")
+            assert running.returncode == 0
     finally:
         harness.teardown_uut(distro)

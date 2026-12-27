@@ -9,7 +9,6 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-import jinja2
 import pytest
 import yaml
 
@@ -201,16 +200,6 @@ def test_the_hosts_own_work_directory_is_found(
     assert _sets_a_work_directory(tmp_path) is is_set
 
 
-def test_rsyslog_below_7_takes_the_main_file_alone(tmp_path: Path) -> None:
-    (tmp_path / "rsyslog.d").mkdir()
-    own = "$WorkDirectory /data\n"
-    (tmp_path / "rsyslog.d/site.conf").write_text(own, encoding="utf-8")
-    (tmp_path / "rsyslog.conf").touch()
-    assert not _sets_a_work_directory(tmp_path, legacy=True)
-    (tmp_path / "rsyslog.conf").write_text(own, encoding="utf-8")
-    assert _sets_a_work_directory(tmp_path, legacy=True)
-
-
 def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
     (tmp_path / "rsyslog.d").mkdir()
     (tmp_path / "rsyslog.conf").touch()
@@ -219,7 +208,7 @@ def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
     assert _sets_a_work_directory(tmp_path)
 
 
-def _sets_a_work_directory(etc: Path, *, legacy: bool = False) -> bool:
+def _sets_a_work_directory(etc: Path) -> bool:
     """Run the command the role runs, on a copy of /etc."""
     tasks = _REPO / "roles/hyperi_audit/tasks/rsyslog.yml"
     argv = next(
@@ -227,10 +216,5 @@ def _sets_a_work_directory(etc: Path, *, legacy: bool = False) -> bool:
         for t in yaml.safe_load(tasks.read_text(encoding="utf-8"))
         if t.get("register") == "hyperi_audit_workdir"
     )
-    env = jinja2.Environment(autoescape=False)  # noqa: S701 - renders argv, not HTML
-    env.filters["bool"] = bool
-    rendered = [
-        env.from_string(arg).render(hyperi_audit_rsyslog_legacy=legacy) for arg in argv
-    ]
-    found = harness.run([re.sub(r"^/etc\b", str(etc), arg) for arg in rendered])
+    found = harness.run([re.sub(r"^/etc\b", str(etc), arg) for arg in argv])
     return bool(found.stdout)

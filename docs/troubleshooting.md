@@ -13,14 +13,14 @@ Most failures name themselves: the role checks its inputs before it changes anyt
 | `must both be set for tls_mode=mutual` | `mutual` needs the endpoint's certificate and key. | Set `hyperi_audit_tls_client_cert` and `hyperi_audit_tls_client_key`. |
 | `must be an absolute path` | A TLS file path is relative, or holds quotes or whitespace. | Use an absolute path with neither. |
 | `hyperi_audit_tls_permitted_peer must be set` | The receiver is addressed by IP, and the certificate check needs a name. | Set it to the name in the receiver's certificate. |
-| `relp and relp-tls need rsyslog 7 or later` | The host runs rsyslog 5 or 6. | Use `syslog-tls` or `tcp` for that host. |
+| `this role supports RHEL and CentOS 7 and later` | The host runs RHEL, CentOS, Oracle Linux or Scientific Linux 6. | Move it to a [supported release](supported-distros.md). |
+| `this role needs rsyslog 7 or later` | The host is older than any release the role supports. | Move it to a [supported release](supported-distros.md). |
 | `could not parse versions` | `rsyslogd -v` or `ausearch -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
 | `has -a task,never` | The file it names has a rule that turns syscall auditing off, so no other rule fires. The run stopped before it changed anything. | Remove that line, run the role again and reboot. |
 | `Check the rsyslog config parses` fails | `rsyslogd -N1` found an error in the merged rsyslog config. | Run `rsyslogd -N1` on the host and fix the line it names. A second `$IncludeConfig /etc/rsyslog.d/*.conf` added by hand is the usual one. |
 | `can not be accessed` | rsyslog can't open the work directory its config sets. | Create the directory, or give rsyslog access to it. |
 | `no working or state file directory` | rsyslog has no work directory it can use. | Set one that exists in `/etc/rsyslog.conf`. |
 | `'_AnsiblePathHookFinder' object has no attribute 'find_spec'` | An `ansible-core` 2.12 run on Python 3.12 or later. | Run it with `uvx --python 3.10` ([legacy targets](deploying-to-legacy-targets.md)). |
-| `no matching key exchange method found` | The host offers only key exchanges current OpenSSH turns off. | Add `--ssh-common-args='-o KexAlgorithms=+<algorithm>'` ([legacy targets](deploying-to-legacy-targets.md)). |
 
 Warnings do not stop the run, and each one says something you may want to act on:
 
@@ -31,12 +31,12 @@ Warnings do not stop the run, and each one says something you may want to act on
 | `Reboot this host` | `-a task,never` turned syscall auditing off here. Processes already running stay unaudited, and a locked kernel audits no syscall at all. Every run says so until the reboot. | Reboot. |
 | `have MITRE ATT&CK ids in their keys, so they keep them` | `hyperi_audit_attack_labels` isn't set, and the rules file on the host has ids in its keys. | Set `true` to keep the ids. `false` renames the keys, so update your searches first ([ATT&CK labels](configuration.md#attck-labels)). |
 | `webserver overlay: none of [...] exists here` | No account in `hyperi_audit_webserver_users` exists on the host, so no webshell rules were added. | Add the account your web server runs as. |
-| `WARNING: Kernel holds N of the M rules` | The kernel loaded fewer rules than `augenrules` merged, beyond the ones the line names as unloadable here (a missing directory, no SELinux, a repeated rule). On el6 and el7 the kernel does not know some syscalls, and that is expected. On a current kernel a rule failed to parse. | Load the rules one at a time with `auditctl` to find the line it rejects. |
+| `WARNING: Kernel holds N of the M rules` | The kernel loaded fewer rules than `augenrules` merged, beyond the ones the line names as unloadable here (a missing directory, no SELinux, a repeated rule). On el7 the kernel has no filesystem filter and skips `exclude_tracefs` and `exclude_debugfs`, and that is expected. On a current kernel a rule failed to parse. | Load the rules one at a time with `auditctl` to find the line it rejects. |
 | `the merged ruleset does not end in -e 2` | A file in `rules.d` sorts after `hyperi-audit.rules` and sets `-e` itself. | Rename that file to sort first, or drop its `-e` line. |
 
 When records are not arriving, walk the path from the host outward, as root on the host, and stop at the first check that fails:
 
-1. `systemctl is-active auditd rsyslog` prints `active` twice. On el6, `service auditd status` and `service rsyslog status`.
+1. `systemctl is-active auditd rsyslog` prints `active` twice.
 2. `tail -n 3 /var/log/audit/audit.log` shows recent records. If not, auditd is not writing, or the kernel holds no rules (`auditctl -l`).
 3. `ls -l /var/log/audit/audit.log` shows a group rsyslog runs in, mode `0640` or wider. On Debian and Ubuntu that is `adm`.
 4. `grep -E '^\s*(\$IncludeConfig|include\().*rsyslog\.d/' /etc/rsyslog.conf` finds an uncommented include, so rsyslog reads `/etc/rsyslog.d/99-hyperi-rsyslog.conf`.

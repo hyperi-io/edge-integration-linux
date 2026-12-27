@@ -6,7 +6,7 @@ Deploy it:
 
 - [Getting started](getting-started.md): one host, deployed and checked.
 - [Deploying to a fleet](deploying-to-a-fleet.md): batched rollout with a forwarding gate.
-- [Deploying to legacy targets](deploying-to-legacy-targets.md): el6-era hosts from a current control node.
+- [Deploying to legacy targets](deploying-to-legacy-targets.md): hosts whose Python is too old for current Ansible.
 - [Uninstall](uninstall.md): removing the role's changes by hand.
 - [Troubleshooting](troubleshooting.md): every failure and warning message, and the path to walk when records do not arrive.
 

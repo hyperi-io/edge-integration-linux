@@ -8,7 +8,7 @@ You need three things:
 - SSH key access from the control node to the host, as an account that can `sudo` to root.
 - A syslog receiver the host can reach on TCP 12201 (audit) and 12205 (syslog). EdgeStream Hub works, and so does any rsyslog or syslog-ng listening on those ports.
 
-For an el6 or el7 host, read [deploying to legacy targets](deploying-to-legacy-targets.md) first, because current Ansible cannot drive their Python.
+Current Ansible can't drive the default Python on EL 7 and 8, Ubuntu 18.04 and 20.04 or SUSE 15. On SUSE 15 install the `python311` package and set `ansible_python_interpreter` to `/usr/bin/python3.11` in step 2. For the others put the part before `ansible-playbook` of the command in [deploying to legacy targets](deploying-to-legacy-targets.md) in front of each `ansible` and `ansible-playbook` command below.
 
 Then deploy and check:
 

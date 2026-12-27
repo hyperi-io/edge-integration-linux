@@ -1,10 +1,4 @@
 ---
-- name: Read the init system
-  ansible.builtin.command:
-    argv: [ps, -p, "1", -o, comm=]
-  register: hyperi_audit_init
-  changed_when: false
-
 - name: Enable rsyslog and auditd at boot
   ansible.builtin.service:
     name: "{{ item }}"

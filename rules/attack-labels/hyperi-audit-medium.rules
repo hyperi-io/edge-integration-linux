@@ -116,9 +116,9 @@
 ## gets more headroom.
 -b 8192
 ## HOST-CPU FIX: 0 drops on overflow instead of blocking the syscall until the
-## backlog drains. Kernel >=3.14; el6 skips it via -i.
+## backlog drains. Kernel >=3.14; older ones skip it via -i.
 --backlog_wait_time 0
-## Anti-tamper on auid. Kernel >=3.4; el6 skips.
+## Anti-tamper on auid.
 --loginuid-immutable
 ## Failure mode: 1 = printk (0 silent, 2 panic).
 -f 1
@@ -167,7 +167,7 @@
 -a never,exit -F arch=b64 -S rmdir -F dir=/var/lock/lvm -k exclude_locklvm
 -a never,exit -F arch=b64 -S unlink -F dir=/var/lock/lvm -k exclude_locklvm
 -a never,exit -F arch=b64 -S rename -F dir=/var/lock/lvm -k exclude_locklvm
-## Kernel tracing pseudo-filesystems (filesystem filter: newer kernels; el6/el7 skip)
+## Kernel tracing pseudo-filesystems (filesystem filter: newer kernels; el7 skips)
 -a never,filesystem -F fstype=tracefs -k exclude_tracefs
 -a never,filesystem -F fstype=debugfs -k exclude_debugfs
 ## Time daemons call adjtimex every few seconds.

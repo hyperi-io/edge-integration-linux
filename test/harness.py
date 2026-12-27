@@ -2,12 +2,11 @@
 
 One syslog receiver (conftest.py) spans the run. Each distro in matrix.yml is
 baked, started, converged with the role in config-only mode, checked and torn
-down, one at a time. amd64-only images skip on an arm64 host.
+down, one at a time.
 """
 
 import json
 import os
-import platform
 import re
 import subprocess
 import time
@@ -16,7 +15,6 @@ import warnings
 from collections.abc import Mapping
 from pathlib import Path
 
-import pytest
 import yaml
 
 HERE = Path(__file__).parent
@@ -31,9 +29,6 @@ RECEIVER_ADDRESS = RECEIVER_NAME  # resolvable container name on NETWORK
 AUDIT_LOG = "/var/log/audit/audit.log"
 RULES_PATH = "/etc/audit/rules.d/hyperi-audit.rules"
 FORWARDER_PATH = "/etc/rsyslog.d/99-hyperi-rsyslog.conf"
-
-HOST_ARCH = platform.machine().lower()
-HOST_IS_ARM = HOST_ARCH in ("arm64", "aarch64")
 
 # hyperi-ci's Docker Hub pull-through prefix, set only on runners that reach it.
 DOCKERHUB_MIRROR = os.environ.get("HYPERCI_DOCKERHUB_MIRROR", "").rstrip("/")
@@ -124,16 +119,6 @@ def hub_image(ref: str) -> str:
     return f"{DOCKERHUB_MIRROR}/{name}"
 
 
-def image_exists(tag: str) -> bool:
-    """Return True when the local daemon has an image with this tag."""
-    return run(["docker", "image", "inspect", tag], check=False).returncode == 0
-
-
-def _platform_args(distro: Mapping) -> list[str]:
-    p = distro.get("platform")
-    return ["--platform", p] if p else []
-
-
 def harness_image(distro: Mapping) -> str:
     """Return the baked image tag for a matrix entry."""
     return f"hyperi-harness-{distro['id']}"
@@ -142,12 +127,6 @@ def harness_image(distro: Mapping) -> str:
 def uut_name(distro: Mapping) -> str:
     """Return the container name for a matrix entry."""
     return f"hyperi-uut-{distro['id']}"
-
-
-def skip_if_foreign_arch(distro: Mapping) -> None:
-    """Skip an amd64-only distro on an arm64 host."""
-    if distro.get("platform") == "linux/amd64" and HOST_IS_ARM:
-        pytest.skip(f"{distro['id']} is amd64-only; host is {HOST_ARCH}")
 
 
 def marker(distro: Mapping, kind: str = "MARKER") -> str:
@@ -181,10 +160,8 @@ def build_receiver() -> None:
 
 def bake(distro: Mapping) -> None:
     """Build the per-distro image with python3, rsyslog and audit installed."""
-    # An explicit matrix `dockerfile` wins. EOL EL ships yum rather than dnf.
-    if distro.get("dockerfile"):
-        df_name = distro["dockerfile"]
-    elif distro["family"] == "el" and distro.get("eol"):
+    # EOL EL ships yum rather than dnf.
+    if distro["family"] == "el" and distro.get("eol"):
         df_name = "Dockerfile.el-yum"
     else:
         df_name = f"Dockerfile.{distro['family']}"
@@ -196,7 +173,6 @@ def bake(distro: Mapping) -> None:
             harness_image(distro),
             "--build-arg",
             f"BASE={hub_image(distro['base'])}",
-            *_platform_args(distro),
             "-f",
             str(HERE / "images" / df_name),
             str(HERE / "images"),
@@ -217,11 +193,11 @@ def start_uut(distro: Mapping) -> str:
             "docker",
             "run",
             "-d",
+            "--init",
             "--name",
             name,
             "--network",
             NETWORK,
-            *_platform_args(distro),
             harness_image(distro),
             "tail",
             "-f",
@@ -346,8 +322,9 @@ def seed_marker(name: str, marker_text: str) -> None:
 
 def receiver_log() -> str:
     """Return everything the receiver has written so far."""
-    r = run(["docker", "exec", RECEIVER_NAME, "cat", RECEIVER_LOG], check=False)
-    return r.stdout if r.returncode == 0 else ""
+    # rsyslog makes the file with the first line.
+    script = f"[ ! -e {RECEIVER_LOG} ] || cat {RECEIVER_LOG}"
+    return run(["docker", "exec", RECEIVER_NAME, "sh", "-c", script]).stdout
 
 
 def assert_delivered_once(
@@ -402,8 +379,8 @@ def assert_a_tag_cannot_start_a_line(
         listener: The receiver input the line must arrive on.
         stamp: What the line's timestamp must match.
     """
-    # On EL 7 and later journald owns /dev/log, and a container runs no journald.
-    if distro["family"] == "el" and distro["id"] != "oraclelinux-6":
+    # On EL journald owns /dev/log, and a container runs no journald.
+    if distro["family"] == "el":
         return
     # rsyslog cuts a tag at 32 characters and puts a space for the newline. 8.2608
     # writes #012 for it as the message comes in, before the cut.
@@ -446,6 +423,7 @@ def install_receiver_ca(name: str, dest_dir: str = "/etc/hyperi-test") -> str:
         text=True,
         encoding="utf-8",
         check=True,
+        timeout=60,
     )
     return path
 

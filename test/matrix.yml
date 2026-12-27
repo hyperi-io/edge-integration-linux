@@ -2,14 +2,12 @@
 #   family:   el | deb | suse  -> selects the bake Dockerfile + package manager
 #   base:     upstream image (OSS/non-licensed only - Rocky/Alma/OL/openSUSE
 #             Leap/Ubuntu/Debian/Amazon Linux; no RHEL/SLES/Pro/ESM/TuxCare)
-#   platform: pin (e.g. linux/amd64) -> host-adaptive; amd64-only images are
-#             SKIPPED on an arm64 host and run natively on an x64 host
 #   eol:      runs in the best-effort CI job with the pinned legacy Ansible
 receiver_image: hyperi-audit-test-receiver:latest
 network: hyperi-audit-net
 
 distros:
-  # --- current, arm64-native (verifiable on the arm64 dev host) ---
+  # --- current ---
   - id: ubuntu-26.04
     base: ubuntu:26.04
     family: deb
@@ -52,8 +50,7 @@ distros:
     eol: false
     python: /usr/bin/python3.11   # Leap 15.6 default python3 is 3.6 (too old)
 
-  # --- EOL bucket: best-effort. amd64-only ones auto-skip on arm64 hosts and
-  #     run natively on an x64 host. ---
+  # --- EOL bucket: best-effort ---
   - id: oraclelinux-7
     base: oraclelinux:7
     family: el
@@ -66,8 +63,3 @@ distros:
     base: ubuntu:18.04
     family: deb
     eol: true
-  - id: oraclelinux-6
-    base: oraclelinux:6
-    family: el
-    eol: true
-    platform: linux/amd64   # el6 is amd64-only -> skipped on arm64, native on x64

@@ -2,7 +2,7 @@
 
 Roll the role out in batches, one distro family at a time, and stop at the first host whose audit stream does not reach the receiver. Get one host working first with [getting started](getting-started.md).
 
-The batch is the unit of risk. The role restarts auditd and rsyslog on every host it changes, and the tasks branch on the rsyslog and audit versions they find, so a batch that mixes el7 and Debian 13 runs two code paths at once and hides which one broke.
+The batch is the unit of risk. The role restarts auditd and rsyslog on every host it changes. The tasks branch on the distro family and the audit version, so a batch that mixes el7 and Debian 13 runs two code paths at once and hides which one broke.
 
 Stage the rollout:
 
@@ -79,8 +79,6 @@ The last step makes an event, and the gate is complete once you check it arrived
       changed_when: false
 ```
 
-el6 runs SysV init, where `service_facts` names the services `auditd` and `rsyslog`, without `.service`.
-
 Put each host in three kinds of group: environment, criticality and distro family. Then pick each run's hosts by intersecting them with `--limit`, where `:` is union, `:&` intersection and `:!` exclusion.
 
 ```yaml
@@ -115,4 +113,4 @@ ansible-playbook -i environments/prod fleet.yml --limit 'prod:&el9:!tier_high'
 ansible-playbook -i environments/prod fleet.yml --limit 'prod:&el9:&tier_high'
 ```
 
-Per-group settings, such as `hyperi_audit_level: low` for constrained hosts or `hyperi_audit_use_cases: [edge, webserver]` for internet-facing ones, go in `group_vars/<group>.yml` ([configuration](configuration.md)). el6-era hosts need a pinned Ansible on the control node, so run them separately ([deploying to legacy targets](deploying-to-legacy-targets.md)).
+Per-group settings, such as `hyperi_audit_level: low` for constrained hosts or `hyperi_audit_use_cases: [edge, webserver]` for internet-facing ones, go in `group_vars/<group>.yml` ([configuration](configuration.md)). EL 7 and 8 and Ubuntu 18.04 and 20.04 need a pinned Ansible on the control node. Run them separately ([deploying to legacy targets](deploying-to-legacy-targets.md)).

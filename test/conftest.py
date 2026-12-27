@@ -43,14 +43,7 @@ def receiver(network: str) -> Iterator[str]:
 
 
 def _representative_distro() -> Mapping:
-    """Return the first current distro that runs natively on this host."""
-    for d in harness.DISTROS:
-        if d.get("eol"):
-            continue
-        if d.get("platform") == "linux/amd64" and harness.HOST_IS_ARM:
-            continue
-        return d
-    pytest.skip("no current distro in the matrix runs natively on this host")
+    return next(d for d in harness.DISTROS if not d.get("eol"))
 
 
 @pytest.fixture(scope="module")
