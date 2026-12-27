@@ -74,7 +74,8 @@ def test_every_key_that_logs_has_a_row_in_the_shared_list() -> None:
     assert len(keys) > 100
     shared = json.loads(filters._LABELS.read_text(encoding="utf-8"))["rules"]
     rows = {row["key"] for row in shared if row["source"] == "audit-key"}
-    assert not keys - rows, "add the key to hyperi-agent's rules/labels/linux.json"
+    missing = sorted(keys - rows)
+    assert not missing, "add each to hyperi-agent's rules/labels/linux.json"
 
 
 def test_rule_dirs_lists_each_needed_directory_once_in_order() -> None:

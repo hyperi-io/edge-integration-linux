@@ -7,8 +7,7 @@ import pytest
 
 from judge_cases import read, records_of, same
 
-FILES = Path(__file__).resolve().parent.parent / "roles/hyperi_audit/files"
-CONTRACT = FILES / "compliance"
+CONTRACT = Path(__file__).resolve().parent.parent / "shared/compliance"
 CASES = sorted((CONTRACT / "cases").glob("*.json"))
 
 SHARED = read(CONTRACT / "compliance.json")

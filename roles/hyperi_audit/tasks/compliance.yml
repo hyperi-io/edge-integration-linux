@@ -168,9 +168,9 @@
       loop:
         - {src: hyperi_tls/hyperi_tls_check.py, dest: hyperi_tls_check.py}
         - {src: hyperi_tls/hyperi_tls_judge.py, dest: hyperi_tls_judge.py}
-        - {src: compliance/compliance.json, dest: compliance/compliance.json}
-        - {src: compliance/schema/profile.schema.json, dest: compliance/profile.schema.json}
-        - {src: compliance/schema/state.schema.json, dest: compliance/state.schema.json}
+        - {src: ../../../shared/compliance/compliance.json, dest: compliance/compliance.json}
+        - {src: ../../../shared/compliance/schema/profile.schema.json, dest: compliance/profile.schema.json}
+        - {src: ../../../shared/compliance/schema/state.schema.json, dest: compliance/state.schema.json}
       loop_control:
         label: "{{ item.dest }}"
       register: hyperi_audit_compliance_program

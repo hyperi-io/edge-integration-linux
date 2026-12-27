@@ -16,7 +16,6 @@ import pytest
 
 import harness
 
-FILES = harness.HERE.parent / "roles/hyperi_audit/files"
 CHECK = (
     "runuser -u hyperi-tls -- /usr/bin/python3 -I"
     " /usr/lib/hyperi-tls/hyperi_tls_check.py"
@@ -43,7 +42,8 @@ def run_check(name: str) -> list[dict]:
 
 def assert_shared_cases_pass(name: str) -> None:
     """Run the contract's cases on the host's own python3."""
-    harness.run(["docker", "cp", str(FILES / "compliance"), f"{name}:/tmp/contract"])
+    contract = harness.HERE.parent / "shared/compliance"
+    harness.run(["docker", "cp", str(contract), f"{name}:/tmp/contract"])
     harness.run(["docker", "cp", str(harness.HERE / "judge_cases.py"), f"{name}:/tmp/"])
     ran = harness.exec_in(
         name,

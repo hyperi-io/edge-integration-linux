@@ -27,7 +27,7 @@ A host with two OpenSSLs reports the worse result of the two for each check. ope
 | One for each check on each library | At boot, after a deploy that changes the check, when its result or what it found changes, and once a day |
 | Product: name, version and web page of this integration | With each full set |
 
-They leave on the syslog port, over the transport you chose, tagged `hyperi-tls`. Each body is one JSON object. Summaries and checks are OCSF Compliance Findings ([schema](../roles/hyperi_audit/files/compliance/schema/record.schema.json)), where `compliance.status_id` holds the result: 1 pass, 2 warning, 3 fail, 0 unknown, 99 nothing to check. A check that was there before and has gone is a 99 with `compliance.status_code` set to `removed`. The product record is an OCSF Application Lifecycle event ([schema](../roles/hyperi_audit/files/compliance/schema/product.schema.json)).
+They leave on the syslog port, over the transport you chose, tagged `hyperi-tls`. Each body is one JSON object. Summaries and checks are OCSF Compliance Findings ([schema](../shared/compliance/schema/record.schema.json)), where `compliance.status_id` holds the result: 1 pass, 2 warning, 3 fail, 0 unknown, 99 nothing to check. A check that was there before and has gone is a 99 with `compliance.status_code` set to `removed`. The product record is an OCSF Application Lifecycle event ([schema](../shared/compliance/schema/product.schema.json)).
 
 A deploy that installs or changes the check also runs it. To run it yourself and see the summary:
 
@@ -54,7 +54,7 @@ hyperi_audit_compliance_profile:
       - {name: secp256r1, date: "YYYY-MM-DD"}
 ```
 
-Put a real date in place of `YYYY-MM-DD`. This passes everything `cnsa2` passes and adds X25519. P-256 passes with a warning up to the date, then fails. You can set [other keys](../roles/hyperi_audit/files/compliance/profile-rules.md) too. `certificates` does nothing here, as this check reads no certificate. A mistake in a profile fails the deploy with a message that names the mistake, and the installed profile stays. `--check` finds the mistake too, on a host that already has this version of the check.
+Put a real date in place of `YYYY-MM-DD`. This passes everything `cnsa2` passes and adds X25519. P-256 passes with a warning up to the date, then fails. You can set [other keys](../shared/compliance/profile-rules.md) too. `certificates` does nothing here, as this check reads no certificate. A mistake in a profile fails the deploy with a message that names the mistake, and the installed profile stays. `--check` finds the mistake too, on a host that already has this version of the check.
 
 A profile never changes what the host accepts.
 
