@@ -372,10 +372,11 @@ def ask(uid, soname, call, shared, names):
 
 
 def drop_unused(offered, names):
-    """Drop the groups and signatures marked as unused by the versions in the offer.
+    """Drop the groups and signatures whose row says `never` for this offer.
 
-    A library can list them all the same: OpenSSL lists rsa_pkcs1_sha256 with TLS
-    1.3 alone, for certificates. A list with none left becomes None.
+    GnuTLS lists what TLS 1.3 alone uses without it, and OpenSSL lists
+    rsa_pkcs1_sha256 with TLS 1.3 alone, for certificates. One could meet a rule
+    that asks for it. A list with none left becomes None.
     """
     versions = offered["tls.versions"]
     if "0x0304" not in versions:

@@ -15,7 +15,7 @@ Expect failures at first. No current distro meets `cnsa2` with its stock setting
 
 The check loads the OS's own OpenSSL (1.1, 3 or 4) and GnuTLS, starts a client session into a socket pair inside its own process and reads the ClientHello. That hello lists what a program on this host offers when it sets nothing itself, after `openssl.cnf`, the system crypto policy and the security level have applied. Nothing goes on the network.
 
-It doesn't look at services. An nginx or PostgreSQL with TLS settings of its own can offer more or less than these defaults. Where TLS 1.3 is turned off, the hello names the highest version alone. Unless OpenSSL's `MinProtocol` is that same version, a profile that allows it gets status 0 (unknown) for `tls.versions` in place of a pass (1).
+It doesn't look at services. An nginx or PostgreSQL with TLS settings of its own can offer more or less than these defaults. Where TLS 1.3 is turned off, the hello names the highest version alone. Unless OpenSSL's `MinProtocol` is that same version, a profile that allows it gets status 0 (unknown) for `tls.versions` in place of a pass (1). With TLS 1.3 alone, OpenSSL still lists RSA PKCS#1 signatures for certificates. The report leaves them out, as TLS 1.3 never signs a handshake with them.
 
 A host with two OpenSSLs reports the worse result of the two for each check. openSUSE Leap 15.6 ships OpenSSL 1.1.1 and 3 together.
 
