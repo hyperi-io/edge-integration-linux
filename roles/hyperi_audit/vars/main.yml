@@ -82,6 +82,20 @@ hyperi_audit_service_config:
 
 hyperi_audit_stamp: /var/lib/hyperi_audit/applied.json
 
+# tasks/cloud.yml sets these two.
+hyperi_audit_cloud: {}
+hyperi_audit_send_syslog: true
+
+# Older instance types name Amazon in the BIOS version alone.
+hyperi_audit_on_aws: >-
+  {{ 'amazon' in (ansible_facts['system_vendor'] | default('')
+                  ~ ansible_facts['bios_version'] | default('')) | lower }}
+hyperi_audit_metadata_url: http://169.254.169.254/latest
+hyperi_audit_cloud_help: >-
+  On AWS set hyperi_audit_cloudwatch_address to the DNS name of the CloudWatch Logs syslog
+  endpoint. On Azure add syslog to the Azure Monitor Agent's data collection rule. On
+  Google Cloud add a syslog receiver to the Ops Agent's config.
+
 # Amazon Linux 2027 has no rsyslog-gnutls.
 hyperi_audit_tls_driver: >-
   {{ 'ossl' if ansible_facts['distribution'] == 'Amazon'

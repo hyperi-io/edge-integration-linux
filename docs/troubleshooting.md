@@ -4,7 +4,8 @@ Most failures name themselves: the role checks its inputs before it changes anyt
 
 | Message contains | Cause | Fix |
 |---|---|---|
-| `receiver address is not set` | Neither `hyperi_audit_receiver_address` nor `collector_address` is set. | Set `hyperi_audit_receiver_address` in the inventory, or pass `-e hyperi_audit_receiver_address=<host>`. |
+| `receiver address is not set` | Neither `hyperi_audit_receiver_address` nor `collector_address` is set, and the host has no [cloud log service](transport.md#the-cloud-providers-own-log-service) to send to. | Set `hyperi_audit_receiver_address` in the inventory, or pass `-e hyperi_audit_receiver_address=...`. On AWS set `hyperi_audit_cloudwatch_address`. |
+| `hyperi_audit_cloud_copy is on` | The host has no cloud log service to copy to. | Set one up as the message says, or turn the copy off. |
 | `must be a host name or IP address` | The receiver address holds a character other than letters, digits, `.`, `:` or `-`. | Give one host name or IP, with no port, scheme or list. |
 | `must be one of` | A level, overlay, transport or TLS mode the role does not know. | Use a value from [configuration](configuration.md#role-variables). |
 | `must be a TCP port` | A port outside 1 to 65535, or not a number. | Fix `hyperi_audit_port_audit` or `hyperi_audit_port_syslog`. |

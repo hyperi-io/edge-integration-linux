@@ -23,6 +23,24 @@ EdgeStream Hub takes syslog over UDP, TCP and TLS, so use `tcp` or `syslog-tls` 
 
 The role sends audit to `hyperi_audit_port_audit` (default 12201) and syslog to `hyperi_audit_port_syslog` (default 12205). Point each at a listener of its own for the transport you picked, and open both on the receiver first. A receiver can also tell the audit stream by its tag, `hyperi-auditd`, and its facility, `local0`, which [relayed lines can copy](security-considerations.md#forged-log-lines). HyperI's dfe-receiver takes GELF on 12201 and all syslog on one other port. Set both variables to its syslog port when hosts send straight to it. 6514 is the usual syslog over TLS port and 20514 the usual RELP port. On SELinux hosts the role labels any port that has no SELinux type yet as `syslogd_port_t`, so rsyslog can connect out on it.
 
+## The cloud provider's own log service
+
+With no receiver set, the role sends to the cloud provider's log service where it finds one on the host, and stops where it finds none. With a receiver set it sends there alone, unless `hyperi_audit_cloud_copy` is `true`. The run logs which one it picked.
+
+| Cloud | What the role looks for | What it sends |
+|---|---|---|
+| AWS | A CloudWatch Logs syslog endpoint in the host's VPC ([setting one up](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_Syslog_Setup.html)) | Both streams, to port 1514, or 6514 with `syslog-tls` |
+| Azure | `/etc/rsyslog.d/10-azuremonitoragent-omfwd.conf`, which the Azure Monitor Agent writes once a [data collection rule](https://learn.microsoft.com/en-us/azure/azure-monitor/vm/data-collection-syslog) has syslog | The audit stream. Select facility `local0` in the rule |
+| Google Cloud | A TCP receiver of type `syslog` in the [Ops Agent's config](https://docs.cloud.google.com/logging/docs/agent/ops-agent/configuration) | The audit stream |
+
+Azure's and Google's agents collect the host's other syslog themselves. The role talks to them on loopback.
+
+An AWS endpoint's DNS name has a random id in it, so the role asks EC2 for it. That needs the `aws` command on the host and an instance role allowed to call `ec2:DescribeVpcEndpoints`. Without either, or where the VPC has more than one such endpoint, set `hyperi_audit_cloudwatch_address` to its DNS name. CloudTrail takes no syslog.
+
+A copy always goes as plain TCP, whatever transport the receiver uses. On AWS it crosses the VPC unencrypted, so leave the copy off where the audit stream has to be encrypted.
+
+The tests fake all three services. None of this has run against a real cloud account.
+
 ## TLS trust is set by `hyperi_audit_tls_mode`
 
 The mode decides whether the endpoint checks the receiver's certificate, and whether it presents one of its own.

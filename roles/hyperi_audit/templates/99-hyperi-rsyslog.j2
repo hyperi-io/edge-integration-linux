@@ -23,6 +23,12 @@ action(type="omfwd" target="{{ hyperi_audit_receiver_address }}" port="{{ port }
 {%- endif %}{{ template }} {{ queue(name) }})
 {%- endif %}
 {%- endmacro %}
+{# ptcp: a TLS receiver's driver is the default, and the copy is plain TCP. #}
+{% macro copy(name, template='') -%}
+action(type="omfwd" target="{{ hyperi_audit_cloud.address }}" port="{{ hyperi_audit_cloud.port }}" protocol="tcp" StreamDriver="ptcp"{{ template }} {{ queue(name) }})
+{%- endmacro %}
+{% set send_syslog = hyperi_audit_send_syslog | bool %}
+{% set copy_syslog = hyperi_audit_cloud.syslog | default(false) | bool %}
 {% if not hyperi_audit_rsyslog_workdir_set | default(false) %}
 
 global(workDirectory="/var/lib/rsyslog")
@@ -43,6 +49,7 @@ global(
 
 module(load="omrelp")
 {% endif %}
+{% if send_syslog or copy_syslog %}
 
 # Any local user picks their own tag, and a newline in one would start a second
 # line at the receiver. This is rsyslog's default format with a space for each
@@ -66,8 +73,14 @@ if not (
     or (($programname == "" or re_match($syslogtag, "^[[:cntrl:] ]{32}"))
       and re_match(tolower($msg), "^[[:cntrl:] ]*hyperi-(auditd|tls)")))
 ) then {
+{% if send_syslog %}
   {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog', ' template="hyperi_syslog"') }}
+{% endif %}
+{% if copy_syslog %}
+  {{ copy('hyperi_cloud_syslog', ' template="hyperi_syslog"') }}
+{% endif %}
 }
+{% endif %}
 
 {% set forward_format = ' template="RSYSLOG_' ~ ('ForwardFormat' if relp else 'TraditionalForwardFormat') ~ '"' %}
 # The audit stream has its own ruleset, so its lines never reach the action above. It names
@@ -76,6 +89,9 @@ module(load="imfile")
 input(type="imfile" File="/var/log/audit/audit.log" Tag="hyperi-auditd:" ruleset="hyperi_audit" PersistStateInterval="200")
 ruleset(name="hyperi_audit") {
   {{ fwd(hyperi_audit_port_audit, 'hyperi_audit', forward_format) }}
+{% if hyperi_audit_cloud | length > 0 %}
+  {{ copy('hyperi_cloud_audit', ' template="RSYSLOG_TraditionalForwardFormat"') }}
+{% endif %}
 }
 {% if hyperi_audit_compliance_on | bool %}
 
@@ -84,5 +100,8 @@ ruleset(name="hyperi_audit") {
 input(type="imfile" File="/var/log/hyperi-tls/records.ndjson" Tag="hyperi-tls:" Severity="notice" ruleset="hyperi_compliance" PersistStateInterval="1")
 ruleset(name="hyperi_compliance") {
   {{ fwd(hyperi_audit_port_syslog, 'hyperi_compliance', forward_format) }}
+{% if hyperi_audit_cloud | length > 0 %}
+  {{ copy('hyperi_cloud_compliance', ' template="RSYSLOG_TraditionalForwardFormat"') }}
+{% endif %}
 }
 {% endif %}

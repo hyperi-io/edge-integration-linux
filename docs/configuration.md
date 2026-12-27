@@ -8,7 +8,9 @@ The role checks its inputs before it touches the host, so a bad value fails the 
 
 | Variable | Default | Accepts | Effect |
 |---|---|---|---|
-| `hyperi_audit_receiver_address` | the value of `collector_address`, else empty | host name or IP address | The receiver for both streams. Required while `hyperi_audit_forward` is true. A value that is empty, or holds anything but letters, digits, `.`, `:` and `-`, fails the run. |
+| `hyperi_audit_receiver_address` | the value of `collector_address`, else empty | host name or IP address | The receiver for both streams. Empty sends to [the cloud provider's log service](transport.md#the-cloud-providers-own-log-service), and fails the run where the host has none. A value that holds anything but letters, digits, `.`, `:` and `-`, fails the run. |
+| `hyperi_audit_cloud_copy` | `false` | `true`, `false` | `true` sends a copy to [the cloud provider's log service](transport.md#the-cloud-providers-own-log-service) beside the receiver. Fails the run where the host has none. |
+| `hyperi_audit_cloudwatch_address` | empty | host name or IP address | DNS name of the CloudWatch Logs syslog endpoint. Empty looks it up on AWS. |
 | `hyperi_audit_forward` | `true` | `true`, `false` | `false` keeps auditd and its ruleset, removes the rsyslog forwarder and needs no receiver. If the forwarder set rsyslog's work directory ([transport](transport.md)), that setting goes too. Set your own first if other inputs use it. Use `false` on hosts where [hyperi-agent](https://github.com/hyperi-io/hyperi-agent) reads `audit.log` and the system log and ships them, so each record reaches the receiver once. |
 | `hyperi_audit_level` | `medium` | `low`, `medium`, `high` | Ruleset depth. Levels are cumulative: `medium` is `low` plus more, `high` is `medium` plus more. |
 | `hyperi_audit_use_cases` | `[]` | a list of `webserver`, `edge`, `container-host` | Overlays applied on top of the level. See [Overlays](#overlays). |
