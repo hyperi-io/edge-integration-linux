@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.13](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.12...v4.0.13) (2026-12-27)
+
+### Bug Fixes
+
+* **audit:** drop RHEL and CentOS 6 ([d1ead39](https://github.com/hyperi-io/edge-integration-linux/commit/d1ead3912a3ed74595a87345c68800058b08cf2e))
+
 ## [4.0.12](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.11...v4.0.12) (2026-12-27)
 
 ### Bug Fixes
