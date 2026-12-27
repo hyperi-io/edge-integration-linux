@@ -16,7 +16,9 @@ A control character in a tag goes out as a space or as an escape such as `#012`,
 
 ## The role adds rules, and its control lines govern the host
 
-The role writes one file, `/etc/audit/rules.d/hyperi-audit.rules`, and leaves the distro's files and yours in `rules.d` alone. `augenrules` merges them all and keeps the last `-b`, `-f`, `--backlog_wait_time` and `-e` it reads, which are the role's, because its file sorts after `audit.rules` and every `NN-*.rules`. Those settings then apply to the whole merged ruleset:
+The role writes `/etc/audit/rules.d/hyperi-audit.rules` and leaves the rest of `rules.d` alone, with one exception. It removes `-a task,never` from `audit.rules` on any distro, even if you added it, because no syscall rule fires while that is loaded. Reboot the host after that run. A deploy stops when another file has the line.
+
+`augenrules` merges them all and keeps the last `-b`, `-f`, `--backlog_wait_time` and `-e` it reads, which are the role's, because its file sorts after `audit.rules` and every `NN-*.rules`. Those settings then apply to the whole merged ruleset:
 
 - `-e 2` locks every rule on the host until reboot, the distro's included. Any tool that changes audit rules at run time fails from then on.
 - `--backlog_wait_time 0` drops records when the kernel backlog is full, rather than stalling every syscall. A flood of events can push records out, and `auditctl -s` counts them under `lost`.

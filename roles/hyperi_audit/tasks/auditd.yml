@@ -13,6 +13,13 @@
   ansible.builtin.set_fact:
     hyperi_audit_immutable: "{{ hyperi_audit_status.rc == 0 and hyperi_audit_status.stdout is search('enabled[ =]2') }}"
 
+- name: List the rules the kernel holds before the deploy
+  ansible.builtin.command:
+    argv: [timeout, "10", auditctl, -l]
+  register: hyperi_audit_rules_before
+  changed_when: false
+  failed_when: false
+
 - name: Warn that a locked kernel loads the new rules only after a reboot
   ansible.builtin.debug:
     msg: >-
@@ -192,6 +199,47 @@
 
 - name: Read the directories and syscall tables the ruleset depends on
   ansible.builtin.import_tasks: host_probe.yml
+
+- name: Remove the distro's rule that turns syscall auditing off
+  ansible.builtin.lineinfile:
+    path: /etc/audit/rules.d/audit.rules
+    regexp: '^\s*-[aA]\s*(task,never|never,task)\s*$'
+    state: absent
+  register: hyperi_audit_stock_rule
+  notify: hyperi_audit restart
+
+# auditctl -l prints the rules or "No rules". It prints nothing when it can't ask the
+# kernel, and then the file decides.
+- name: Record whether that rule was in force
+  ansible.builtin.set_fact:
+    hyperi_audit_was_off: >-
+      {{ hyperi_audit_rules_before.stdout is search('(task,never|never,task)\s*$', multiline=True)
+         if hyperi_audit_rules_before.stdout | default('') | length > 0
+         else hyperi_audit_stock_rule.found | default(0) > 0 }}
+
+# A reboot clears /var/run, so a later run repeats the message until there is one. el6
+# has no /run.
+- name: Mark the host as needing a reboot
+  ansible.builtin.copy:
+    dest: /var/run/hyperi-audit-reboot
+    content: "-a task,never was loaded on this host.\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: hyperi_audit_was_off | bool
+
+- name: Check whether the host still needs that reboot
+  ansible.builtin.stat:
+    path: /var/run/hyperi-audit-reboot
+  register: hyperi_audit_reboot_mark
+
+- name: Say that the host needs a reboot
+  ansible.builtin.debug:
+    msg: >-
+      Reboot this host. {{ 'Its locked kernel has -a task,never and audits no syscall until then'
+      if hyperi_audit_immutable | bool and hyperi_audit_was_off | bool else
+      'It had -a task,never, so a process that started under it stays unaudited until it restarts' }}.
+  when: hyperi_audit_was_off | bool or hyperi_audit_reboot_mark.stat.exists
 
 - name: Write the audit ruleset
   ansible.builtin.template:

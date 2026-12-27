@@ -88,6 +88,7 @@ What changes from host to host:
 | No rsyslog work directory set (SUSE, el6) | `/var/lib/rsyslog` as the work directory | The disk queues need one |
 | Debian and Ubuntu | `log_group = adm` | rsyslog runs as `syslog` in group `adm` and must read `audit.log` |
 | SELinux enabled | A policy module letting rsyslog read the audit log, port labels for the receiver ports, and the policy's own label on `/var/lib/rsyslog` where the role set it | By default `syslogd_t` can't read the log or use the ports, and a directory Ansible makes has a label it can't write |
+| `-a task,never` in `audit.rules` (SUSE and Amazon Linux 2023 ship it) | That line removed | With it loaded the kernel audits no syscall, so no rule fires |
 | el6 | `USE_AUGENRULES="yes"` | Its init script otherwise ignores `rules.d` |
 | audit 4 (`audit-rules.service`) | A drop-in that skips the unit's rule load on a locked kernel | SUSE 16's auditd stays stopped when that load fails |
 | Kernel locked by `-e 2` | `auditd.conf` changes at restart, new rules at the next reboot | The kernel rejects rule changes until reboot |
@@ -102,7 +103,7 @@ What changes from host to host:
 ## Why it's built this way
 
 - Audit goes auditd to a file to rsyslog, not through audisp. audisp changes shape across the supported range and rsyslog does not ([ADR 0001](decisions/0001-auditd-to-file-to-rsyslog-not-audisp.md)).
-- One template with levels and overlays, written beside the distro's rules. One file to review, rules that suit each host, and no host loses the rules it had ([ADR 0002](decisions/0002-layered-ruleset-and-dir-watch-form.md)).
+- One template with levels and overlays, written beside the distro's rules. One file to review and rules that suit each host ([ADR 0002](decisions/0002-layered-ruleset-and-dir-watch-form.md)). The host keeps its own rules files except for `-a task,never`, which turns syscall auditing off ([ADR 0003](decisions/0003-remove-the-rule-that-stops-syscall-auditing.md)).
 - `-i` is a runtime skip, not a version gate. It skips what the running kernel does not know, so a host with old userspace and a newer kernel keeps every rule its kernel supports.
 - `auditd.conf` is version-gated. auditd has no skip for an unknown setting and will not start, so those two values follow the probed audit version.
 - `-e 2` stays last. It locks the rules, so even root cannot unload them without a reboot.
