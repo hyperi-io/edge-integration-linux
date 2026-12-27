@@ -186,27 +186,39 @@ def test_the_old_rules_file_decides_only_without_the_current_one(
         harness.exec_in(name, f"rm -rf {old} {backup} {harness.RULES_PATH}")
 
 
+@pytest.mark.parametrize(
+    ("distribution", "release_file", "release"),
+    [
+        ("CentOS", "redhat-release", "CentOS release 6.10 (Final)"),
+        ("RedHat", "redhat-release", "Red Hat Enterprise Linux Server release 6.10"),
+        ("OracleLinux", "oracle-release", "Oracle Linux Server release 6.10"),
+        ("Scientific", "redhat-release", "Scientific Linux release 6.10 (Carbon)"),
+    ],
+)
 def test_rhel_6_stops_the_run_before_it_changes_anything(
     representative: tuple[Mapping, str],
+    distribution: str,
+    release_file: str,
+    release: str,
 ) -> None:
     distro, name = representative
     ours = f"{harness.RULES_PATH} {harness.FORWARDER_PATH}"
-    release = "CentOS release 6.10 (Final)"
     script = f"""rm -f {ours}
     cp -L /etc/os-release /tmp/os-release && rm /etc/os-release
-    printf 'ID="centos"\\nNAME="CentOS"\\nVERSION_ID="6.10"\\n' > /etc/os-release
-    echo '{release}' > /etc/redhat-release && echo '{release}' > /etc/centos-release"""
+    printf 'ID="rhel"\\nNAME="el6"\\nVERSION_ID="6.10"\\n' > /etc/os-release
+    echo '{release}' > /etc/{release_file}"""
     assert harness.exec_in(name, script).returncode == 0
     try:
         ran = harness.converge(distro, check=False)
         assert ran.returncode != 0
         said = " ".join(ran.stdout.split())
-        assert "7 and later, and this host runs CentOS 6.10" in said, said[-3000:]
+        wanted = f"7 and later, and this host runs {distribution} 6.10"
+        assert wanted in said, said[-3000:]
         assert ran.stdout.count("TASK [hyperi_audit : ") == 1
         assert not harness.exec_in(name, f"ls {ours}").stdout
     finally:
-        undo = "mv /tmp/os-release /etc/os-release"
-        harness.exec_in(name, f"{undo} && rm /etc/redhat-release /etc/centos-release")
+        undo = f"mv /tmp/os-release /etc/os-release && rm /etc/{release_file}"
+        harness.exec_in(name, undo)
 
 
 def test_an_old_rsyslog_stops_the_run_before_any_config(
@@ -225,6 +237,7 @@ def test_an_old_rsyslog_stops_the_run_before_any_config(
         assert ran.returncode != 0
         said = " ".join(ran.stdout.split())
         assert "7 or later, and this host has 6.6.0" in said, said[-3000:]
+        assert "TASK [hyperi_audit : Create the rsyslog drop-in" not in ran.stdout
         assert not harness.exec_in(name, f"ls {ours}").stdout
     finally:
         harness.exec_in(name, f"rm {stub}")

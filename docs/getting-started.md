@@ -8,7 +8,7 @@ You need three things:
 - SSH key access from the control node to the host, as an account that can `sudo` to root.
 - A syslog receiver the host can reach on TCP 12201 (audit) and 12205 (syslog). EdgeStream Hub works, and so does any rsyslog or syslog-ng listening on those ports.
 
-Current Ansible can't drive the default Python on EL 7 and 8, Ubuntu 18.04 and 20.04 or SUSE 15. On SUSE 15 install the `python311` package and set `ansible_python_interpreter` to `/usr/bin/python3.11` in step 2. For the others put the part before `ansible-playbook` of the command in [deploying to legacy targets](deploying-to-legacy-targets.md) in front of each `ansible` and `ansible-playbook` command below.
+Current Ansible can't drive the default Python on EL 7 and 8, Amazon Linux 2, Ubuntu 18.04 and 20.04 or SUSE 15. On SUSE 15 install the `python311` package and set `ansible_python_interpreter` to `/usr/bin/python3.11` in step 2. For the others put the part before `ansible-playbook` of the command in [deploying to legacy targets](deploying-to-legacy-targets.md) in front of each `ansible` and `ansible-playbook` command below.
 
 Then deploy and check:
 
@@ -43,7 +43,7 @@ Then deploy and check:
    ansible-playbook -i environments/myhost site.yml -K
    ```
 
-   Near the start the role logs what it chose, for example `Debian 13: level medium, overlays [], transport tcp, audit -> 203.0.113.9:12201, syslog -> 203.0.113.9:12205`. Near the end it logs `Kernel holds N of the M rules in /etc/audit/audit.rules`, then names any rule this host can't hold, such as a watch on a directory it lacks. The recap should show `failed=0` and `unreachable=0`. On SUSE and Amazon Linux 2023 the first run also logs `Reboot this host`. Reboot it before step 5, or services that were already running stay unaudited.
+   Near the start the role logs what it chose, for example `Debian 13: level medium, overlays [], transport tcp, audit -> 203.0.113.9:12201, syslog -> 203.0.113.9:12205`. Near the end it logs `Kernel holds N of the M rules in /etc/audit/audit.rules`, then names any rule this host can't hold, such as a watch on a directory it lacks. The recap should show `failed=0` and `unreachable=0`. On SUSE, Azure Linux and Amazon Linux 2023 and later the first run also logs `Reboot this host`. Reboot it before step 5, or services that were already running stay unaudited.
 
 5. Check the kernel holds the rules and has locked them. `-b` runs the command as root on the host:
 

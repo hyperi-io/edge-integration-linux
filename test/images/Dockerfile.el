@@ -1,7 +1,7 @@
-# Enterprise Linux target image for dnf distros (EL8+, Amazon Linux 2023).
+# Target image for dnf distros.
 # Bakes in python3, rsyslog and audit so each
 # converge is config-only. Without weak dependencies EL 10 has no augenrules,
-# which the role then installs. EOL EL (yum) uses Dockerfile.el-yum.
+# which the role then installs. yum distros use Dockerfile.el-yum.
 # BASE comes from matrix.yml.
 ARG BASE
 FROM ${BASE}

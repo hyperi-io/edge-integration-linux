@@ -27,7 +27,7 @@
 # file as "the newer source" would reintroduce the throttle.
 #
 # USE. Copy to /etc/audit/rules.d/hyperi-audit.rules and run `augenrules --load`.
-# On SUSE and Amazon Linux 2023 first delete `-a task,never` from audit.rules there,
+# Where audit.rules there has `-a task,never`, as some distros ship it, delete it first,
 # or no rule fires, and reboot after the load.
 # The final -e 2 locks the rules until reboot. low, medium and high each hold
 # the level below. internet is medium for an internet-facing web server.

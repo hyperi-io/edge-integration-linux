@@ -9,6 +9,7 @@ Most failures name themselves: the role checks its inputs before it changes anyt
 | `must be one of` | A level, overlay, transport or TLS mode the role does not know. | Use a value from [configuration](configuration.md#role-variables). |
 | `must be a TCP port` | A port outside 1 to 65535, or not a number. | Fix `hyperi_audit_port_audit` or `hyperi_audit_port_syslog`. |
 | `relp-tls does not support tls_mode=server` | librelp negotiates mutual authentication for any authenticated mode. | Use `anon` or `mutual` with `relp-tls`. |
+| `has no RELP module` | Amazon Linux 2027 doesn't package one. | Set `hyperi_audit_transport` to `tcp` or `syslog-tls`. |
 | `hyperi_audit_tls_ca_file must be set` | `server` and `mutual` check the receiver against a CA. | Point it at the CA file on the endpoint. |
 | `must both be set for tls_mode=mutual` | `mutual` needs the endpoint's certificate and key. | Set `hyperi_audit_tls_client_cert` and `hyperi_audit_tls_client_key`. |
 | `must be an absolute path` | A TLS file path is relative, or holds quotes or whitespace. | Use an absolute path with neither. |

@@ -2,27 +2,30 @@
 
 The role supports current Linux releases and end-of-life ones back to RHEL and CentOS 7. Unpatched, long-lived hosts are the ones that most need auditing, so reaching them is deliberate.
 
-[`test/matrix.yml`](../test/matrix.yml) is the source of truth, and this table is its prose view. The harness uses no image that needs a subscription. Rocky, Alma and Oracle Linux stand in for RHEL. SLES is tested on SUSE's free base images, which come under SUSE's own licence and are never part of a release.
+[`test/matrix.yml`](../test/matrix.yml) is the source of truth and names each test image. This table is its prose view. The harness uses no image that needs a subscription. Rocky, Alma and Oracle Linux stand in for RHEL. SLES is tested on SUSE's free base images, which come under SUSE's own licence and are never part of a release.
 
-| Release | Bucket | Test image | Notes |
-|---|---|---|---|
-| Ubuntu 26.04, 24.04 | current | `ubuntu:26.04`, `ubuntu:24.04` | |
-| Debian 13, 12 | current | `debian:13`, `debian:12` | Debian 13 ships audit 4, which loads rules from a separate unit. The role loads them itself unless the restart already has. |
-| Rocky 9, 10 | current | `rockylinux/rockylinux:9`, `:10` | |
-| AlmaLinux 9 | current | `almalinux:9` | |
-| Amazon Linux 2023 | current | `amazonlinux:2023` | |
-| openSUSE Leap 16.1 | current | `opensuse/leap:16.1` | |
-| openSUSE Leap 15.6 | current | `opensuse/leap:15.6` | Ended upstream. Its `python3` is 3.6, so the harness points Ansible at `python3.11`. |
-| SLES 16.0 | current | `registry.suse.com/bci/bci-base:16.0` | |
-| SLES 15 SP7 | current | `registry.suse.com/bci/bci-base:15.7` | `python3.11`, as on Leap 15.6. |
-| RHEL and CentOS 7 | end of life | `oraclelinux:7` | |
-| Ubuntu 20.04, 18.04 | end of life | `ubuntu:20.04`, `ubuntu:18.04` | |
+| Release | Bucket | Notes |
+|---|---|---|
+| Ubuntu 26.04, 24.04, 22.04 | current | |
+| Debian 13, 12 | current | Debian 13 ships audit 4, which loads rules from a separate unit. The role loads them itself unless the restart already has. |
+| Rocky 9, 10 | current | |
+| AlmaLinux 9 | current | |
+| Rocky 8 | current | Its `python3` is 3.6, so deploy to it with the pinned Ansible below. |
+| Amazon Linux 2023 | current | |
+| Amazon Linux 2027 | preview | Its repositories have no RELP module, so use `tcp` or `syslog-tls`. |
+| Azure Linux 4 | current | |
+| openSUSE Leap 16.1 | current | |
+| openSUSE Leap 15.6 | end of life | Its `python3` is 3.6, so the harness points Ansible at `python3.11`. |
+| SLES 16.1, 16.0 | current | |
+| SLES 15 SP7 | current | `python3.11`, as on Leap 15.6. |
+| RHEL and CentOS 7 | end of life | Tested on Oracle Linux 7. |
+| Amazon Linux 2 | end of life | |
+| Ubuntu 20.04, 18.04 | end of life | |
 
-The end-of-life bucket is best effort. Its hosts ship a `python3` older than current `ansible-core` drives, so CI converges them with the same pinned `ansible==5.10` you deploy them with ([deploying to legacy targets](deploying-to-legacy-targets.md)). A failure there doesn't block a merge.
+The end-of-life bucket is best effort. Its hosts ship a `python3` older than current `ansible-core` drives, so CI converges all but Leap 15.6 with the same pinned `ansible==5.10` you deploy them with ([deploying to legacy targets](deploying-to-legacy-targets.md)). A failure there or on a preview release doesn't block a merge.
 
 Gaps in the matrix, which are not statements of non-support:
 
-- EL 8 (Rocky, Alma or Oracle Linux 8) has no entry, so nothing tests it.
 - RHEL and Ubuntu Pro images are never used.
 - The harness runs no kernel. Rule loading and detections are tested on Ubuntu in CI, and rule order on Debian 13, Ubuntu 24.04 and Rocky 9 in the lab ([test/README.md](../test/README.md)).
 

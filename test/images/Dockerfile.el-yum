@@ -1,6 +1,5 @@
-# EOL Enterprise Linux target image for yum distros (el7).
-# el7's python3 is 3.6, below ansible-core's target floor, so the harness converges
-# it with the pinned Ansible.
+# Target image for yum distros. Their python3 is below current ansible-core's
+# target floor, so the harness converges them with the pinned Ansible.
 # BASE comes from matrix.yml.
 ARG BASE
 FROM ${BASE}

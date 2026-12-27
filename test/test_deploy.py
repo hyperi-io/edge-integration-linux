@@ -57,7 +57,7 @@ def pid(unit: str) -> str:
 
 def test_first_deploy_locks_the_rules_and_restarts_rsyslog() -> None:
     assert "enabled 2" not in sudo("auditctl", "-s"), "the kernel is already locked"
-    # What SUSE and Amazon Linux 2023 ship. With it loaded no syscall is audited.
+    # Some distros ship this. With it loaded no syscall is audited.
     sudo("sh", "-c", "echo '-a task,never' >> /etc/audit/rules.d/audit.rules")
     sudo("augenrules", "--load")
     assert "never,task" in sudo("auditctl", "-l")

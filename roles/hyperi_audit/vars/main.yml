@@ -82,5 +82,10 @@ hyperi_audit_service_config:
 
 hyperi_audit_stamp: /var/lib/hyperi_audit/applied.json
 
+# Amazon Linux 2027 has no rsyslog-gnutls.
+hyperi_audit_tls_driver: >-
+  {{ 'ossl' if ansible_facts['distribution'] == 'Amazon'
+     and ansible_facts['distribution_major_version'] is version('2027', '>=') else 'gtls' }}
+
 # The SELinux policy source the role last loaded. A changed one is loaded again.
 hyperi_audit_selinux_source: /var/lib/hyperi_audit/rsyslog_read_audit_logs.te

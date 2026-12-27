@@ -129,9 +129,8 @@ jobs:
         working-directory: test
         run: ./run.sh "$TESTS" -m "$SELECT" --tb=short
 
-  # Best effort, and its own job so the required check never waits for it. The
-  # harness converges it with the pinned legacy Ansible from
-  # docs/deploying-to-legacy-targets.md.
+  # Best effort, and its own job so the required check never waits for it.
+  # test/matrix.yml says which distros run here, and with which Ansible.
   eol:
     name: harness (eol)
     needs: lint

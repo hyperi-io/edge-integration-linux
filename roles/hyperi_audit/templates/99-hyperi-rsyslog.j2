@@ -17,7 +17,7 @@ action(type="omrelp" target="{{ hyperi_audit_receiver_address }}" port="{{ port 
 {%- endif %}{{ template }} {{ queue(name) }})
 {%- else -%}
 action(type="omfwd" target="{{ hyperi_audit_receiver_address }}" port="{{ port }}" protocol="tcp"
-{%- if transport == 'syslog-tls' %} StreamDriver="gtls" StreamDriverMode="1" StreamDriverAuthMode="{{ auth }}"
+{%- if transport == 'syslog-tls' %} StreamDriver="{{ hyperi_audit_tls_driver }}" StreamDriverMode="1" StreamDriverAuthMode="{{ auth }}"
 {%- if mode != 'anon' %} StreamDriverPermittedPeers="{{ hyperi_audit_tls_peer }}"{% endif %}
 {%- endif %}{{ template }} {{ queue(name) }})
 {%- endif %}
@@ -29,7 +29,7 @@ global(workDirectory="/var/lib/rsyslog")
 {% if transport == 'syslog-tls' %}
 
 global(
-  DefaultNetstreamDriver="gtls"
+  DefaultNetstreamDriver="{{ hyperi_audit_tls_driver }}"
 {% if hyperi_audit_tls_ca_file | length > 0 %}
   DefaultNetstreamDriverCAFile="{{ hyperi_audit_tls_ca_file }}"
 {% endif %}
