@@ -81,6 +81,9 @@ def test_a_site_profile_is_installed_and_turning_it_off_removes_it(
         assert "x25591 is not a known name" in ran.stdout
     assert json.loads(harness.read_file(name, "/etc/hyperi-tls/config.json")) == config
 
+    harness.converge(distro)
+    assert_absent(name)
+
     # Nothing would send the records.
     harness.converge(distro, ON | {"hyperi_audit_forward": False})
     assert harness.exec_in(name, INSTALLED).stdout == ""

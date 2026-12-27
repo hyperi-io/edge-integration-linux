@@ -195,7 +195,8 @@ def test_the_check_refuses_a_folder_another_account_can_write(
     received: list[str],
 ) -> None:
     sudo("chmod", "o+w", "/usr/lib/hyperi-tls")
-    sudo("systemctl", "start", CHECK, check=False)
+    start = ["sudo", "systemctl", "start", CHECK]
+    assert harness.run(start, timeout=120, check=False).returncode != 0
     sudo("journalctl", "--sync")
     why = (
         "/usr/lib/hyperi-tls can be changed by an account that is not an administrator"
