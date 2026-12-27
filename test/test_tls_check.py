@@ -105,12 +105,21 @@ def test_a_hello_cut_short_is_an_error_for_every_check(
     [
         ([0x0304], [0x11EC, 0x0018, 0x0401], {"values": ["0x11EC", "0x0018"]}),
         ([0x0304, 0x0303], [0x11EC, 0x0401], {"values": ["0x11EC", "0x0401"]}),
-        ([0x0303], [0x11EC, 0x0018, 0x0100], {"values": ["0x0018", "0x0100"]}),
+        ([0x0303], [0x11EC, 0x0018, 0x0401], {"values": ["0x0018", "0x0401"]}),
+        ([0x0303], [0x11EC, 0x0100], {"values": ["0x0100"]}),
         ([0x0303], [0x11EC], {"unreadable": "error"}),
         ([0x0304], [0x0401], {"unreadable": "error"}),
         ([0x0303], [], {"unreadable": "error"}),
     ],
-    ids=["tls-1.3", "both", "tls-1.2", "none-for-1.2", "none-for-1.3", "none-sent"],
+    ids=[
+        "tls-1.3",
+        "both",
+        "tls-1.2",
+        "later-openssl",
+        "none-for-1.2",
+        "none-for-1.3",
+        "none-sent",
+    ],
 )
 def test_what_no_version_in_the_offer_uses_does_not_count(
     monkeypatch: pytest.MonkeyPatch,

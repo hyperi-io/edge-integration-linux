@@ -372,7 +372,7 @@ def ask(uid, soname, call, shared, names):
 
 
 def drop_unused(offered, names):
-    """Drop the groups and signatures that no TLS version in the offer uses.
+    """Drop the groups and signatures marked as unused by the versions in the offer.
 
     A library can list them all the same: OpenSSL lists rsa_pkcs1_sha256 with TLS
     1.3 alone, for certificates. A list with none left becomes None.
