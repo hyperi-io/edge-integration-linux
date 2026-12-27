@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.14](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.13...v4.0.14) (2026-12-27)
+
+### Bug Fixes
+
+* **security:** keep rsyslog's memory out of the syslog stream ([c44ba0c](https://github.com/hyperi-io/edge-integration-linux/commit/c44ba0c3988ca6b9fb193bb7531eba7fb8dab589))
+
 ## [4.0.13](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.12...v4.0.13) (2026-12-27)
 
 ### Bug Fixes
