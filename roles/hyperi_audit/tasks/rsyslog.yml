@@ -53,6 +53,54 @@
   ansible.builtin.set_fact:
     hyperi_audit_rsyslog_workdir_set: "{{ hyperi_audit_workdir.stdout | length > 0 }}"
 
+# rsyslog's imuxsock keeps the local address it had when it loaded, and this directive frees
+# that address. rsyslog reads it again to queue a line on disk, and crashes. At the top of
+# rsyslog.conf the directive is safe. A drop-in counts as late, whatever includes it.
+- name: Look for a local address set after rsyslog loads its log socket
+  ansible.builtin.command:
+    argv:
+      - find
+      - -L
+      - /etc/rsyslog.conf
+      - /etc/rsyslog.d
+      - -maxdepth
+      - "1"
+      - -type
+      - f
+      - -name
+      - "[!.]*.conf"
+      - (
+      - -path
+      - /etc/rsyslog.d/*
+      - -exec
+      - grep
+      - -Eqi
+      - '^[[:space:]]*\$LocalHostIPIF[[:space:]]'
+      - "{}"
+      - ;
+      - -o
+      - -path
+      - /etc/rsyslog.conf
+      - "!"
+      - -exec
+      - sed
+      - -n
+      - '/^[^#]*imuxsock/I,${/^[[:space:]]*\$LocalHostIPIF[[:space:]]/Iq1}'
+      - "{}"
+      - ;
+      - )
+      - -print
+  register: hyperi_audit_late_address
+  changed_when: false
+
+- name: Stop when a local address is set too late
+  ansible.builtin.fail:
+    msg: >-
+      {{ hyperi_audit_late_address.stdout_lines | join(', ') }} sets $LocalHostIPIF too late.
+      rsyslog can then crash when it queues a local line on disk. Move that line to the top of
+      /etc/rsyslog.conf and run the role again.
+  when: hyperi_audit_late_address.stdout | length > 0
+
 # An existing one keeps its owner and mode, which a host that runs rsyslog as
 # another account relies on.
 - name: Check whether the forwarder's work directory exists

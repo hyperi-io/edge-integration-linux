@@ -306,7 +306,16 @@ def ensure_audit_log(name: str) -> None:
 
 
 def start_rsyslog(name: str) -> None:
-    """Start rsyslogd by hand: the role's service tasks are off in test mode."""
+    """Start rsyslogd by hand: the role's service tasks are off in test mode.
+
+    EL reads local logs from journald, which a container doesn't run,
+    so rsyslog gets its own /dev/log there.
+    """
+    devlog = 'input(type="imuxsock" Socket="/dev/log")'
+    script = f"""if grep -Eqi 'SysSock.Use="off"|^.OmitLocalLogging' /etc/rsyslog.conf
+    then echo '{devlog}' > /etc/rsyslog.d/00-devlog.conf; fi"""
+    written = exec_in(name, script)
+    assert written.returncode == 0, written.stderr
     run(["docker", "exec", "-d", name, "rsyslogd"])
     time.sleep(2)
 
@@ -333,7 +342,7 @@ def assert_delivered_once(
     timeout: int = 60,
     interval: int = 3,
     settle: int = 6,
-    tag: str = " auditd",
+    tag: str = " hyperi-auditd: type=",
 ) -> str:
     """Wait for the marker at the receiver, then require one copy on the listener.
 
@@ -369,49 +378,87 @@ def assert_delivered_once(
     return lines[0][len(listener) + 1 :]
 
 
+def log_raw(distro: Mapping, line: str) -> None:
+    """Write one line, tag first, to /dev/log. logger can't send a NUL."""
+    _send(distro, "/dev/log", f"<13>Jan  1 00:00:00 {line}")
+
+
+def log_to_journal(distro: Mapping, identifier: str, message: str) -> None:
+    """Write one line to journald under any identifier."""
+    fields = {"MESSAGE": message, "PRIORITY": 5, "SYSLOG_IDENTIFIER": identifier}
+    record = "".join(f"{key}={value}\n" for key, value in fields.items())
+    _send(distro, "/run/systemd/journal/socket", record)
+
+
+def _send(distro: Mapping, path: str, record: str) -> None:
+    # SUSE 15 has python3.11 alone.
+    python = "$(command -v python3 || command -v python3.11)"
+    script = f"""{python} - <<'EOT'
+import socket
+log = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+log.sendto({record.encode()!r}, "{path}")
+EOT"""
+    logged = exec_in(uut_name(distro), script)
+    assert logged.returncode == 0, logged.stderr
+
+
 def assert_a_tag_cannot_start_a_line(
     distro: Mapping, listener: str = "syslog", stamp: str = r"\w{3} [ \d]\d [\d:]{8}"
 ) -> None:
-    """Log under a plain tag and three hostile ones, and require one line for each.
+    """Log under plain and hostile tags, and require one line for each.
 
-    Two tags have a newline. The third has a NUL, past which rsyslog can read its
-    own memory.
+    Two tags have a newline. Another has a NUL, past which rsyslog can read its
+    own memory. No line may arrive under the audit stream's own tag.
 
     Args:
         distro: The matrix entry of a running container.
         listener: The receiver input the line must arrive on.
         stamp: What the line's timestamp must match.
     """
-    # On EL journald owns /dev/log, and a container runs no journald.
-    if distro["family"] == "el":
-        return
     # rsyslog cuts a tag at 32 characters. An older one puts a space for a newline, and
     # for a NUL ends the tag or repeats its last three characters. 8.2608 escapes both.
     tags = {
-        "plain": ("plain", "plain: "),
-        "nul": (f"nul\0{'b' * 8}", "nul(?: | bb: |#000b{8}: )"),
+        "plain": ("plain: ", "plain: "),
+        "none": (" ", " "),
+        "agent": ("hyperi-agent: ", "hyperi-agent: "),
+        "text": ("plain: hyperi-auditd: ", "plain: hyperi-auditd: "),
+        "nul": (f"nul\0{'b' * 8}: ", "nul(?: | bb: |#000b{8}: )"),
+        "first": ("\0plain: ", "(?: in: |#000plain: )"),
     }
-    for start in ("a", "auditd"):
+    for start in ("a", "daemon"):
         cut = 32 - len(f"{start}\n<133>")
-        tag = f"{start}\n<133>{'b' * 40}"
+        tag = f"{start}\n<133>{'b' * 40}: "
         spaced, escaped = f" <133>b{{{cut}}}", f"#012<133>b{{{cut - 3}}}"
         tags[start] = (tag, f"{start}(?:{spaced}|{escaped}) .*")
-    # Leap 15 has python3.11 alone.
-    python = "$(command -v python3 || command -v python3.11)"
-    for name, (tag, arrives) in tags.items():
-        text = marker(distro, f"TAG_{name}")
-        # logger can't send a NUL.
-        record = f"<13>Jan  1 00:00:00 {tag}: {text}".encode()
-        script = f"""{python} - <<'EOF'
-import socket
-log = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-log.sendto({record!r}, "/dev/log")
-EOF"""
-        logged = exec_in(uut_name(distro), script)
-        assert logged.returncode == 0, logged.stderr
-        line = assert_delivered_once(text, listener, tag="")
+    reserved = marker(distro, "TAG_reserved")
+    for tag in (
+        "hyperi-auditd",
+        "HYPERI-auditd[1]",
+        "\x01hyperi-auditd",
+        "\x01 hyperi-auditd",
+        " hyperi-auditd",
+        f"hyperi-auditd\n<133>{'b' * 40}",
+        # Six NULs and a letter make the text start at the h.
+        "\0\0\0\0\0\0Zhyperi-auditd[12]",
+    ):
+        log_raw(distro, f"{tag}: {reserved}")
+    texts = {name: marker(distro, f"TAG_{name}") for name in tags}
+    for name, (tag, _) in tags.items():
+        log_raw(distro, f"{tag}{texts[name]}")
+    # rsyslog has sent the reserved lines by the time these arrive. One wait for a
+    # late duplicate covers every line.
+    for text in texts.values():
+        assert_delivered_once(text, listener, settle=0, tag="")
+    time.sleep(6)
+    for name, (_, arrives) in tags.items():
+        text = texts[name]
+        line = assert_delivered_once(text, listener, settle=0, tag="")
         wanted = rf"<13>{stamp} \S+ {arrives}{text}"
         assert re.fullmatch(wanted, line), f"expected {wanted}: {line}"
+    # A newer rsyslog sends the control characters as #001 and #000 in the tag.
+    forged = rf"{listener} <\d+>{stamp} \S+ \s*hyperi-auditd.*{reserved}"
+    received = receiver_log()
+    assert not re.search(forged, received, re.IGNORECASE), received[-2000:]
 
 
 def assert_not_delivered(marker_text: str, wait: int = 20) -> None:

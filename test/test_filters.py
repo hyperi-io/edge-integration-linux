@@ -1,7 +1,7 @@
 """What the role works out about a host, with no container.
 
 The audit keys' names, which rules a host can't hold, and whether its rsyslog
-config sets a work directory.
+config sets a work directory, or its address too late.
 """
 
 import importlib.util
@@ -208,13 +208,45 @@ def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
     assert _sets_a_work_directory(tmp_path)
 
 
+_LOAD = 'module(load="imuxsock")'
+_ADDRESS = "$LocalHostIPIF eth0"
+
+
+@pytest.mark.parametrize(
+    ("main", "drop_in", "found"),
+    [
+        (_LOAD, _ADDRESS, "rsyslog.d/10-site.conf"),
+        ("$ModLoad imuxsock.so", "  $localhostipif\teth0", "rsyslog.d/10-site.conf"),
+        (f"{_LOAD}\n{_ADDRESS}", "", "rsyslog.conf"),
+        (f"{_ADDRESS}\n{_LOAD}", "", ""),
+        (_LOAD, f"# {_ADDRESS}", ""),
+        (f"#{_LOAD}\n{_ADDRESS}", "", ""),
+        (f"{_ADDRESS}\n{_LOAD}", '$inputname == "imuxsock"', ""),
+        (_LOAD, "", ""),
+        ("", _ADDRESS, "rsyslog.d/10-site.conf"),
+    ],
+)
+def test_an_address_set_after_the_log_socket_is_found(
+    main: str, drop_in: str, found: str, tmp_path: Path
+) -> None:
+    (tmp_path / "rsyslog.d").mkdir()
+    (tmp_path / "rsyslog.conf").write_text(f"{main}\n", encoding="utf-8")
+    site = tmp_path / "rsyslog.d/10-site.conf"
+    site.write_text(f"{drop_in}\n", encoding="utf-8")
+    said = _run_on("hyperi_audit_late_address", tmp_path)
+    assert said == (f"{tmp_path / found}\n" if found else "")
+
+
 def _sets_a_work_directory(etc: Path) -> bool:
-    """Run the command the role runs, on a copy of /etc."""
+    return bool(_run_on("hyperi_audit_workdir", etc))
+
+
+def _run_on(register: str, etc: Path) -> str:
+    """Run a command of the role's on a copy of /etc, and return what it printed."""
     tasks = _REPO / "roles/hyperi_audit/tasks/rsyslog.yml"
     argv = next(
         t["ansible.builtin.command"]["argv"]
         for t in yaml.safe_load(tasks.read_text(encoding="utf-8"))
-        if t.get("register") == "hyperi_audit_workdir"
+        if t.get("register") == register
     )
-    found = harness.run([re.sub(r"^/etc\b", str(etc), arg) for arg in argv])
-    return bool(found.stdout)
+    return harness.run([re.sub(r"^/etc\b", str(etc), arg) for arg in argv]).stdout
