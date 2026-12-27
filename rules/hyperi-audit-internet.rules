@@ -11,7 +11,7 @@
 # by a performance review, because breadth accrues and CPU does not.
 #   Neo23x0 (Florian Roth) -> ACSC (ASD) OpenSCAP -> NIST -> DISA STIG
 #   -> alphagov/GDS -> US DoD -> SigmaHQ
-# With ATT&CK labels on, a key starts with its MITRE technique id where one maps.
+# With ATT&CK labels on, a key starts with the technique shared/rules/labels/linux.json gives it.
 # Keys are part of the output contract: rename one and every search on it goes blind.
 #
 # SIGMA ALIGNMENT. Where the events feed SigmaHQ rules, a Sigma auditd rule
@@ -60,7 +60,7 @@
 #                   setenforce, systemd-run, and the Neo23x0 2026-05 socket
 #                   delta (AF_ALG, raw socket, socket BPF). Fixed: user crontabs
 #                   were watched on the Debian path only.
-#       (high)      Fixed: T1548.001_priv_ctx_exec fired on EVERY daemon
+#       (high)      Fixed: priv_ctx_exec fired on EVERY daemon
 #                   execve (auid=unset is not != uid).
 # v3.1  2026-07-17  Escalated-execution rules moved ABOVE the excludes: the
 #                   excludes match auid>=1000 + path with no euid scoping, so

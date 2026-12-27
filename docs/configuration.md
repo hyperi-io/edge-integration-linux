@@ -20,7 +20,7 @@ The role checks its inputs before it touches the host, so a bad value fails the 
 | `hyperi_audit_tls_client_cert` | empty | absolute path on the endpoint | The endpoint's certificate. Required for `mutual`. |
 | `hyperi_audit_tls_client_key` | empty | absolute path on the endpoint | The endpoint's private key. Required for `mutual`. |
 | `hyperi_audit_tls_permitted_peer` | empty | a certificate name, no spaces or quotes | The name the receiver's certificate must carry under `server` and `mutual`. Empty means the receiver address. Required when the receiver address is an IP. |
-| `hyperi_audit_attack_labels` | empty | `true`, `false`, empty | `true` starts an audit key with its MITRE ATT&CK technique id, where one maps. Empty keeps what the host has, and a new host gets plain names ([ATT&CK labels](#attck-labels)). |
+| `hyperi_audit_attack_labels` | `false` | `true`, `false` | `true` starts an audit key with its MITRE ATT&CK technique id, where one maps ([ATT&CK labels](#attck-labels)). |
 | `hyperi_audit_port_audit` | `12201` | 1 to 65535 | Receiver port for the audit stream. |
 | `hyperi_audit_port_syslog` | `12205` | 1 to 65535 | Receiver port for the syslog stream. |
 | `hyperi_audit_compliance` | `false` | `true`, `false` | `true` installs an hourly check that reports what TLS the host's own libraries offer ([TLS compliance reports](tls-compliance.md)). Also audits changes to the check's four folders, under the key `logging` (`T1685_logging` with labels on). Setting this or `hyperi_audit_forward` to `false` removes the check. Its account and records stay ([uninstall](uninstall.md)). |
@@ -31,29 +31,11 @@ TLS file paths must be absolute with no quotes or whitespace, because they land 
 
 ### ATT&CK labels
 
-A key names what a rule watches for, such as `root_tmp` for a program root ran from `/tmp`. With `hyperi_audit_attack_labels: true` it starts with the MITRE ATT&CK technique id where one maps: `T1059_root_tmp`.
+A key names what a rule watches for, such as `root_tmp` for a program root ran from `/tmp`. With `hyperi_audit_attack_labels: true` it starts with the MITRE ATT&CK technique id where one maps: `T1059_root_tmp`. A key with two techniques has both ids, as in `T1040_T1049_sniff`.
 
-- Left empty, the role looks for ids in `/etc/audit/rules.d/hyperi-audit.rules`, or in the older `hs-audit.rules` where that is the only one. If any key there has an id, every key gets its id and an upgrade doesn't break a saved search. Otherwise the host gets plain names. Where the rest of your hosts have ids, set `true` for the inventory before you add one.
-- `true` or `false` always wins. A host with locked rules loads the changed keys at its next reboot, and until every host has rebooted the receiver gets both forms.
-- When MITRE retires an id the key keeps it. Some rules have a retired id and its replacement as two keys. The kernel logs two keys as one hex string, so a text search finds neither until the receiver [decodes it](ruleset-design-notes.md#keys-order-and-scoping).
-- Some plain names differ from the text after the id, because two techniques share it:
-
-| With the id | Without |
-|---|---|
-| `T1098_account` | `chage` |
-| `T1136_account` | `account_tools` |
-| `T1003.007_process_vm` | `process_vm_read` |
-| `T1055_process_vm` | `process_vm_write` |
-| `T1547_sysctl` | `sysctl_config` |
-| `T1685_sysctl` | `sysctl_exec` |
-| `T1033_recon` | `recon_user` |
-| `T1046_recon` | `recon_scan` |
-| `T1049_recon` | `recon_network` |
-| `T1082_recon` | `recon_host` |
-| `T1135_recon` | `recon_shares` |
-| `T1518.001_recon` | `recon_security` |
-
-With labels off, a rule with two techniques keeps the first one's name. A write to `/etc/passwd` is `localuser` alone, and running `tcpdump` is `sniff`.
+- The ids come from [shared/rules/labels/linux.json](../shared/rules/labels/linux.json), the list hyperi-agent uses too. An id MITRE retires changes there, so a key's id can change with a release and the name after it doesn't.
+- `network_connect_4` and `susp_activity` never get an id, because SigmaHQ's rules match them whole.
+- Turning labels on or off renames the keys, so change your saved searches with it. A host with locked rules loads the new keys at its next reboot, and until then the receiver gets both forms.
 
 ### Deprecated variables
 

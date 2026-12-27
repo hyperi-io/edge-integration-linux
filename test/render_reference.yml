@@ -41,7 +41,7 @@
     # and -i skips it.
     - name: Write each profile
       ansible.builtin.copy:
-        content: "{{ lookup('ansible.builtin.template', template_src) | hyperi_audit_split_syscalls(portable) }}"
+        content: "{{ lookup('ansible.builtin.template', template_src, template_vars=labels) | hyperi_audit_split_syscalls(portable) }}"
         dest: "{{ out_dir }}/{{ item.1 }}hyperi-audit-{{ item.0.key }}.rules"
         mode: "0644"
       loop: "{{ profiles | dict2items | product(['', 'attack-labels/']) }}"
@@ -50,5 +50,5 @@
       vars:
         hyperi_audit_effective_level: "{{ item.0.value.level }}"
         hyperi_audit_effective_use_cases: "{{ item.0.value.use_cases }}"
-        hyperi_audit_labelled: "{{ item.1 | length > 0 }}"
+        labels: {hyperi_audit_attack_labels: "{{ item.1 | length > 0 }}"}
         hyperi_audit_present_dirs: "{{ hyperi_audit_watch_dirs }}"

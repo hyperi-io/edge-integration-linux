@@ -128,16 +128,13 @@ def test_every_rule_is_keyed() -> None:
 
 
 @pytest.mark.parametrize("profile", PROFILES)
-def test_the_two_forms_differ_in_their_keys_alone(profile: str) -> None:
+def test_the_two_forms_differ_in_their_ids_alone(profile: str) -> None:
     plain, labelled = (rule_lines(committed(profile, f)) for f in ("", LABELLED))
     assert not [rule for rule in plain if ATTACK_ID.search(rule)]
-    for rule, label in zip(plain, labelled, strict=True):
-        others = {key for key in keys_of(label) if not ATTACK_ID.match(key)}
-        assert others <= set(keys_of(rule)), rule
-    assert [x.partition(" -k ")[0].split() for x in plain] == [
-        x.partition(" -k ")[0].split() for x in labelled
-    ]
-    assert len(set(plain)) == len(set(labelled))
+    assert [ATTACK_ID.sub("", rule) for rule in labelled] == plain
+    for rule in labelled:
+        # The kernel holds a rule's keys as one string of at most 256 bytes.
+        assert len("\x01".join(keys_of(rule)).encode()) <= 256, rule
 
 
 def test_files_end_locked() -> None:

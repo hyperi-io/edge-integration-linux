@@ -82,9 +82,8 @@
 - name: Check the ATT&CK label switch
   ansible.builtin.assert:
     that:
-      # A YAML key with no value is none.
-      - hyperi_audit_attack_labels | string | lower in ['', 'none', 'true', 'false']
-    fail_msg: "hyperi_audit_attack_labels must be true, false or empty (got '{{ hyperi_audit_attack_labels }}')"
+      - hyperi_audit_attack_labels | string | lower in ['true', 'false']
+    fail_msg: "hyperi_audit_attack_labels must be true or false (got '{{ hyperi_audit_attack_labels }}')"
     quiet: true
 
 - name: Check the deprecated profile override

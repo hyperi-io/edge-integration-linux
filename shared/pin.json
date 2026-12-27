@@ -1,0 +1,17 @@
+{
+  "from": "hyperi-io/hyperi-agent",
+  "version": "v0.4.2+2",
+  "commit": "f1f5284b3c73fc2178f4d9d8b785a8db39b2e8c5",
+  "hold": [],
+  "files": {
+    "attack/LICENSE-MITRE.txt": "738144f7fb054722a4ef9d3367c51710341dc12fc574c6ac3a41daaaecd8bf5e",
+    "attack/attack.json": "c7aaae914187e6ad4c6047cb302121e50d93b2eefd159824545f12018ace1701",
+    "rules/fields.json": "6ae8f9423347c4e97c6ec86d8ef948657c90dd6f381539978a7709f93d66639b",
+    "rules/labels/linux.json": "a4455f7f29ea77a521a98922d54ee5b7cc6baeda8da5797ee8ef6df2295d9272",
+    "rules/schema.json": "9dc77bac439009e51b7b2b59a14f5308408e4464ee0abd696803f3fa20ee8864",
+    "rules/workflow/shared-files.yml": "d18a7afc33072abb1478340b1889c10b82acfdabc6861ddb159fd739ef029dd3",
+    "scripts/rules.py": "e6d9740824e52a3f6c3507077660d9469973587c4639e4afea41c6fb31ba71c3",
+    "scripts/shared_files.py": "767af28dfb4eeff291fa5f08e7df6f34b716840fea8bd408c9d597c9fb2613ac",
+    "scripts/web.py": "2964b65c991da2c31014bcb08fd05ae595f8fb5170f98cb97106307529b994b2"
+  }
+}

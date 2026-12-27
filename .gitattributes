@@ -11,6 +11,11 @@
 /.releaserc.json export-ignore
 /renovate.json   export-ignore
 /test            export-ignore
+/shared/attack export-ignore
+/shared/rules/fields.json export-ignore
+/shared/rules/schema.json export-ignore
+/shared/rules/workflow export-ignore
+/shared/scripts export-ignore
 /roles/hyperi_audit/files/compliance/cases    export-ignore
 /roles/hyperi_audit/files/compliance/config-cases export-ignore
 /roles/hyperi_audit/files/compliance/examples export-ignore
@@ -22,5 +27,5 @@
 # Rendered from the role's template by test/render_reference.yml, and test_reference.py fails on drift.
 /rules/**        linguist-generated
 
-# Copied unchanged from hyperi-agent's attack folder.
-/test/attack/**  linguist-vendored
+# Copied unchanged from hyperi-agent, and shared/pin.json has each one's hash.
+/shared/**       linguist-vendored

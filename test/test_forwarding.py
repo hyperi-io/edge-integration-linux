@@ -102,11 +102,6 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
-        # Old EL hosts have rules with ids, and keep the ids.
-        labelled = bool(distro["family"] == "el" and distro.get("eol"))
-        if labelled:
-            old = "-w /x -p wa -k T1059_old"
-            harness.exec_in(name, f"echo '{old}' > {harness.RULES_PATH}")
         # Some distros ship this rule, which turns syscall auditing off. EL 10's image
         # has no rules.d until the role runs.
         stock = "/etc/audit/rules.d/audit.rules"
@@ -128,9 +123,8 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         assert harness.exec_in(name, find_loader).returncode == 0
 
         rules = harness.read_file(name, harness.RULES_PATH)
-        state, key = ("on", "T1059_root_tmp") if labelled else ("off", "root_tmp")
-        assert f"Level medium, overlays: none, ATT&CK labels {state}." in rules
-        assert f" -k {key}\n" in rules
+        assert "Level medium, overlays: none, ATT&CK labels off." in rules
+        assert " -k root_tmp\n" in rules
         assert " -F dir=/etc/rsyslog.d " in rules
         assert rules.rstrip().endswith("-e 2")
         forwarder = harness.read_file(name, harness.FORWARDER_PATH)
