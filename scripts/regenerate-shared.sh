@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Write the files made from shared/. shared-files.yml runs this on a new copy.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../test"
+uv run --locked ansible-playbook render_reference.yml

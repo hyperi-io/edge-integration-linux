@@ -37,6 +37,7 @@ One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and
 | `environments/example` | The inventory template. |
 | `test/` | The Docker harness, the kernel tests and `render.yml` ([test/README.md](test/README.md)). |
 | `test/lab/` | Throwaway VMs with a kernel of their own, the syscall benchmark and the rule-order probes. |
+| `scripts/regenerate-shared.sh` | Writes `rules/` again from the template and `shared/`. |
 | `build-tarball.sh` | Builds `edge-integration-linux-<git describe>.tar.gz` from `HEAD`. `.gitattributes` keeps development files out of it. |
 | `.github/workflows/test-harness.yml` | CI: the lint, kernel and harness jobs. |
 
@@ -51,7 +52,7 @@ test/.venv/bin/ansible-lint
 (cd test && .venv/bin/ruff check . ../roles/hyperi_audit)
 (cd test && .venv/bin/ty check . ../roles/hyperi_audit)
 (cd test && uv run --locked --group lint pytest test_reference.py test_filters.py test_tls_judge.py test_tls_check.py)
-test/.venv/bin/shellcheck build-tarball.sh test/run.sh test/lab/*.sh
+test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh
 test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile
 test/.venv/bin/actionlint
 ```

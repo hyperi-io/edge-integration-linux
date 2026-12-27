@@ -11,6 +11,7 @@
 /.releaserc.json export-ignore
 /renovate.json   export-ignore
 /test            export-ignore
+/scripts         export-ignore
 /shared/attack export-ignore
 /shared/compliance/cases export-ignore
 /shared/compliance/config-cases export-ignore
