@@ -15,11 +15,11 @@ The queue files and the read position in `audit.log` go in rsyslog's work direct
 
 Where it finds none (SUSE sets none) it sets `/var/lib/rsyslog` for the whole of rsyslog. Where that directory is missing the role creates it for root alone. An rsyslog that drops root can't write there. Set a directory of its own first. On SUSE the `imfile` inputs already there send their files once more, because their read positions were in `/` before.
 
-The syslog stream goes out in rsyslog's built-in forward format with a space or an escape such as `#012` for each control character in a tag, depending on the rsyslog version. A default forward template of your own (`$ActionForwardDefaultTemplate`) doesn't change it, but does change the audit stream over TCP.
+The audit stream goes out in rsyslog's built-in forward format. The syslog stream has the same format with [the control characters in a tag](security-considerations.md) replaced. A default forward template of your own (`$ActionForwardDefaultTemplate`) changes neither.
 
 EdgeStream Hub takes syslog over UDP, TCP and TLS, so use `tcp` or `syslog-tls` with it. RELP ingest is not in EdgeStream Hub yet, tracked in [issue #2](https://github.com/hyperi-io/edge-integration-linux/issues/2). Any rsyslog `imrelp` listener, syslog-ng or other RELP receiver takes `relp` and `relp-tls`.
 
-The role sends audit to `hyperi_audit_port_audit` (default 12201) and syslog to `hyperi_audit_port_syslog` (default 12205). Point each at a listener of its own for the transport you picked, and open both on the receiver first. On one port a local user's line tagged `auditd` looks like an audit record. 6514 is the usual syslog over TLS port and 20514 the usual RELP port. On SELinux hosts the role labels any port that has no SELinux type yet as `syslogd_port_t`, so rsyslog can connect out on it.
+The role sends audit to `hyperi_audit_port_audit` (default 12201) and syslog to `hyperi_audit_port_syslog` (default 12205). Point each at a listener of its own for the transport you picked, and open both on the receiver first. A receiver can also tell the audit stream by its tag, `hyperi-auditd`, and its facility, `local0`, which [relayed lines can copy](security-considerations.md#forged-log-lines). HyperI's dfe-receiver takes GELF on 12201 and all syslog on one other port. Set both variables to its syslog port when hosts send straight to it. 6514 is the usual syslog over TLS port and 20514 the usual RELP port. On SELinux hosts the role labels any port that has no SELinux type yet as `syslogd_port_t`, so rsyslog can connect out on it.
 
 ## TLS trust is set by `hyperi_audit_tls_mode`
 

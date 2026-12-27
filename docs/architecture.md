@@ -41,8 +41,8 @@ Audit records and syslog leave the host through one rsyslog, on two receiver por
 
 1. Kernel audit matches each syscall and file access against the loaded ruleset and hands matching records to auditd.
 2. auditd writes them to `/var/log/audit/audit.log`, named with the host name.
-3. rsyslog follows `audit.log` with its `imfile` input, tags each line `auditd`, and sends it through a separate ruleset to the audit port, TCP 12201 by default.
-4. Everything rsyslog receives from local programs goes to the syslog port, TCP 12205 by default. The audit lines never reach that catch-all, so each record arrives once.
+3. rsyslog follows `audit.log` with its `imfile` input, tags each line `hyperi-auditd`, and sends it through a separate ruleset to the audit port, TCP 12201 by default.
+4. Everything rsyslog receives from local programs goes to the syslog port, TCP 12205 by default, except lines [the tag filter](security-considerations.md) keeps on the host. The audit lines never reach that catch-all, so each record arrives once.
 5. Each stream has a separate disk-assisted queue. While the syslog receiver is unreachable, records spool to rsyslog's work directory, up to 1 GB a stream, survive an rsyslog restart, and retry without limit.
 
 The transport is plain TCP unless you pick TLS or RELP ([transport](transport.md)).

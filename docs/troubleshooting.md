@@ -17,6 +17,7 @@ Most failures name themselves: the role checks its inputs before it changes anyt
 | `this role needs rsyslog 7 or later` | The host is older than any release the role supports. | Move it to a [supported release](supported-distros.md). |
 | `could not parse versions` | `rsyslogd -v` or `ausearch -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
 | `has -a task,never` | The file it names has a rule that turns syscall auditing off, so no other rule fires. The run stopped before it changed anything. | Remove that line, run the role again and reboot. |
+| `sets $LocalHostIPIF too late` | The directive comes after rsyslog loads imuxsock. rsyslog can then crash when it queues a local line on disk, and the lines still in memory go with it. The run stopped before it wrote the forwarder. It looks in `/etc/rsyslog.conf` and the `.conf` files in `/etc/rsyslog.d` alone. | Move the line to the top of `/etc/rsyslog.conf` and run the role again. |
 | `Check the rsyslog config parses` fails | `rsyslogd -N1` found an error in the merged rsyslog config. | Run `rsyslogd -N1` on the host and fix the line it names. A second `$IncludeConfig /etc/rsyslog.d/*.conf` added by hand is the usual one. |
 | `can not be accessed` | rsyslog can't open the work directory its config sets. | Create the directory, or give rsyslog access to it. |
 | `no working or state file directory` | rsyslog has no work directory it can use. | Set one that exists in `/etc/rsyslog.conf`. |

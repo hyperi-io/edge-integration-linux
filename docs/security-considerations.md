@@ -10,7 +10,11 @@ The endpoint opens no listening port. It connects out to the receiver, and on SE
 
 Any local user picks the tag and text of what they log. A line in the syslog stream proves nothing about who sent it.
 
-A local user can also connect to the receiver and send any line (audit records included). To stop those connections use `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual`, have every listener on the receiver reject a client without a certificate, and keep ordinary users from reading the key. Keep the audit and syslog ports different too. On one port a syslog line tagged `auditd` looks like an audit record.
+A local user can also connect to the receiver and send any line (audit records included). To stop those connections use `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual`, have every listener on the receiver reject a client without a certificate, and keep ordinary users from reading the key. Keep the audit and syslog ports different too where the receiver has a port for each. On one port, a relayed line or one sent straight to the receiver can pass as an audit record.
+
+The audit stream goes out under the tag `hyperi-auditd`. The role's forwarder doesn't send any other line logged on the host under a tag that starts with it (upper or lower case). It counts a line as local when it came through the log socket or the journal, or from a loopback address. The host's own log files still get the line. A line with no program name (its tag is empty or starts with a character such as `[`) stays too where its text starts with `hyperi-auditd`. So does one that gives `hyperi-auditd:` as its host name.
+
+Lines a host relays from other addresses aren't checked, so their audit records pass. A local user on a relay can send to its listener on the host's own address and that line passes as well. Relayed lines that reach rsyslog over loopback (through stunnel or an SSH tunnel) count as the host's own, so the relay doesn't forward their audit records. Have the tunnel deliver to another address.
 
 A control character in a tag goes out as a space or as an escape such as `#012`, depending on the rsyslog version. On some versions a NUL ends the tag. rsyslog escapes a control character in the message as it arrives, unless the host's own config turns that off with `$EscapeControlCharactersOnReceive` or `parser.escapeControlCharactersOnReceive`. The role doesn't look for either. Leave both on, or a newline in a message can start a second line at the receiver.
 
