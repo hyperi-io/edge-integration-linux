@@ -14,6 +14,7 @@ Look it up:
 
 - [Configuration](configuration.md): every variable, what each level and overlay holds, and the `auditd.conf` values.
 - [Transport](transport.md): TLS, RELP, trust modes, certificates and ports.
+- [TLS compliance reports](tls-compliance.md): turning them on, profiles, and what runs on the host.
 - [Supported distributions](supported-distros.md): the tested range and its gaps.
 
 Understand it:

@@ -4,6 +4,7 @@
     argv: [semanage, port, -l]
   register: hyperi_audit_seports
   changed_when: false
+  check_mode: false
 
 # A port already labelled any type is left alone: relabelling 6514 away from
 # syslog_tls_port_t would change policy for everything else using it.
@@ -21,6 +22,7 @@
     argv: [semodule, -l]
   register: hyperi_audit_semodules
   changed_when: false
+  check_mode: false
 
 - name: Check whether the host's policy knows the watch permission
   ansible.builtin.stat:
@@ -33,12 +35,22 @@
     checksum_algorithm: sha256
   register: hyperi_audit_selinux_loaded
 
+- name: Decide whether the audit log read policy has to be loaded
+  ansible.builtin.set_fact:
+    hyperi_audit_selinux_stale: >-
+      {{ hyperi_audit_semodules.stdout is not search('(?m)^rsyslog_read_audit_logs(\s|$)')
+         or hyperi_audit_selinux_loaded.stat.checksum | default('') != hyperi_audit_selinux_te | hash('sha256') }}
+
+# Each step below needs the build directory, which a dry run doesn't create.
+- name: Say that a real run would load the audit log read policy
+  ansible.builtin.debug:
+    msg: A real run would load the SELinux policy that lets rsyslog read the audit log
+  changed_when: true
+  when: ansible_check_mode and hyperi_audit_selinux_stale | bool
+  notify: hyperi_audit restart
+
 - name: Build and load the audit log read policy
-  when: >-
-    hyperi_audit_semodules.stdout is not search('(?m)^rsyslog_read_audit_logs(\\s|$)')
-    or hyperi_audit_selinux_loaded.stat.checksum | default('') != hyperi_audit_selinux_te | hash('sha256')
-  vars:
-    hyperi_audit_selinux_te: "{{ lookup('ansible.builtin.template', 'rsyslog_read_audit_logs.te.j2') }}"
+  when: not ansible_check_mode and hyperi_audit_selinux_stale | bool
   block:
     # mkdtemp: a 0700 root-owned directory with an unpredictable name.
     - name: Create a private build directory

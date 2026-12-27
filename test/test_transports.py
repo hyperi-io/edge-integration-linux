@@ -63,6 +63,7 @@ def test_transport(
                 "hyperi_audit_tls_mode": "anon",
                 "hyperi_audit_port_audit": port,
                 "hyperi_audit_port_syslog": port,
+                "hyperi_audit_compliance": True,
             },
         )
 
@@ -140,6 +141,7 @@ def test_tls_server_mode_checks_the_peer(
         harness.seed_marker(name, marker)
         if delivered:
             harness.assert_delivered_once(marker, listener="tls")
+            harness.assert_a_tag_cannot_start_a_line(distro, "tls")
         else:
             harness.assert_not_delivered(marker)
             running = harness.exec_in(name, "grep -qx rsyslogd /proc/[0-9]*/comm")

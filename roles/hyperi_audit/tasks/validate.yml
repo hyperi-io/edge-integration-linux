@@ -31,6 +31,20 @@
     fail_msg: "hyperi_audit_forward must be true or false (got '{{ hyperi_audit_forward }}')"
     quiet: true
 
+- name: Check the TLS check's settings
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_compliance | string | lower in ['true', 'false']
+      - hyperi_audit_compliance_profile is mapping or hyperi_audit_compliance_profile is string
+      - hyperi_audit_compliance_profile is mapping or hyperi_audit_compliance_profile is match('^[a-z0-9][a-z0-9-]*\\Z')
+    fail_msg: "hyperi_audit_compliance must be true or false, and hyperi_audit_compliance_profile a profile's name or a mapping"
+    quiet: true
+
+# With forwarding off nothing would send the records.
+- name: Record whether this host runs the TLS check
+  ansible.builtin.set_fact:
+    hyperi_audit_compliance_on: "{{ hyperi_audit_compliance | bool and hyperi_audit_forward | bool }}"
+
 - name: Check the receiver address
   ansible.builtin.assert:
     that:
@@ -208,7 +222,9 @@
       level {{ hyperi_audit_effective_level }}, overlays {{ hyperi_audit_effective_use_cases }},
       {% if hyperi_audit_forward | bool %}transport {{ hyperi_audit_transport }}{% if hyperi_audit_transport in ['syslog-tls', 'relp-tls'] %}
       ({{ hyperi_audit_tls_mode }}){% endif %}, audit -> {{ hyperi_audit_receiver_address }}:{{ hyperi_audit_port_audit }},
-      syslog -> {{ hyperi_audit_receiver_address }}:{{ hyperi_audit_port_syslog }}{% else %}forwarding off{% endif %}
+      syslog -> {{ hyperi_audit_receiver_address }}:{{ hyperi_audit_port_syslog }}{% else %}forwarding off{% endif %},
+      TLS check {{ 'on' if hyperi_audit_compliance_on | bool
+                   else 'off, as nothing would send its records' if hyperi_audit_compliance | bool else 'off' }}
 
 # With -a task,never loaded the kernel audits no syscall, so every rule loads and none
 # fires. This role takes it out of the distro's audit.rules. In a site's file it's the
@@ -221,6 +237,7 @@
       - grep -lsE '^\s*-[aA]\s*(task,never|never,task)\s*$' /etc/audit/rules.d/*.rules
   register: hyperi_audit_off_switch
   changed_when: false
+  check_mode: false
   failed_when: false
 
 - name: Stop when a site's file has that rule

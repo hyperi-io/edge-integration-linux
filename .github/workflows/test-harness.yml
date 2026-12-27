@@ -32,15 +32,16 @@ jobs:
       - name: ruff and ty
         working-directory: test
         run: |
-          .venv/bin/ruff format --check . ../roles/hyperi_audit/filter_plugins
-          .venv/bin/ruff check . ../roles/hyperi_audit/filter_plugins
-          .venv/bin/ty check . ../roles/hyperi_audit/filter_plugins
+          .venv/bin/ruff format --check . ../roles/hyperi_audit
+          .venv/bin/ruff check . ../roles/hyperi_audit
+          .venv/bin/ty check . ../roles/hyperi_audit
       # Every file `containers` doesn't name, so a new one always runs.
       - name: Tests that need no container
         working-directory: test
         run: >-
           uv run --locked --group lint pytest --tb=short
-          --ignore=test_forwarding.py --ignore=test_transports.py --ignore=test_profiles.py
+          --ignore=test_forwarding.py --ignore=test_host.py --ignore=test_compliance.py
+          --ignore=test_transports.py --ignore=test_profiles.py
       - name: shellcheck
         run: test/.venv/bin/shellcheck build-tarball.sh test/run.sh test/lab/*.sh
       - name: hadolint
@@ -101,7 +102,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [forwarding, transports, profiles]
+        part: [forwarding, host, compliance, transports, profiles]
     env:
       SELECT: not eol
       TESTS: test_${{ matrix.part }}.py

@@ -4,7 +4,7 @@ Every variable the `hyperi_audit` role reads, what each ruleset level and overla
 
 ## Role variables
 
-The role checks every input before it touches the host, so a bad value fails the run in the first few tasks with a message naming the variable.
+The role checks its inputs before it touches the host, so a bad value fails the run in the first few tasks with a message naming the variable. The contents of a TLS profile are checked later, by the check itself once it is installed.
 
 | Variable | Default | Accepts | Effect |
 |---|---|---|---|
@@ -23,7 +23,9 @@ The role checks every input before it touches the host, so a bad value fails the
 | `hyperi_audit_attack_labels` | empty | `true`, `false`, empty | `true` starts an audit key with its MITRE ATT&CK technique id, where one maps. Empty keeps what the host has, and a new host gets plain names ([ATT&CK labels](#attck-labels)). |
 | `hyperi_audit_port_audit` | `12201` | 1 to 65535 | Receiver port for the audit stream. |
 | `hyperi_audit_port_syslog` | `12205` | 1 to 65535 | Receiver port for the syslog stream. |
-| `hyperi_audit_start_services` | `true` | boolean | `false` writes the config and leaves services alone. The container harness uses it, because its containers run no init. |
+| `hyperi_audit_compliance` | `false` | `true`, `false` | `true` installs an hourly check that reports what TLS the host's own libraries offer ([TLS compliance reports](tls-compliance.md)). Also audits changes to the check's four folders, under the key `logging` (`T1685_logging` with labels on). Setting this or `hyperi_audit_forward` to `false` removes the check. Its account and records stay ([uninstall](uninstall.md)). |
+| `hyperi_audit_compliance_profile` | `cnsa2` | `cnsa2`, `cnsa2-strict` or a mapping | The profile the check judges against. |
+| `hyperi_audit_start_services` | `true` | boolean | `false` writes the config and leaves services alone, `hyperi-tls.timer` included. The container harness uses it, because its containers run no init. |
 
 TLS file paths must be absolute with no quotes or whitespace, because they land inside rsyslog config.
 

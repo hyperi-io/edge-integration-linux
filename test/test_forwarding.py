@@ -1,13 +1,14 @@
-"""Plain TCP forwarding on every distro in the matrix.
+"""Plain TCP forwarding on every distro in the matrix, the TLS check included.
 
 The role converges, the rsyslog config parses, and a seeded audit.log marker
-reaches the receiver exactly once. Distros run one at a time, so the shared
-receiver log stays unambiguous. On Leap 16.1 a work directory the host sets has
-to exist, and is kept. On Ubuntu 24.04 the host's own config can't change the
-audit stream's tag, and only a line logged on the host is kept from using it.
-On Rocky 9 journald runs, and can't pass that tag on.
+reaches the receiver exactly once. Each current distro then runs the TLS check on
+its own python3. Distros run one at a time, so the shared receiver log stays
+unambiguous. On Ubuntu 24.04 the host's own config can't change the tags of the
+audit stream and the TLS records, and only a line logged on the host is kept from
+using one. On Rocky 9 journald runs, and can't pass the audit tag on.
 """
 
+import json
 import re
 from collections.abc import Mapping
 
@@ -15,10 +16,89 @@ import pytest
 
 import harness
 
+FILES = harness.HERE.parent / "roles/hyperi_audit/files"
+CHECK = (
+    "runuser -u hyperi-tls -- /usr/bin/python3 -I"
+    " /usr/lib/hyperi-tls/hyperi_tls_check.py"
+)
+RECORDS = "/var/log/hyperi-tls/records.ndjson"
+AXES = {"tls.versions", "tls.ciphers", "tls.groups", "tls.signatures"}
+
+
+def run_check(name: str) -> list[dict]:
+    """Run one scan as the check's account and return the records it added."""
+    harness.exec_in(
+        name, "test -s /etc/machine-id || printf '%032d\\n' 7 > /etc/machine-id"
+    )
+    before = harness.exec_in(name, f"cat {RECORDS}").stdout
+    ran = harness.exec_in(name, CHECK)
+    assert (ran.returncode, ran.stdout, ran.stderr) == (0, "", "")
+    after = harness.read_file(name, RECORDS)
+    assert after.startswith(before)
+    lines = after[len(before) :].splitlines()
+    # rsyslog cuts a line past 8 KiB without a word.
+    assert max(map(len, lines)) <= 7000
+    return [json.loads(line) for line in lines]
+
+
+def assert_shared_cases_pass(name: str) -> None:
+    """Run the contract's cases on the host's own python3."""
+    harness.run(["docker", "cp", str(FILES / "compliance"), f"{name}:/tmp/contract"])
+    harness.run(["docker", "cp", str(harness.HERE / "judge_cases.py"), f"{name}:/tmp/"])
+    ran = harness.exec_in(
+        name,
+        "/usr/bin/python3 -I -B /tmp/judge_cases.py /usr/lib/hyperi-tls /tmp/contract",
+    )
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+
+
+def assert_reports_compliance(name: str) -> None:
+    """Scan twice, then require the records at the receiver and a refusal."""
+    product, *checks, summary = run_check(name)
+    assert product["message"].endswith(
+        "by HyperI started, https://hyperi.io/open-source/edge-integration-linux/"
+    )
+    has_gnutls = harness.exec_in(
+        name, "ls /usr/lib64/libgnutls.so.30 /usr/lib/*/libgnutls.so.30"
+    ).stdout
+    for target in ("os-openssl", "os-gnutls") if has_gnutls else ("os-openssl",):
+        found = {
+            c["compliance"]["control"]
+            for c in checks
+            if c["target"]["id"] == target and c["check"]["found"]
+        }
+        assert found == AXES, target
+    openssl = [c for c in checks if c["target"]["id"] == "os-openssl"]
+    for check in openssl:
+        assert check["target"]["version"][0].isdigit()
+    assert summary["report"]["checks"] == len(checks)
+    assert summary["report"]["reason"] == "start"
+
+    # Nothing changed, so the next scan sends its summary alone.
+    (again,) = run_check(name)
+    assert again["report"]["reason"] == "interval"
+    assert again["time"] > summary["time"]
+
+    for record in (product, *checks, summary, again):
+        line = json.dumps(record, separators=(",", ":"))
+        harness.assert_delivered_once(line, "syslog", settle=0, tag=" hyperi-tls:")
+
+    program = "/usr/lib/hyperi-tls/hyperi_tls_judge.py"
+    harness.exec_in(name, f"chmod o+w {program}")
+    refused = harness.exec_in(name, CHECK)
+    assert refused.returncode == 1
+    assert program in refused.stderr
+    # Every host words it the same, so match the whole record with its scan's id.
+    line = harness.read_file(name, RECORDS).splitlines()[-1]
+    assert f"nothing was checked, as {program}" in line
+    harness.assert_delivered_once(line, "syslog", settle=0, tag=" hyperi-tls:")
+
 
 @pytest.mark.parametrize("distro", harness.DISTROS, ids=lambda d: d["id"])
 def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
     marker = harness.marker(distro)
+    # Only this one of the legacy job is new enough, and it tests the old Ansible too.
+    compliance = not distro.get("eol") or distro["id"] == "ubuntu-20.04"
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
@@ -39,7 +119,8 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         find_loader = "command -v augenrules && command -v auditctl"
         found = harness.exec_in(name, find_loader).returncode == 0
         assert found is (distro["id"] != "rocky-10")
-        said = " ".join(harness.converge(distro).stdout.split())
+        ran = harness.converge(distro, {"hyperi_audit_compliance": compliance})
+        said = " ".join(ran.stdout.split())
         if before:
             assert "Reboot this host. It had -a task,never" in said
             after = harness.read_file(name, stock).splitlines()
@@ -70,6 +151,10 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         # local0, at notice or info.
         sent = r"<13[34]>\w{3} [ \d]\d [\d:]{8} \S+ hyperi-auditd: type=SYSCALL "
         assert re.match(sent, line), line
+        if compliance:
+            assert "-F dir=/usr/lib/hyperi-tls" in rules
+            assert_shared_cases_pass(name)
+            assert_reports_compliance(name)
         harness.assert_a_tag_cannot_start_a_line(distro)
     finally:
         harness.teardown_uut(distro)
@@ -101,12 +186,14 @@ $ActionForwardDefaultTemplate site"""
         )
         early = f"rm {late} && sed -i '1i {address}' /etc/rsyslog.conf"
         assert harness.exec_in(name, early).returncode == 0
-        harness.converge(distro)
+        harness.converge(distro, {"hyperi_audit_compliance": True})
         harness.ensure_audit_log(name)
         harness.start_rsyslog(name)
         harness.assert_rsyslog_config_valid(name)
         harness.seed_marker(name, audit)
         harness.assert_delivered_once(audit)
+        record = json.dumps(run_check(name)[-1], separators=(",", ":"))
+        harness.assert_delivered_once(record, "syslog", tag=" hyperi-tls:")
 
         harness.log_raw(distro, f"hyperi-auditd: {local}")
         old, new = "Jan  1 00:00:00 relay hyperi-auditd:", "1 2026-01-01T00:00:00Z"
@@ -159,128 +246,5 @@ def test_a_journal_line_cannot_take_the_audit_tag(receiver: str) -> None:
         received = harness.receiver_log()
         assert tagged not in received
         assert blank not in received
-    finally:
-        harness.teardown_uut(distro)
-
-
-def test_the_hosts_own_work_directory_has_to_exist(network: str) -> None:
-    distro = next(d for d in harness.DISTROS if d["id"] == "opensuse-leap-16.1")
-    try:
-        harness.bake(distro)
-        name = harness.start_uut(distro)
-        own = "/etc/rsyslog.d/10-site.conf"
-        harness.exec_in(name, f"echo '$WorkDirectory /srv/queue' > {own}")
-        stopped = harness.converge(distro, check=False)
-        assert stopped.returncode != 0
-        assert "/srv/queue can not be accessed" in stopped.stdout
-
-        harness.exec_in(name, "mkdir /srv/queue")
-        harness.converge(distro)
-        forwarder = harness.read_file(name, harness.FORWARDER_PATH)
-        assert "workdirectory" not in forwarder.lower()
-        assert harness.exec_in(name, "test -e /var/lib/rsyslog").returncode != 0
-    finally:
-        harness.teardown_uut(distro)
-
-
-# The policy a host with SELinux on already has, and its images don't.
-_SELINUX_POLICY = {
-    "rocky-9": "dnf -q -y install selinux-policy-targeted",
-    "amazonlinux-2027": "dnf -q -y install selinux-policy-targeted",
-    "opensuse-leap-16.1": "zypper -n -q install selinux-policy-targeted",
-}
-
-
-@pytest.mark.parametrize(
-    "distro",
-    [d for d in harness.DISTROS if d["id"] in _SELINUX_POLICY],
-    ids=lambda d: d["id"],
-)
-def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> None:
-    try:
-        harness.bake(distro)
-        name = harness.start_uut(distro)
-        install = _SELINUX_POLICY[distro["id"]]
-        policy = harness.exec_in(name, f"{install} || {{ sleep 10; {install}; }}")
-        assert policy.returncode == 0, policy.stderr
-        # A directory the host already has keeps its owner and mode.
-        own = "mkdir -p /var/lib/rsyslog && cd /var/lib/rsyslog && chown 65534 ."
-        harness.exec_in(name, f"{own} && chmod 750 .")
-        # An extra var wins over what the role reads from the container.
-        unknown = {
-            "hyperi_audit_selinux_enabled": True,
-            "hyperi_audit_selinux_watch": {"stat": {"exists": False}},
-        }
-        harness.converge(distro, unknown)
-        modules = harness.exec_in(name, "semodule -l").stdout
-        assert "rsyslog_read_audit_logs" in modules
-        # A changed policy is loaded again, here because the host's now knows the
-        # watch permission.
-        show = (
-            "cd /root && rm -f *.cil"
-            " && semodule --cil -E rsyslog_read_audit_logs && cat *.cil"
-        )
-        cil = harness.exec_in(name, show).stdout
-        for kind in ("dir", "file"):
-            allowed = rf"allow syslogd_t auditd_log_t \({kind} \([^)]*\bread\b"
-            assert re.search(allowed, cil), cil
-        assert "watch" not in cil
-        known = unknown | {"hyperi_audit_selinux_watch": {"stat": {"exists": True}}}
-        harness.converge(distro, known)
-        assert harness.exec_in(name, show).stdout.count("watch") == 2
-        again = harness.converge(distro, known).stdout
-        built = re.search(r"Compile the policy module\].*\n(\w+):", again)
-        assert built
-        assert built[1] == "skipping"
-        # It needs the exact version of the policy the host has, so a host ahead
-        # of its repository can't install it.
-        devel = harness.exec_in(name, "rpm -q selinux-policy-devel")
-        assert devel.returncode != 0
-        listed = "semanage port -l | sed -n 's/^syslogd_port_t *tcp *//p'"
-        ports = harness.exec_in(name, listed).stdout.strip().split(", ")
-        assert {"12201", "12205"} <= set(ports)
-        kept = harness.exec_in(name, "stat -c '%u %a' /var/lib/rsyslog").stdout
-        assert kept == "65534 750\n"
-    finally:
-        harness.teardown_uut(distro)
-
-
-# What auditctl -s prints, and whether audit-rules.service then loads the rules.
-_LOCK_STATES = {
-    "echo enabled 0": True,
-    "echo enabled 1": True,
-    "echo enabled 2": False,
-    "echo enabled=2": False,
-    "exit 1": True,
-}
-
-
-def test_the_rules_unit_skips_its_load_on_a_locked_kernel(network: str) -> None:
-    distro = next(d for d in harness.DISTROS if d["id"] == "opensuse-leap-16.1")
-    try:
-        harness.bake(distro)
-        name = harness.start_uut(distro)
-        harness.converge(distro)
-        condition = (
-            "sed -n 's/^ExecCondition=//p'"
-            " /etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf"
-        )
-        assert harness.exec_in(name, condition).stdout.strip()
-        for says, loads in _LOCK_STATES.items():
-            stub = f"mkdir -p /stub && printf '#!/bin/sh\\n{says}\\n' > /stub/auditctl"
-            harness.exec_in(name, f"{stub} && chmod +x /stub/auditctl")
-            check = f"{condition} | PATH=/stub:$PATH sh"
-            got = harness.exec_in(name, check).returncode
-            assert (got == 0) is loads, says
-        # The kernel's own rules decide whether a reboot is due, not the file.
-        stock = "/etc/audit/rules.d/audit.rules"
-        for holds, asks in {"-a never,task": True, "No rules": False}.items():
-            says = f'case $1 in -s) echo enabled 2;; -l) echo "{holds}";; esac'
-            stub = f"printf '#!/bin/sh\\n{says}\\n' > /usr/sbin/auditctl"
-            seed = f"echo '-a task,never' >> {stock}; rm -f /run/hyperi-audit-reboot"
-            assert harness.exec_in(name, f"{stub}; {seed}").returncode == 0
-            said = " ".join(harness.converge(distro).stdout.split())
-            assert ("Its locked kernel has -a task,never" in said) is asks, holds
-            assert ("Reboot this host" in said) is asks, holds
     finally:
         harness.teardown_uut(distro)

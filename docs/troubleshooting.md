@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Most failures name themselves: the role checks its inputs before it changes anything, checks the host as it goes, and fails with a message that says what to set. Find the message below. When a run succeeds and records still do not arrive, walk the path at the end of this page.
+Most failures name themselves: the role checks its inputs before it changes anything, checks the host as it goes, and fails with a message that says what to set. The TLS check's needs and its profile are checked after the packages are installed, and a failure there stops the run before auditd and rsyslog are set up. Find the message below. When a run succeeds and records still do not arrive, walk the path at the end of this page.
 
 | Message contains | Cause | Fix |
 |---|---|---|
@@ -17,6 +17,13 @@ Most failures name themselves: the role checks its inputs before it changes anyt
 | `this role supports RHEL and CentOS 7 and later` | The host runs RHEL, CentOS, Oracle Linux or Scientific Linux 6. | Move it to a [supported release](supported-distros.md). |
 | `this role needs rsyslog 7 or later` | The host is older than any release the role supports. | Move it to a [supported release](supported-distros.md). |
 | `could not parse versions` | `rsyslogd -v` or `ausearch -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
+| `hyperi_audit_compliance must be true or false` | One of the two TLS check settings has a value the role can't use. | Use `true` or `false`, and a profile's name or a mapping ([configuration](configuration.md#role-variables)). |
+| `hyperi_audit_compliance needs` | The host's python3, rsyslog or systemd is too old for the TLS check. | Set `hyperi_audit_compliance: false` for that host. |
+| `not run:` and `can be changed by an account` | Another account can change that file or folder, so the TLS check won't run with it. The words are in its summary record and in `journalctl -t hyperi-compliance`. | Find out who changed it. Give the path to root, take write access from everyone else and run the role again to write its files afresh. |
+| `not run:` and `could not be looked at` | That file is gone, or the check's account can't reach it. | Run the role again. |
+| `the check stopped on an error` | The TLS check failed. The words are in its summary record. | Read the error with `journalctl -t hyperi-compliance`. |
+| `not run: /etc/machine-id is empty` | The host has no id to report under. | Run `systemd-machine-id-setup`. |
+| `is not a key of a profile`, `is not valid`, `is not a known name`, `is there twice`, `no built-in profile is named`, `is not a built-in profile`, `is a built-in profile's` | A mistake in `hyperi_audit_compliance_profile`, which the message names. | Fix it ([the format](../roles/hyperi_audit/files/compliance/profile-rules.md)). |
 | `has -a task,never` | The file it names has a rule that turns syscall auditing off, so no other rule fires. The run stopped before it changed anything. | Remove that line, run the role again and reboot. |
 | `sets $LocalHostIPIF too late` | The directive comes after rsyslog loads imuxsock. rsyslog can then crash when it queues a local line on disk, and the lines still in memory go with it. The run stopped before it wrote the forwarder. It looks in `/etc/rsyslog.conf` and the `.conf` files in `/etc/rsyslog.d` alone. | Move the line to the top of `/etc/rsyslog.conf` and run the role again. |
 | `Check the rsyslog config parses` fails | `rsyslogd -N1` found an error in the merged rsyslog config. | Run `rsyslogd -N1` on the host and fix the line it names. A second `$IncludeConfig /etc/rsyslog.d/*.conf` added by hand is the usual one. |

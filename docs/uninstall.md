@@ -1,6 +1,6 @@
 # Uninstall
 
-No task reverses a deploy, so removal is by hand, as root on each host. Removing the role stops the host's audit stream reaching the receiver, so put whatever replaces it in place in the same change.
+Removal is by hand, as root on each host. The TLS check is the exception, because the role removes it when you turn it off. Removing the role stops the host's audit stream reaching the receiver, so put whatever replaces it in place in the same change.
 
 | The role | Reverse it by |
 |---|---|
@@ -13,8 +13,17 @@ No task reverses a deploy, so removal is by hand, as root on each host. Removing
 | Wrote `/etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf` (audit 4) | Deleting it, then `systemctl daemon-reload`. |
 | Loaded the SELinux module `rsyslog_read_audit_logs` and labelled the receiver ports | `semodule -r` and `semanage port -d`. The port labels are harmless to leave. |
 | Installed the [rsyslog module](transport.md) for a TLS or RELP transport, the SELinux policy tools on SELinux hosts where it forwarded, and `audit-rules` and `findutils` where they were missing | Removing each package after step 8 where nothing else uses it. |
+| Installed the TLS check, where `hyperi_audit_compliance` was true | The commands below. The packages it installed stay (`python3`, `logrotate`, `util-linux` and the one with `useradd`). So does a folder with a file of yours in it. |
 
-To remove it:
+If the TLS check is on, run the role once with `hyperi_audit_compliance: false`. Then remove its account, its group where `userdel` left one (Ubuntu) and its records:
+
+```sh
+userdel hyperi-tls
+! getent group hyperi-tls || groupdel hyperi-tls
+rm -rf /var/log/hyperi-tls
+```
+
+Then remove the rest:
 
 1. Note the work directory if the first line prints one. If your own rsyslog queues or `imfile` inputs use it too, set it in `/etc/rsyslog.conf`. Then delete the rules file and the forwarder:
 
@@ -42,7 +51,7 @@ To remove it:
    systemctl restart auditd rsyslog
    ```
 
-7. Delete what the forwarder left in rsyslog's work directory: the queue files named `hyperi_audit*` and `hyperi_syslog*`, and the read position in `audit.log`. That is the file `grep -l audit.log imfile-state:*` prints there. The directory is the one step 1 printed, or the one your rsyslog config sets. On SUSE look in `/` too.
+7. Delete what the forwarder left in rsyslog's work directory: the queue files named `hyperi_audit*`, `hyperi_syslog*` and `hyperi_compliance*`, and the read positions in `audit.log` and `records.ndjson`. Those are the files `grep -lE 'audit.log|hyperi-tls' imfile-state:*` prints there. The directory is the one step 1 printed, or the one your rsyslog config sets. On SUSE look in `/` too.
 8. Check the host:
 
    ```sh

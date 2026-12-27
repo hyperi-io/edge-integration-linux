@@ -19,14 +19,17 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 
 | File | Checks |
 |---|---|
-| `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. A tag with a newline or a NUL in it gives one line, and no line logged on the host arrives under the audit stream's tag. The forwarder sets a work directory on SUSE alone. |
-| | On Ubuntu 24.04: `$LocalHostIPIF` in a drop-in stops the run. A forward template the host sets leaves the audit stream's tag alone, a line sent over loopback stays when that tag is its tag or its host name, a host named `hyperi-auditd01` still gets through, and one relayed for another host passes. |
+| `test_forwarding.py` | On every distro: the `medium` ruleset lands and ends in `-e 2`, the forwarder names the receiver and port 12201, `rsyslogd -N1` is clean, and a seeded `audit.log` line reaches the receiver exactly once. A tag with a newline or a NUL in it gives one line, and no line logged on the host arrives under a tag the role reserves. The forwarder sets a work directory on SUSE alone. |
+| | Each distro but Oracle Linux 7, Amazon Linux 2 and Ubuntu 18.04 then runs the TLS check on its own `/usr/bin/python3`: all shared cases give the right records, two scans reach the receiver and a program another account can write is rejected. |
+| | On Ubuntu 24.04: `$LocalHostIPIF` in a drop-in stops the run. A forward template the host sets leaves the tags of the audit stream and the TLS records alone, a line sent over loopback stays when the audit tag is its tag or its host name, a host named `hyperi-auditd01` still gets through, and one relayed for another host passes. |
 | | On Rocky 9: a line sent through journald stays when its identifier is the audit tag, or is blank and its text starts with the tag. |
-| | On Leap 16.1: a work directory the host sets has to exist, and is kept. |
-| | On Rocky 9, Amazon Linux 2027 and Leap 16.1: the SELinux policy builds without `selinux-policy-devel`, loads once for each version of it, and both ports are labelled. |
+| `test_host.py` | On Leap 16.1: a work directory the host sets has to exist, and is kept. |
+| | On Rocky 9, Amazon Linux 2027 and Leap 16.1: the SELinux policy builds without `selinux-policy-devel`, loads once for each version of it, and both ports are labelled. A dry run reaches the end, with the policy tools and without them. |
 | | On Leap 16.1: the condition in the drop-in for `audit-rules.service` fails only when a stub `auditctl` says the kernel is locked. |
+| `test_compliance.py` | On one current distro: the TLS check is off by default and a site's own `/etc/hyperi-tls` stays, `--check` reaches the end, a site profile installs and a wrong one fails the deploy (`--check` too) and leaves the one before. Turning forwarding off removes a whole install, and turning the check off removes one that stopped part way. |
+| `test_tls_judge.py`, `test_tls_check.py` | The TLS judge and reader as plain functions, with no container. `.gitattributes` must not keep a file the role installs for them out of the release's tarball. |
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and each bad input in `INVALID` fails with the right message. A host that reports RHEL 6 or a rebuild of it stops the run in its first task, and one with rsyslog below 7 before any config is written. |
-| `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, which rules a host can't hold, and each key's name. It also runs the command that looks for the host's own work directory, and the one that looks for `$LocalHostIPIF` set too late. `audit-keys.txt` has every key a release has used, and one that goes missing fails. |
+| `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, how the rules are fitted to the host's system calls and programs, which rules a host can't hold, and each key's name. It also runs the command that looks for the host's own work directory, and the one that looks for `$LocalHostIPIF` set too late. `audit-keys.txt` has every key a release has used, and one that goes missing fails. |
 | `test_attack.py` | No container: each ATT&CK id in the template is current, or retired with a successor. It lists the retired ones. To update `attack/`, copy the folder unchanged from [hyperi-agent](https://github.com/hyperi-io/hyperi-agent/tree/main/attack). |
 | `test_transports.py` | On Debian 13, Ubuntu 24.04, Rocky 9 and Leap 16.1: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. Amazon Linux 2027 does the same for `syslog-tls` with the OpenSSL driver, and stops the run on `relp`. `relp` is also delivered through the receiver's `imrelp` listener. |
 
@@ -60,6 +63,8 @@ env HYPERI_AUDIT_DEPLOY_TESTS=1 uv run --locked pytest -m kernel test_deploy.py
 
 A first deploy has to load and lock every rule the host can load, and restart rsyslog and auditd. A repeat deploy has to restart nothing. After a hand edit to `auditd.conf`, a deploy has to put the value back and restart auditd on the locked kernel. A host with `-a task,never` has to lose it and record an event, and a site file with that rule has to stop the deploy.
 
+With the TLS check on, the deploy has to run the check and leave an hourly timer, and the unit has to run in its sandbox. Rotation loses no record and `systemd-tmpfiles` puts back a lost records file. `syslog` and `nobody` can't write the records, no account can put a link in the file's place and a line logged under the tag never arrives. The check stays quiet beside hyperi-agent, and turning it off removes it.
+
 ## CI
 
 `.github/workflows/test-harness.yml` runs on every pull request and every push to `main`:
@@ -68,8 +73,8 @@ A first deploy has to load and lock every rule the host can load, and restart rs
 |---|---|
 | `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, every test file that starts no container, and a load of the release tools (`.github/release/check.mjs`) |
 | `kernel` | `test_kernel.py` then `test_deploy.py` on GitHub-hosted Ubuntu runners (disposable VMs) |
-| `harness (forwarding)`, `(transports)`, `(profiles)` | `./run.sh -m 'not eol'` on that one file |
-| `harness (current)` | That the three `harness` jobs above passed, required |
+| `harness (forwarding)`, `(host)`, `(compliance)`, `(transports)`, `(profiles)` | `./run.sh -m 'not eol'` on that one file |
+| `harness (current)` | That every `harness` job above passed, required |
 | `harness (eol)` | `./run.sh -m eol`, best-effort and allowed to fail |
 
 `lint` and `harness` take their runner from the org variable `HYPERCI_RUNNERS`. They use its `public` entry when the repo is public or the pull request comes from a fork, and `private` otherwise.
