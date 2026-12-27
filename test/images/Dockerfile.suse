@@ -13,5 +13,5 @@ RUN sed -i 's|http://download.opensuse.org|https://cdn.opensuse.org|' /etc/zypp/
  && . /etc/os-release \
  && case "${VERSION_ID}" in 15.*) python=python311 ;; *) python=python3 ;; esac \
  && zypper --non-interactive --gpg-auto-import-keys refresh \
- && zypper --non-interactive install "${python}" sudo rsyslog audit util-linux-systemd \
+ && zypper --non-interactive install "${python}" sudo rsyslog audit \
  && zypper clean

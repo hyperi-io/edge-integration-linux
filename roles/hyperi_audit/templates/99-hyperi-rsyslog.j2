@@ -45,8 +45,11 @@ module(load="omrelp")
 
 # Any local user picks their own tag, and a newline in one would start a second
 # line at the receiver. This is rsyslog's default format with a space for each
-# control character, or an escape such as #012 on newer rsyslog. escape-cc crashes rsyslog below 8.11 on a tag it has to cut.
-template(name="hyperi_syslog" type="string" string="<%PRI%>%TIMESTAMP{{ ':::date-rfc3339' if transport in ['relp', 'relp-tls'] else '' }}% %HOSTNAME% %syslogtag:1:32:space-cc%%msg:::sp-if-no-1st-sp%%msg%")
+# control character, or an escape such as #012 on newer rsyslog. escape-cc crashes
+# rsyslog below 8.11 on a tag it has to cut.
+# On a value with a NUL in it, space-cc can send bytes of rsyslog's memory, so the
+# pattern stops at one.
+template(name="hyperi_syslog" type="string" string="<%PRI%>%TIMESTAMP{{ ':::date-rfc3339' if transport in ['relp', 'relp-tls'] else '' }}% %HOSTNAME% %syslogtag:R,ERE,0,BLANK:.{1,32}--end:space-cc%%msg:::sp-if-no-1st-sp%%msg%")
 *.* {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog', ' template="hyperi_syslog"') }}
 
 # The audit stream has its own ruleset, so its lines never reach the *.* action.
