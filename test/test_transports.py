@@ -13,7 +13,7 @@ import pytest
 
 import harness
 
-_FAMILY_IDS = ("debian-13", "ubuntu-24.04", "rocky-9")
+_FAMILY_IDS = ("debian-13", "ubuntu-24.04", "rocky-9", "opensuse-leap-16.1")
 _DISTROS = [d for d in harness.DISTROS if d["id"] in _FAMILY_IDS]
 
 # transport, port, strings the forwarder must contain, strings it must not,

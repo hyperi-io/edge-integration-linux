@@ -12,7 +12,7 @@ No task reverses a deploy, so removal is by hand, as root on each host. Removing
 | Appended `$IncludeConfig /etc/rsyslog.d/*.conf` to `/etc/rsyslog.conf`, where nothing included `rsyslog.d` | Deleting that line, where it is the file's only mention of `rsyslog.d`. |
 | Wrote `/etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf` (audit 4) | Deleting it, then `systemctl daemon-reload`. |
 | Loaded the SELinux module `rsyslog_read_audit_logs` and labelled the receiver ports | `semodule -r` and `semanage port -d`. The port labels are harmless to leave. |
-| Installed `rsyslog-gnutls` or `rsyslog-relp` for a TLS or RELP transport, the SELinux policy tools on SELinux hosts where it forwarded, and `findutils` where it was missing | Removing the package, if nothing else uses it. |
+| Installed the [rsyslog module](transport.md) for a TLS or RELP transport, the SELinux policy tools on SELinux hosts where it forwarded, and `audit-rules` and `findutils` where they were missing | Removing each package after step 8 where nothing else uses it. |
 
 To remove it:
 

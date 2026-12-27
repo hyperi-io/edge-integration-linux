@@ -112,9 +112,10 @@ def run(
 
 def hub_image(ref: str) -> str:
     """Return a Docker Hub image reference routed through the mirror, if set."""
-    if not DOCKERHUB_MIRROR:
-        return ref
     repo = ref.split("@")[0].split(":")[0]
+    # A dot before the first slash is another registry's host name.
+    if not DOCKERHUB_MIRROR or "." in repo.split("/")[0]:
+        return ref
     name = ref if "/" in repo else f"library/{ref}"
     return f"{DOCKERHUB_MIRROR}/{name}"
 
@@ -312,7 +313,8 @@ def start_rsyslog(name: str) -> None:
     so rsyslog gets its own /dev/log there.
     """
     devlog = 'input(type="imuxsock" Socket="/dev/log")'
-    script = f"""if grep -Eqi 'SysSock.Use="off"|^.OmitLocalLogging' /etc/rsyslog.conf
+    journal = '^[^#]*SysSock.Use="off"|^[$]OmitLocalLogging on'
+    script = f"""if grep -Eqi '{journal}' /etc/rsyslog.conf
     then echo '{devlog}' > /etc/rsyslog.d/00-devlog.conf; fi"""
     written = exec_in(name, script)
     assert written.returncode == 0, written.stderr

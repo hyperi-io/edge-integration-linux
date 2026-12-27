@@ -17,5 +17,7 @@ galaxy_info:
       versions: ["2023"]
     - name: opensuse
       versions: [all]
+    - name: SLES
+      versions: [all]
   galaxy_tags: [auditd, rsyslog, security, siem, logging]
 dependencies: []
