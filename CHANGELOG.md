@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.16](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.15...v4.0.16) (2026-12-27)
+
+### Bug Fixes
+
+* **audit:** install the packages SLES, SUSE and EL 10 need ([c3a7d24](https://github.com/hyperi-io/edge-integration-linux/commit/c3a7d243e3c93d0ea397256215c7c868fbc0e95d))
+
 ## [4.0.15](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.14...v4.0.15) (2026-12-27)
 
 ### Bug Fixes
