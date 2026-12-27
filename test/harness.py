@@ -372,7 +372,10 @@ def assert_delivered_once(
 def assert_a_tag_cannot_start_a_line(
     distro: Mapping, listener: str = "syslog", stamp: str = r"\w{3} [ \d]\d [\d:]{8}"
 ) -> None:
-    """Log under a plain tag and two with a newline, and require one line for each.
+    """Log under a plain tag and three hostile ones, and require one line for each.
+
+    Two tags have a newline. The third has a NUL, past which rsyslog can read its
+    own memory.
 
     Args:
         distro: The matrix entry of a running container.
@@ -382,17 +385,29 @@ def assert_a_tag_cannot_start_a_line(
     # On EL journald owns /dev/log, and a container runs no journald.
     if distro["family"] == "el":
         return
-    # rsyslog cuts a tag at 32 characters and puts a space for the newline. 8.2608
-    # writes #012 for it as the message comes in, before the cut.
-    tags = {"plain": ("plain", "plain: ")}
+    # rsyslog cuts a tag at 32 characters. An older one puts a space for a newline, and
+    # for a NUL ends the tag or repeats its last three characters. 8.2608 escapes both.
+    tags = {
+        "plain": ("plain", "plain: "),
+        "nul": (f"nul\0{'b' * 8}", "nul(?: | bb: |#000b{8}: )"),
+    }
     for start in ("a", "auditd"):
         cut = 32 - len(f"{start}\n<133>")
-        tag = f"$(printf '{start}\\n<133>{'b' * 40}')"
+        tag = f"{start}\n<133>{'b' * 40}"
         spaced, escaped = f" <133>b{{{cut}}}", f"#012<133>b{{{cut - 3}}}"
         tags[start] = (tag, f"{start}(?:{spaced}|{escaped}) .*")
+    # Leap 15 has python3.11 alone.
+    python = "$(command -v python3 || command -v python3.11)"
     for name, (tag, arrives) in tags.items():
         text = marker(distro, f"TAG_{name}")
-        logged = exec_in(uut_name(distro), f'logger -t "{tag}" {text}')
+        # logger can't send a NUL.
+        record = f"<13>Jan  1 00:00:00 {tag}: {text}".encode()
+        script = f"""{python} - <<'EOF'
+import socket
+log = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+log.sendto({record!r}, "/dev/log")
+EOF"""
+        logged = exec_in(uut_name(distro), script)
         assert logged.returncode == 0, logged.stderr
         line = assert_delivered_once(text, listener, tag="")
         wanted = rf"<13>{stamp} \S+ {arrives}{text}"
