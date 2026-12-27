@@ -164,18 +164,12 @@ print(json.dumps(check.read_facts(shared, {})))
 """
 
 
-@pytest.mark.parametrize(
-    ("floor", "known"),
-    [("", False), ("MinProtocol = TLSv1.2\n", True)],
-    ids=["no-floor", "floor"],
-)
-def test_openssl_held_below_tls_1_3_says_whether_there_is_more(
-    tmp_path: Path, floor: str, known: bool
-) -> None:
+def openssl_facts(tmp_path: Path, settings: str) -> list[dict]:
+    """Return what this host's OpenSSL offers with these settings as its defaults."""
     config = tmp_path / "openssl.cnf"
     config.write_text(
         "openssl_conf = init\n[init]\nssl_conf = ssl\n[ssl]\nsystem_default = held\n"
-        f"[held]\nMaxProtocol = TLSv1.2\n{floor}",
+        f"[held]\n{settings}",
         encoding="utf-8",
     )
     ran = subprocess.run(
@@ -193,7 +187,28 @@ def test_openssl_held_below_tls_1_3_says_whether_there_is_more(
         check=True,
         timeout=60,
     )
-    facts = [f for f in json.loads(ran.stdout) if f["target"]["id"] == "os-openssl"]
+    return [f for f in json.loads(ran.stdout) if f["target"]["id"] == "os-openssl"]
+
+
+def test_openssl_with_tls_1_3_alone_offers_no_rsa_pkcs1_signature(
+    tmp_path: Path,
+) -> None:
+    facts = openssl_facts(tmp_path, "MinProtocol = TLSv1.3\n")
+    offered = {fact["check"]: fact["values"] for fact in facts}
+    assert offered["tls.versions"] == ["0x0304"]
+    assert "0x0804" in offered["tls.signatures"]
+    assert not {"0x0401", "0x0501", "0x0601"} & set(offered["tls.signatures"])
+
+
+@pytest.mark.parametrize(
+    ("floor", "known"),
+    [("", False), ("MinProtocol = TLSv1.2\n", True)],
+    ids=["no-floor", "floor"],
+)
+def test_openssl_held_below_tls_1_3_says_whether_there_is_more(
+    tmp_path: Path, floor: str, known: bool
+) -> None:
+    facts = openssl_facts(tmp_path, f"MaxProtocol = TLSv1.2\n{floor}")
     more = [fact["check"] for fact in facts if "unreadable" in fact]
     assert more == ([] if known else ["tls.versions"])
     offered = {fact["check"]: fact["values"] for fact in facts if "values" in fact}
