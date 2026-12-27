@@ -1,7 +1,7 @@
 # Test matrix: one entry per distro and version, the pytest parametrisation unit.
 #   family:   el | deb | suse  -> selects the bake Dockerfile + package manager
-#   base:     upstream image (OSS/non-licensed only - Rocky/Alma/OL/openSUSE
-#             Leap/Ubuntu/Debian/Amazon Linux; no RHEL/SLES/Pro/ESM/TuxCare)
+#   base:     upstream image that needs no subscription (no RHEL/Pro/ESM/TuxCare).
+#             The SLES ones are SUSE's free base images, under SUSE's own licence
 #   eol:      runs in the best-effort CI job with the pinned legacy Ansible
 receiver_image: hyperi-audit-test-receiver:latest
 network: hyperi-audit-net
@@ -44,11 +44,20 @@ distros:
     base: opensuse/leap:16.1
     family: suse
     eol: false
-  - id: opensuse-leap-15.6      # ended upstream, kept for SLES 15
+  - id: opensuse-leap-15.6      # ended upstream
     base: opensuse/leap:15.6
     family: suse
     eol: false
     python: /usr/bin/python3.11   # Leap 15.6 default python3 is 3.6 (too old)
+  - id: sles-16.0
+    base: registry.suse.com/bci/bci-base:16.0
+    family: suse
+    eol: false
+  - id: sles-15.7
+    base: registry.suse.com/bci/bci-base:15.7
+    family: suse
+    eol: false
+    python: /usr/bin/python3.11
 
   # --- EOL bucket: best-effort ---
   - id: oraclelinux-7

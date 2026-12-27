@@ -246,8 +246,13 @@ def test_forward_off_keeps_the_rules_and_removes_the_forwarder(
     harness.read_file(name, harness.FORWARDER_PATH)
     harness.converge(
         distro,
-        extra_vars={"hyperi_audit_forward": False, "hyperi_audit_receiver_address": ""},
+        extra_vars={
+            "hyperi_audit_forward": False,
+            "hyperi_audit_receiver_address": "",
+            "hyperi_audit_transport": "relp",
+        },
     )
+    assert harness.exec_in(name, "dpkg -s rsyslog-relp").returncode != 0
     left = harness.exec_in(name, f"test -e {harness.FORWARDER_PATH}")
     assert left.returncode != 0, "the forwarder drop-in is still there"
     rules = harness.read_file(name, harness.RULES_PATH)

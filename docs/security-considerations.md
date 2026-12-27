@@ -39,7 +39,7 @@ While auditd restarts, the kernel holds records in its backlog, and a busy host 
 
 | Change | What to know |
 |---|---|
-| Upgrades `rsyslog` and the audit package to the distro's latest release on every run | A run is a package upgrade for those two. |
+| Upgrades `rsyslog`, its TLS or RELP module and the audit package to the distro's latest release on every run | A run is a package upgrade for those. |
 | Edits nine values in `/etc/audit/auditd.conf` in place | No backup is kept. Capture the stock file first if you may want it back. |
 | Sets `log_group = adm` on Debian and Ubuntu | Every member of `adm` can read `audit.log`. Elsewhere it stays `root`. |
 | Writes the rules file `0640` and the rsyslog drop-in `0644`, both owned by root | The drop-in names the receiver and the certificate paths, never key material. |

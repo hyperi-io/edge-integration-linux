@@ -28,16 +28,23 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
             old = "-w /x -p wa -k T1059_old"
             harness.exec_in(name, f"echo '{old}' > {harness.RULES_PATH}")
         # SUSE and Amazon Linux 2023 ship this rule, which turns syscall auditing off.
+        # EL 10's image has no rules.d until the role runs.
         stock = "/etc/audit/rules.d/audit.rules"
         off = ["-a task,never", "-A never,task"]
         seeded = "\\n".join(["# kept", *off, "-b 1024"])
-        harness.exec_in(name, f"printf -- '\\n{seeded}\\n' >> {stock}")
-        before = harness.read_file(name, stock).splitlines()
-        assert {"# kept", *off, "-b 1024"} <= set(before)
+        seed = f"[ ! -e {stock} ] || printf -- '\\n{seeded}\\n' >> {stock}"
+        assert harness.exec_in(name, seed).returncode == 0
+        before = harness.exec_in(name, f"cat {stock}").stdout.splitlines()
+        assert set(off) <= set(before) or distro["id"] == "rocky-10"
+        find_loader = "command -v augenrules && command -v auditctl"
+        found = harness.exec_in(name, find_loader).returncode == 0
+        assert found is (distro["id"] != "rocky-10")
         said = " ".join(harness.converge(distro).stdout.split())
-        assert "Reboot this host. It had -a task,never" in said
-        after = harness.read_file(name, stock).splitlines()
-        assert after == [line for line in before if line.strip() not in off]
+        if before:
+            assert "Reboot this host. It had -a task,never" in said
+            after = harness.read_file(name, stock).splitlines()
+            assert after == [line for line in before if line.strip() not in off]
+        assert harness.exec_in(name, find_loader).returncode == 0
 
         rules = harness.read_file(name, harness.RULES_PATH)
         state, key = ("on", "T1059_root_tmp") if labelled else ("off", "root_tmp")

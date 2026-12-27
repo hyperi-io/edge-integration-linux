@@ -37,18 +37,19 @@
         name: auditd
         state: restarted
 
-    # Where audit 4.x has this unit, the restart can start it without waiting, and
-    # two loads at once can lock half a ruleset. systemctl joins the running one,
-    # where the systemd module returns at once.
+    # audit 4 loads the rules from audit-rules.service and SUSE 15 from augenrules.service.
+    # The restart can start either without waiting, and two loads at once can lock half a
+    # ruleset. systemctl joins the running one, where the systemd module returns at once.
     - name: Wait for the rule load the restart started
       ansible.builtin.command:  # noqa: command-instead-of-module
-        argv: [systemctl, start, audit-rules.service]
+        argv: [systemctl, start, "{{ item }}"]
+      loop: [audit-rules.service, augenrules.service]
       changed_when: false
       failed_when: false
       when: not hyperi_audit_immutable | bool
 
     # The restart may have loaded the rules, and their final -e 2 locks the kernel.
-    # audit 3.x's augenrules fails a load on a locked kernel.
+    # audit 3.1.2's augenrules fails a load on a locked kernel.
     - name: Check whether the rules are loaded and locked
       ansible.builtin.command:
         argv: [timeout, "10", auditctl, -s]

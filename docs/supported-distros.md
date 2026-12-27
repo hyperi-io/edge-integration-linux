@@ -2,7 +2,7 @@
 
 The role supports current Linux releases and end-of-life ones back to RHEL and CentOS 7. Unpatched, long-lived hosts are the ones that most need auditing, so reaching them is deliberate.
 
-[`test/matrix.yml`](../test/matrix.yml) is the source of truth, and this table is its prose view. The harness uses no licensed images: Rocky, Alma and Oracle Linux stand in for RHEL, and openSUSE Leap for SLES.
+[`test/matrix.yml`](../test/matrix.yml) is the source of truth, and this table is its prose view. The harness uses no image that needs a subscription. Rocky, Alma and Oracle Linux stand in for RHEL. SLES is tested on SUSE's free base images, which come under SUSE's own licence and are never part of a release.
 
 | Release | Bucket | Test image | Notes |
 |---|---|---|---|
@@ -12,7 +12,9 @@ The role supports current Linux releases and end-of-life ones back to RHEL and C
 | AlmaLinux 9 | current | `almalinux:9` | |
 | Amazon Linux 2023 | current | `amazonlinux:2023` | |
 | openSUSE Leap 16.1 | current | `opensuse/leap:16.1` | |
-| openSUSE Leap 15.6 | current | `opensuse/leap:15.6` | Ended upstream and kept to stand in for SLES 15. Its `python3` is 3.6, so the harness points Ansible at `python3.11`. |
+| openSUSE Leap 15.6 | current | `opensuse/leap:15.6` | Ended upstream. Its `python3` is 3.6, so the harness points Ansible at `python3.11`. |
+| SLES 16.0 | current | `registry.suse.com/bci/bci-base:16.0` | |
+| SLES 15 SP7 | current | `registry.suse.com/bci/bci-base:15.7` | `python3.11`, as on Leap 15.6. |
 | RHEL and CentOS 7 | end of life | `oraclelinux:7` | |
 | Ubuntu 20.04, 18.04 | end of life | `ubuntu:20.04`, `ubuntu:18.04` | |
 
@@ -21,7 +23,7 @@ The end-of-life bucket is best effort. Its hosts ship a `python3` older than cur
 Gaps in the matrix, which are not statements of non-support:
 
 - EL 8 (Rocky, Alma or Oracle Linux 8) has no entry, so nothing tests it.
-- Licensed RHEL, SLES and Ubuntu Pro images are never used.
+- RHEL and Ubuntu Pro images are never used.
 - The harness runs no kernel. Rule loading and detections are tested on Ubuntu in CI, and rule order on Debian 13, Ubuntu 24.04 and Rocky 9 in the lab ([test/README.md](../test/README.md)).
 
 Where an old release needs an old tool, such as `ansible==5.10` on the control node for el7, the pin stays. Current `ansible-core` can't reach that release, so dropping the pin breaks every host on it. Moving the support floor is a separate decision, and it doesn't license upgrading the pins of a release still in range.
