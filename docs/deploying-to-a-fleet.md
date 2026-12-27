@@ -55,7 +55,7 @@ Copy `site.yml` to `fleet.yml` and add the ramp, the hard stop and the gate:
       changed_when: false
 ```
 
-The role asks for a reboot on its first run on SUSE and Amazon Linux 2023, because processes already running stay unaudited until then ([rulesets](rulesets.md)). Take the `Reboot` step out if you reboot hosts another way. While `/var/run/hyperi-audit-reboot` is on a host, it still waits for that reboot, and its event check can fail.
+The role asks for a reboot on its first run on SUSE, Azure Linux and Amazon Linux 2023 and later, because processes already running stay unaudited until then ([rulesets](rulesets.md)). Take the `Reboot` step out if you reboot hosts another way. While `/var/run/hyperi-audit-reboot` is on a host, it still waits for that reboot, and its event check can fail.
 
 `serial` runs the play in batches of 1, then 5, then 20% of the hosts. `max_fail_percentage: 0` aborts the play when any host in a batch fails, a failed `post_tasks` step included, so a red gate stops the next batch.
 
@@ -113,4 +113,4 @@ ansible-playbook -i environments/prod fleet.yml --limit 'prod:&el9:!tier_high'
 ansible-playbook -i environments/prod fleet.yml --limit 'prod:&el9:&tier_high'
 ```
 
-Per-group settings, such as `hyperi_audit_level: low` for constrained hosts or `hyperi_audit_use_cases: [edge, webserver]` for internet-facing ones, go in `group_vars/<group>.yml` ([configuration](configuration.md)). EL 7 and 8 and Ubuntu 18.04 and 20.04 need a pinned Ansible on the control node. Run them separately ([deploying to legacy targets](deploying-to-legacy-targets.md)).
+Per-group settings, such as `hyperi_audit_level: low` for constrained hosts or `hyperi_audit_use_cases: [edge, webserver]` for internet-facing ones, go in `group_vars/<group>.yml` ([configuration](configuration.md)). EL 7 and 8, Amazon Linux 2 and Ubuntu 18.04 and 20.04 need a pinned Ansible on the control node. Run them separately ([deploying to legacy targets](deploying-to-legacy-targets.md)).

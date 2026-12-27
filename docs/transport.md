@@ -5,11 +5,11 @@ Both streams travel as plain TCP syslog unless you pick otherwise. RELP adds ack
 | `hyperi_audit_transport` | rsyslog action | Acknowledged | Encrypted | Package the role installs |
 |---|---|---|---|---|
 | `tcp` (default) | `omfwd` | no | no | none |
-| `syslog-tls` | `omfwd` with the `gtls` driver | no | yes | `rsyslog-gnutls` (`rsyslog-module-gtls` on SUSE) |
+| `syslog-tls` | `omfwd` with the `gtls` driver (`ossl` on Amazon Linux 2027) | no | yes | `rsyslog-gnutls` (`rsyslog-module-gtls` on SUSE, `rsyslog-openssl` on Amazon Linux 2027) |
 | `relp` | `omrelp` | yes | no | `rsyslog-relp` (`rsyslog-module-relp` on SUSE) |
 | `relp-tls` | `omrelp` with `tls="on"` | yes | yes | `rsyslog-relp` (`rsyslog-module-relp` on SUSE) |
 
-On SLES 15 the two modules come from SUSE's Server Applications module, so turn that on first.
+Amazon Linux 2027 has no RELP module. The role stops there on `relp` or `relp-tls`. On SLES 15 the two modules come from SUSE's Server Applications module, so turn that on first.
 
 Every transport gets the same disk-assisted queue per stream, so a receiver outage spools records to disk, up to 1 GB a stream. Past that cap rsyslog drops new records. TCP syslog can lose the records in flight when a connection breaks, and RELP resends anything the receiver did not acknowledge.
 

@@ -3,6 +3,8 @@
 #   base:     upstream image that needs no subscription (no RHEL/Pro/ESM/TuxCare).
 #             The SLES ones are SUSE's free base images, under SUSE's own licence
 #   eol:      runs in the best-effort CI job with the pinned legacy Ansible
+#   optional: runs in that job too, with the current Ansible
+#   legacy:   still supported, and its Python needs the pinned legacy Ansible
 receiver_image: hyperi-audit-test-receiver:latest
 network: hyperi-audit-net
 
@@ -14,6 +16,10 @@ distros:
     eol: false
   - id: ubuntu-24.04
     base: ubuntu:24.04
+    family: deb
+    eol: false
+  - id: ubuntu-22.04
+    base: ubuntu:22.04
     family: deb
     eol: false
   - id: debian-13
@@ -32,6 +38,11 @@ distros:
     base: rockylinux/rockylinux:10
     family: el
     eol: false
+  - id: rocky-8
+    base: rockylinux/rockylinux:8
+    family: el
+    eol: false
+    legacy: true   # python3 is 3.6
   - id: alma-9
     base: almalinux:9
     family: el
@@ -40,15 +51,29 @@ distros:
     base: amazonlinux:2023
     family: el
     eol: false
+  - id: amazonlinux-2027
+    base: amazonlinux:2027
+    family: el
+    eol: false
+    optional: true   # a preview
+  - id: azurelinux-4
+    base: mcr.microsoft.com/azurelinux/core:4
+    family: el
+    eol: false
   - id: opensuse-leap-16.1
     base: opensuse/leap:16.1
     family: suse
     eol: false
-  - id: opensuse-leap-15.6      # ended upstream
+  - id: opensuse-leap-15.6
     base: opensuse/leap:15.6
     family: suse
     eol: false
+    optional: true   # ended upstream
     python: /usr/bin/python3.11   # Leap 15.6 default python3 is 3.6 (too old)
+  - id: sles-16.1
+    base: registry.suse.com/bci/bci-base:16.1
+    family: suse
+    eol: false
   - id: sles-16.0
     base: registry.suse.com/bci/bci-base:16.0
     family: suse
@@ -62,6 +87,10 @@ distros:
   # --- EOL bucket: best-effort ---
   - id: oraclelinux-7
     base: oraclelinux:7
+    family: el
+    eol: true
+  - id: amazonlinux-2
+    base: amazonlinux:2
     family: el
     eol: true
   - id: ubuntu-20.04

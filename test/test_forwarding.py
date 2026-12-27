@@ -27,8 +27,8 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         if labelled:
             old = "-w /x -p wa -k T1059_old"
             harness.exec_in(name, f"echo '{old}' > {harness.RULES_PATH}")
-        # SUSE and Amazon Linux 2023 ship this rule, which turns syscall auditing off.
-        # EL 10's image has no rules.d until the role runs.
+        # Some distros ship this rule, which turns syscall auditing off. EL 10's image
+        # has no rules.d until the role runs.
         stock = "/etc/audit/rules.d/audit.rules"
         off = ["-a task,never", "-A never,task"]
         seeded = "\\n".join(["# kept", *off, "-b 1024"])
@@ -186,6 +186,7 @@ def test_the_hosts_own_work_directory_has_to_exist(network: str) -> None:
 # The policy a host with SELinux on already has, and its images don't.
 _SELINUX_POLICY = {
     "rocky-9": "dnf -q -y install selinux-policy-targeted",
+    "amazonlinux-2027": "dnf -q -y install selinux-policy-targeted",
     "opensuse-leap-16.1": "zypper -n -q install selinux-policy-targeted",
 }
 

@@ -31,10 +31,18 @@ _CASES = [
 ]
 
 
+# Amazon Linux 2027 packages the OpenSSL driver alone, and no RELP module.
+_OSSL = [d for d in harness.DISTROS if d["id"] == "amazonlinux-2027"]
+_OSSL_CASES = [
+    (d, "syslog-tls", "6514", ['StreamDriver="ossl"'], ['"gtls"'], False) for d in _OSSL
+]
+
+
 @pytest.mark.parametrize(
     ("distro", "transport", "port", "present", "absent", "deliver"),
-    [(d, *case) for d in _DISTROS for case in _CASES],
-    ids=[f"{d['id']}-{case[0]}" for d in _DISTROS for case in _CASES],
+    [(d, *case) for d in _DISTROS for case in _CASES] + _OSSL_CASES,
+    ids=[f"{d['id']}-{case[0]}" for d in _DISTROS for case in _CASES]
+    + [f"{d['id']}-{case[0]}" for d, *case in _OSSL_CASES],
 )
 def test_transport(
     distro: Mapping,
@@ -78,9 +86,29 @@ def test_transport(
         harness.teardown_uut(distro)
 
 
+@pytest.mark.parametrize("transport", ["relp", "relp-tls"])
+@pytest.mark.parametrize("distro", _OSSL, ids=lambda d: d["id"])
+def test_relp_stops_where_the_distro_has_no_module(
+    distro: Mapping, transport: str, network: str
+) -> None:
+    try:
+        harness.bake(distro)
+        harness.start_uut(distro)
+        relp = {"hyperi_audit_transport": transport, "hyperi_audit_tls_mode": "anon"}
+        ran = harness.converge(distro, extra_vars=relp, check=False)
+        assert ran.returncode != 0
+        said = " ".join(ran.stdout.split())
+        assert "Amazon 2027 has no RELP module" in said, said[-3000:]
+        assert "TASK [hyperi_audit : Install" not in ran.stdout
+    finally:
+        harness.teardown_uut(distro)
+
+
 # The receiver's certificate names hyperi-audit-receiver, signed by its own CA.
-_PEER_CASES = [(d, "", True) for d in _DISTROS if d["id"] != "ubuntu-24.04"] + [
-    (d, "wrong.example", False) for d in _DISTROS if d["id"] == "debian-13"
+_PEER_CASES = [(d, "", True) for d in _DISTROS + _OSSL if d["id"] != "ubuntu-24.04"] + [
+    (d, "wrong.example", False)
+    for d in _DISTROS + _OSSL
+    if d["id"] in ("debian-13", "amazonlinux-2027")
 ]
 
 

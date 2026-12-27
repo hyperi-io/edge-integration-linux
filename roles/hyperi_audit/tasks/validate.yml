@@ -104,6 +104,16 @@
     fail_msg: "hyperi_audit_transport must be one of tcp|syslog-tls|relp|relp-tls (got '{{ hyperi_audit_transport }}')"
     quiet: true
 
+- name: Check that this release has a RELP module
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_tls_driver != 'ossl'
+    fail_msg: >-
+      {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_major_version'] }}
+      has no RELP module. Set hyperi_audit_transport to tcp or syslog-tls
+    quiet: true
+  when: hyperi_audit_forward | bool and hyperi_audit_transport in ['relp', 'relp-tls']
+
 - name: Check the forward ports
   ansible.builtin.assert:
     that:
@@ -201,8 +211,8 @@
       syslog -> {{ hyperi_audit_receiver_address }}:{{ hyperi_audit_port_syslog }}{% else %}forwarding off{% endif %}
 
 # With -a task,never loaded the kernel audits no syscall, so every rule loads and none
-# fires. SUSE and Amazon Linux 2023 ship it in audit.rules, which this role edits. In a
-# site's file it's the site's to remove. augenrules loads the top level, links included.
+# fires. This role takes it out of the distro's audit.rules. In a site's file it's the
+# site's to remove. augenrules loads the top level, links included.
 - name: Look for a rule that turns syscall auditing off
   ansible.builtin.command:
     argv:

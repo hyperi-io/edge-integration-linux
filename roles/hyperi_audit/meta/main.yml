@@ -12,9 +12,9 @@ galaxy_info:
     - name: Debian
       versions: [bookworm, trixie]
     - name: Ubuntu
-      versions: [bionic, focal, noble]
+      versions: [bionic, focal, jammy, noble]
     - name: Amazon Linux
-      versions: ["2023"]
+      versions: ["2", "2023", "2027"]
     - name: opensuse
       versions: [all]
     - name: SLES

@@ -33,8 +33,8 @@ FORWARDER_PATH = "/etc/rsyslog.d/99-hyperi-rsyslog.conf"
 # hyperi-ci's Docker Hub pull-through prefix, set only on runners that reach it.
 DOCKERHUB_MIRROR = os.environ.get("HYPERCI_DOCKERHUB_MIRROR", "").rstrip("/")
 
-# The controller docs/deploying-to-legacy-targets.md gives for end-of-life hosts,
-# whose Python is older than current ansible-core drives.
+# The controller docs/deploying-to-legacy-targets.md gives for hosts whose Python is
+# older than current ansible-core drives.
 LEGACY_PLAYBOOK = [
     "uvx",
     "--python",
@@ -250,7 +250,7 @@ def converge(
     if distro.get("python"):
         variables["ansible_python_interpreter"] = distro["python"]
     variables |= caller
-    legacy = bool(distro.get("eol"))
+    legacy = bool(distro.get("eol") or distro.get("legacy"))
     playbook = LEGACY_PLAYBOOK if legacy else ["ansible-playbook"]
     cmd = [*playbook, "-i", f"{name},", "converge.yml", "-e", json.dumps(variables)]
     try:

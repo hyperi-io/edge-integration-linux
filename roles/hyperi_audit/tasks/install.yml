@@ -105,7 +105,7 @@
   vars:
     hyperi_audit_suse: "{{ ansible_facts['os_family'] == 'Suse' }}"
     hyperi_audit_transport_modules:
-      syslog: "{{ 'rsyslog-module-gtls' if hyperi_audit_suse else 'rsyslog-gnutls' }}"
+      syslog: "{{ 'rsyslog-module-gtls' if hyperi_audit_suse else ('rsyslog-openssl' if hyperi_audit_tls_driver == 'ossl' else 'rsyslog-gnutls') }}"
       relp: "{{ 'rsyslog-module-relp' if hyperi_audit_suse else 'rsyslog-relp' }}"
 
 - name: Install the SELinux policy tools
