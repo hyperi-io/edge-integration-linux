@@ -105,10 +105,14 @@ def test_a_copy_goes_to_the_agent_beside_the_receiver(
 ) -> None:
     distro, name = representative
     _agent(name, AZURE)
-    harness.converge(distro, extra_vars={"hyperi_audit_cloud_copy": True})
+    on = {"hyperi_audit_cloud_copy": True, "hyperi_audit_compliance": True}
+    harness.converge(distro, extra_vars=on)
     host = harness.RECEIVER_ADDRESS
-    ours = [(host, "12205"), (host, "12201")]
-    assert _targets(name) == [*ours, ("127.0.0.1", "28330")]
+    agent = ("127.0.0.1", "28330")
+    # The agent collects the syslog stream itself, so it gets the audit stream and the
+    # TLS check's records.
+    tls_records = [(host, "12205"), agent]
+    assert _targets(name) == [(host, "12205"), (host, "12201"), agent, *tls_records]
     # Its own forwarding rule would send the test's syslog lines to the listener.
     harness.exec_in(name, f"rm {AZURE}")
     marker = harness.marker(distro, "CLOUD")
