@@ -12,7 +12,7 @@ Linux endpoint audit for EdgeStream Hub and Syslog destinations.
 
 ## What it does
 
-The `hyperi_audit` role installs and tunes auditd and rsyslog from the host's distro packages, renders an audit ruleset for that host, and forwards two streams to your receiver: audit records on TCP 12201 and everything else rsyslog sees on TCP 12205. It adds its rules beside whatever the host already has, and reaches back to RHEL 6 because the oldest hosts are the ones that most need watching.
+The `hyperi_audit` role installs and tunes auditd and rsyslog from the host's distro packages, renders an audit ruleset for that host, and forwards two streams to your receiver: audit records on TCP 12201 and everything else rsyslog sees on TCP 12205. It adds its rules beside whatever the host already has, and reaches back to RHEL 7 because the oldest hosts are the ones that most need watching.
 
 - Three cumulative ruleset levels, `low`, `medium` and `high`, with SigmaHQ's keys added where its auditd rules match on them. Keys can also start with a MITRE ATT&CK technique id, where one maps ([how](docs/configuration.md#attck-labels)).
 - Overlays for web servers, internet-facing hosts and container hosts.
