@@ -27,7 +27,7 @@ A host with two OpenSSLs reports the worse result of the two for each check. ope
 | One for each check on each library | At boot, after a deploy that changes the check, when its result or what it found changes, and once a day |
 | Product: name, version and web page of this integration | With each full set |
 
-They leave on the syslog port, over the transport you chose, tagged `hyperi-tls`, and to [the cloud provider's log service](transport.md#the-cloud-providers-own-log-service) where that gets the audit stream. Each body is one JSON object. Summaries and checks are OCSF Compliance Findings ([schema](../shared/compliance/schema/record.schema.json)), where `compliance.status_id` holds the result: 1 pass, 2 warning, 3 fail, 0 unknown, 99 nothing to check. A check that was there before and has gone is a 99 with `compliance.status_code` set to `removed`. The product record is an OCSF Application Lifecycle event ([schema](../shared/compliance/schema/product.schema.json)).
+Tagged `hyperi-tls`, they go to your receiver's syslog port over the transport you chose, and to any [cloud log service](transport.md#cloud-log-services) that gets the audit stream. Each body is one JSON object. Summaries and checks are OCSF Compliance Findings ([schema](../shared/compliance/schema/record.schema.json)), where `compliance.status_id` holds the result: 1 pass, 2 warning, 3 fail, 0 unknown, 99 nothing to check. A check that was there before and has gone is a 99 with `compliance.status_code` set to `removed`. The product record is an OCSF Application Lifecycle event ([schema](../shared/compliance/schema/product.schema.json)).
 
 A deploy that installs or changes the check also runs it. To run it yourself and see the summary:
 

@@ -41,7 +41,7 @@ flowchart LR
 
 ## How data flows
 
-Audit records and syslog leave the host through one rsyslog, on two receiver ports. The steps match Figure 1.
+With your own receiver, audit records and syslog leave the host through one rsyslog on two receiver ports. The steps match Figure 1. A [cloud log service](transport.md#cloud-log-services) can take their place or get a copy.
 
 1. Kernel audit matches each syscall and file access against the loaded ruleset and hands matching records to auditd.
 2. auditd writes them to `/var/log/audit/audit.log`, named with the host name.
