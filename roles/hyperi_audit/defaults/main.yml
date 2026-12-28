@@ -12,9 +12,8 @@ hyperi_audit_forward: true
 hyperi_audit_level: medium
 
 # true starts each audit key with its MITRE ATT&CK technique id (T1059_root_tmp),
-# false leaves the name alone (root_tmp). Empty keeps what the rules on the host
-# have, and a new host gets plain names.
-hyperi_audit_attack_labels: ""
+# where one maps.
+hyperi_audit_attack_labels: false
 
 # Overlays applied on top of the level. Any of: webserver, edge, container-host.
 # docs/configuration.md describes what each one adds and removes.
@@ -58,7 +57,7 @@ hyperi_audit_port_syslog: "12205"
 hyperi_audit_compliance: false
 
 # cnsa2 | cnsa2-strict, or a profile of your own as a mapping. The format is in
-# files/compliance/profile-rules.md.
+# shared/compliance/profile-rules.md.
 hyperi_audit_compliance_profile: cnsa2
 
 # false writes the config without touching services (the container harness).

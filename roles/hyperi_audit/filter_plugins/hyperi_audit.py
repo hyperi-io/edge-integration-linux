@@ -1,30 +1,16 @@
 """Fit a rendered audit ruleset to the host it will load on."""
 
+import json
 import re
 from collections.abc import Callable, Mapping, Sequence
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 _SYSCALL = re.compile(r" -S (\S+)")
 _EXEC_PATH = re.compile(r"(-w |-F path=)(\S+)")
 _PATH_FIELD = re.compile(r"(?:^-w |-F (?:path|dir|exe)=)(\S+)")
-_KEY = re.compile(r"\s+-k (\S+)")
-_ATTACK_ID = re.compile(r"^T\d{4}(?:\.\d{3})?_")
-
-# Keys that would share one name without their id, and mean different things.
-_PLAIN_KEYS = {
-    "T1098_account": "chage",
-    "T1136_account": "account_tools",
-    "T1003.007_process_vm": "process_vm_read",
-    "T1055_process_vm": "process_vm_write",
-    "T1033_recon": "recon_user",
-    "T1046_recon": "recon_scan",
-    "T1049_recon": "recon_network",
-    "T1082_recon": "recon_host",
-    "T1135_recon": "recon_shares",
-    "T1518.001_recon": "recon_security",
-    "T1547_sysctl": "sysctl_config",
-    "T1685_sysctl": "sysctl_exec",
-}
+_KEY = re.compile(r"(\s-k |\s-F key=)(\S+)")
+# Copied from hyperi-agent, which decides the technique for each key.
+_LABELS = Path(__file__).resolve().parents[3] / "shared/rules/labels/linux.json"
 
 
 def _rejoin(lines: Sequence[str], text: str) -> str:
@@ -36,35 +22,38 @@ def _is_exec_rule(line: str) -> bool:
     return " -p x" in line or "-F perm=x" in line
 
 
-def plain_key(key: str) -> str:
-    """Return a key's name without its ATT&CK id."""
-    return _PLAIN_KEYS.get(key) or _ATTACK_ID.sub("", key)
+def key_labels() -> dict[str, str]:
+    """Return each audit key that has a technique, with its ids in front.
+
+    A key another tool matches whole, such as SigmaHQ's, is left out.
+    """
+    rows = json.loads(_LABELS.read_text(encoding="utf-8"))["rules"]
+    return {
+        row["key"]: "_".join([*row["label"], row["key"]])
+        for row in rows
+        if row["source"] == "audit-key" and row["label"] and not row.get("literal")
+    }
 
 
-def name_keys(text: str, labels: bool) -> str:
-    """Name each rule's keys, with or without their ATT&CK ids.
-
-    Without ids a rule keeps one name of ours, its first, and any key of SigmaHQ's.
-    The kernel logs a rule's keys as text only where there is one.
+def label_keys(text: str, labels: bool) -> str:
+    """Put the ATT&CK ids in front of each rule's keys.
 
     Args:
-        text: The rendered ruleset, its keys with their ids.
-        labels: Whether the keys keep their ids.
+        text: The rendered ruleset.
+        labels: Whether the keys get their ids.
 
     Returns:
         The ruleset with its keys named.
     """
-    if labels:
+    if not labels:
         return text
-    out = []
-    for line in text.splitlines():
-        keys = _KEY.findall(line) if line.startswith(("-a ", "-w ")) else []
-        labelled = [key for key in keys if _ATTACK_ID.match(key)]
-        if labelled:
-            kept = [key for key in keys if key == labelled[0] or key not in labelled]
-            names = dict.fromkeys(plain_key(key) for key in kept)
-            line = _KEY.sub("", line) + "".join(f" -k {name}" for name in names)
-        out.append(line)
+    known = key_labels()
+    out = [
+        _KEY.sub(lambda m: m[1] + known.get(m[2], m[2]), line)
+        if line.startswith(("-a ", "-w "))
+        else line
+        for line in text.splitlines()
+    ]
     return _rejoin(out, text)
 
 
@@ -229,7 +218,7 @@ class FilterModule:
     def filters(self) -> dict[str, Callable[..., object]]:
         """Return the filters this plugin provides."""
         return {
-            "hyperi_audit_name_keys": name_keys,
+            "hyperi_audit_label_keys": label_keys,
             "hyperi_audit_fit_syscalls": fit_syscalls,
             "hyperi_audit_exec_paths": exec_paths,
             "hyperi_audit_split_syscalls": split_syscalls,

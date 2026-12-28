@@ -54,7 +54,10 @@ SELECTIONS = [
 INVALID = [
     ({"hyperi_audit_level": "extreme"}, "hyperi_audit_level must be one of"),
     ({"hyperi_audit_level": ""}, "hyperi_audit_level must be one of"),
-    ({"hyperi_audit_attack_labels": "maybe"}, "must be true, false or empty"),
+    (
+        {"hyperi_audit_attack_labels": None},
+        "hyperi_audit_attack_labels must be true or false",
+    ),
     ({"hyperi_audit_compliance": "maybe"}, "hyperi_audit_compliance must be true"),
     (
         {"hyperi_audit_profile_override": "lowest"},
@@ -145,49 +148,20 @@ def test_selected_layers_are_deployed(
     assert not extra, f"{extra_vars}: unexpected {extra}"
 
 
-def test_attack_labels_stay_as_the_host_has_them_until_a_site_chooses(
+def test_attack_labels_are_off_until_a_site_turns_them_on(
     representative: tuple[Mapping, str],
 ) -> None:
     distro, name = representative
     for setting, key in (
-        ({"hyperi_audit_attack_labels": False}, "root_tmp"),
         ({}, "root_tmp"),
-        ({"hyperi_audit_attack_labels": True}, "T1059_root_tmp"),
-        # A key with no value in a vars file.
-        ({"hyperi_audit_attack_labels": None}, "T1059_root_tmp"),
-        ({"hyperi_audit_attack_labels": False}, "root_tmp"),
+        ({"hyperi_audit_attack_labels": True}, r"T\d{4}[\w.]*_root_tmp"),
+        ({}, "root_tmp"),
     ):
-        keeps = setting == {"hyperi_audit_attack_labels": None}
-        # A dry run finds the ids too.
-        for dry_run in (True, False) if keeps else (False,):
-            ran = harness.converge(distro, extra_vars=setting, dry_run=dry_run)
-            said = "hyperi_audit_attack_labels to true or false to choose" in ran.stdout
-            assert said == keeps
+        harness.converge(distro, extra_vars=setting)
         rules = harness.read_file(name, harness.RULES_PATH)
         found = set(re.findall(r"-k (\S*root_tmp)$", rules, re.MULTILINE))
-        assert found == {key}, setting
-
-
-def test_the_old_rules_file_decides_only_without_the_current_one(
-    representative: tuple[Mapping, str],
-) -> None:
-    distro, name = representative
-    old = "/etc/audit/rules.d/hs-audit.rules"
-    backup = "/etc/audit/rules.d/old"
-    harness.converge(distro, extra_vars={"hyperi_audit_attack_labels": False})
-    try:
-        harness.exec_in(name, f"mkdir -p {backup}")
-        for path in (old, f"{backup}/hyperi-audit.rules"):
-            harness.exec_in(name, f"echo '-w /x -p wa -k T1059_old' > {path}")
-        harness.converge(distro)
-        rules = harness.read_file(name, harness.RULES_PATH)
-        assert "-k T1059_root_tmp" not in rules
-        harness.exec_in(name, f"rm {harness.RULES_PATH}")
-        harness.converge(distro)
-        rules = harness.read_file(name, harness.RULES_PATH)
-        assert "-k T1059_root_tmp" in rules
-    finally:
-        harness.exec_in(name, f"rm -rf {old} {backup} {harness.RULES_PATH}")
+        assert len(found) == 1, setting
+        assert re.fullmatch(key, found.pop()), setting
 
 
 @pytest.mark.parametrize(

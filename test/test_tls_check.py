@@ -14,7 +14,7 @@ import hyperi_tls_check as check
 import hyperi_tls_judge as judge
 import pytest
 
-CONTRACT = Path(check.PROGRAM).parent / "compliance"
+CONTRACT = Path(__file__).resolve().parent.parent / "shared/compliance"
 SHARED = json.loads((CONTRACT / "compliance.json").read_text(encoding="utf-8"))
 SCHEMAS = {
     name: json.loads((CONTRACT / f"schema/{name}.schema.json").read_text("utf-8"))
@@ -665,10 +665,16 @@ def test_the_release_tarball_has_every_file_the_role_installs() -> None:
     role = Path("roles/hyperi_audit")
     tasks = (root / role / "tasks/compliance.yml").read_text(encoding="utf-8")
     names = re.findall(r"src: ([\w./-]+),|loop: \[(hyperi-tls\.\w+), (.+?)\]", tasks)
-    files = [role / "files" / name for found in names for name in found if name]
+    files = [
+        Path(os.path.normpath(role / "files" / name))
+        for found in names
+        for name in found
+        if name
+    ]
     assert len(files) == 9
-    # The role reads its version there. An ignored folder says nothing of its files.
-    files.append(Path("CHANGELOG.md"))
+    # The role reads its version and the keys' ATT&CK ids there. An ignored folder
+    # says nothing of its files.
+    files += [Path("CHANGELOG.md"), Path("shared/rules/labels/linux.json")]
     paths = {str(p) for file in files for p in (file, *file.parents)} - {"."}
     cmd = ["git", "-C", str(root), "check-attr", "export-ignore", "--", *paths]
     said = subprocess.run(

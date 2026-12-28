@@ -11,7 +11,7 @@
 # by a performance review, because breadth accrues and CPU does not.
 #   Neo23x0 (Florian Roth) -> ACSC (ASD) OpenSCAP -> NIST -> DISA STIG
 #   -> alphagov/GDS -> US DoD -> SigmaHQ
-# With ATT&CK labels on, a key starts with its MITRE technique id where one maps.
+# With ATT&CK labels on, a key starts with the technique shared/rules/labels/linux.json gives it.
 # Keys are part of the output contract: rename one and every search on it goes blind.
 #
 # SIGMA ALIGNMENT. Where the events feed SigmaHQ rules, a Sigma auditd rule
@@ -60,7 +60,7 @@
 #                   setenforce, systemd-run, and the Neo23x0 2026-05 socket
 #                   delta (AF_ALG, raw socket, socket BPF). Fixed: user crontabs
 #                   were watched on the Debian path only.
-#       (high)      Fixed: T1548.001_priv_ctx_exec fired on EVERY daemon
+#       (high)      Fixed: priv_ctx_exec fired on EVERY daemon
 #                   execve (auid=unset is not != uid).
 # v3.1  2026-07-17  Escalated-execution rules moved ABOVE the excludes: the
 #                   excludes match auid>=1000 + path with no euid scoping, so
@@ -127,11 +127,11 @@
 ## MUST stay ABOVE the excludes: first match wins, and the excludes match
 ## auid+path with no euid scoping, so below them `sudo cat /tmp/x` goes
 ## unlogged. Do not euid-scope the excludes instead: auid=unset is >=1000.
--a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/tmp           -k T1059_root_tmp
--a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/var/tmp       -k T1059_root_vartmp
--a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/dev/shm       -k T1059_root_devshm
--a always,exit -F arch=b64 -S execve -S execveat -F dir=/dev/shm                 -k T1059_devshm_exec
--a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -C uid!=euid          -k T1059_setuid_exec
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/tmp -k T1059_root_tmp
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/var/tmp -k T1059_root_vartmp
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/dev/shm -k T1059_root_devshm
+-a always,exit -F arch=b64 -S execve -S execveat -F dir=/dev/shm -k T1059_devshm_exec
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -C uid!=euid -k T1059_setuid_exec
 ## A setuid or setgid bit set (mode & 06000), here so the /dev/shm exclude cannot hide it.
 -a always,exit -F arch=b64 -S fchmod -F a1&0xC00 -k T1548.001_setuid_set
 -a always,exit -F arch=b64 -S chmod -F a1&0xC00 -k T1548.001_setuid_set
@@ -139,10 +139,10 @@
 -a always,exit -F arch=b64 -S fchmodat2 -F a2&0xC00 -k T1548.001_setuid_set
 ## A connect to the Docker socket: root on the host. Above the web server excludes.
 -a always,exit -F arch=b64 -S connect -F path=/run/docker.sock -k T1610_docker_sock
--a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/home          -k T1059_root_home
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/home -k T1059_root_home
 -a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/usr/local/bin -k T1059_root_localbin
--a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/opt           -k T1059_root_opt
--a always,exit -F arch=b64 -S execve -F egid=0 -C gid!=egid          -k T1059_setgid_exec
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/opt -k T1059_root_opt
+-a always,exit -F arch=b64 -S execve -F egid=0 -C gid!=egid -k T1059_setgid_exec
 ## Code run from a web root: a dropped binary, not a script the server interprets.
 -a always,exit -F arch=b64 -S execve -S execveat -F dir=/var/www -k T1505.003_webroot_exec
 -a always,exit -F arch=b64 -S execve -S execveat -F dir=/srv/www -k T1505.003_webroot_exec
@@ -162,17 +162,17 @@
 ## AVC denials stay logged (they flag exploit attempts). For a noisy SELinux host:
 # -a always,exclude -F msgtype=AVC
 ## Daemon self-noise
--a never,user -F subj_type=crond_t -k T1053_cron_ignore
+-a never,user -F subj_type=crond_t -k cron_ignore
 ## Shared memory and LVM lock churn, for the file-change syscalls only, so
 ## execution from /dev/shm stays visible.
--a never,exit -F arch=b64 -S unlinkat -S renameat -S renameat2 -S fchmodat -S fchownat -F dir=/dev/shm -k T1135_sharedmem_ignore
--a never,exit -F arch=b64 -S rmdir -F dir=/dev/shm -k T1135_sharedmem_ignore
--a never,exit -F arch=b64 -S unlink -F dir=/dev/shm -k T1135_sharedmem_ignore
--a never,exit -F arch=b64 -S rename -F dir=/dev/shm -k T1135_sharedmem_ignore
--a never,exit -F arch=b64 -S chmod -F dir=/dev/shm -k T1135_sharedmem_ignore
--a never,exit -F arch=b64 -S chown -F dir=/dev/shm -k T1135_sharedmem_ignore
--a never,exit -F arch=b64 -S lchown -F dir=/dev/shm -k T1135_sharedmem_ignore
--a never,exit -F arch=b64 -S fchmodat2 -F dir=/dev/shm -k T1135_sharedmem_ignore
+-a never,exit -F arch=b64 -S unlinkat -S renameat -S renameat2 -S fchmodat -S fchownat -F dir=/dev/shm -k sharedmem_ignore
+-a never,exit -F arch=b64 -S rmdir -F dir=/dev/shm -k sharedmem_ignore
+-a never,exit -F arch=b64 -S unlink -F dir=/dev/shm -k sharedmem_ignore
+-a never,exit -F arch=b64 -S rename -F dir=/dev/shm -k sharedmem_ignore
+-a never,exit -F arch=b64 -S chmod -F dir=/dev/shm -k sharedmem_ignore
+-a never,exit -F arch=b64 -S chown -F dir=/dev/shm -k sharedmem_ignore
+-a never,exit -F arch=b64 -S lchown -F dir=/dev/shm -k sharedmem_ignore
+-a never,exit -F arch=b64 -S fchmodat2 -F dir=/dev/shm -k sharedmem_ignore
 -a never,exit -F arch=b64 -S unlinkat -S renameat -S renameat2 -F dir=/var/lock/lvm -k exclude_locklvm
 -a never,exit -F arch=b64 -S rmdir -F dir=/var/lock/lvm -k exclude_locklvm
 -a never,exit -F arch=b64 -S unlink -F dir=/var/lock/lvm -k exclude_locklvm
@@ -181,23 +181,23 @@
 -a never,filesystem -F fstype=tracefs -k exclude_tracefs
 -a never,filesystem -F fstype=debugfs -k exclude_debugfs
 ## Time daemons call adjtimex every few seconds.
--a never,exit -F arch=b64 -S adjtimex -F exe=/usr/sbin/chronyd -k T1070.006_timesync_ignore
--a never,exit -F arch=b64 -S adjtimex -F exe=/usr/sbin/ntpd -k T1070.006_timesync_ignore
--a never,exit -F arch=b64 -S adjtimex -F exe=/usr/lib/systemd/systemd-timesyncd -k T1070.006_timesync_ignore
--a never,exit -F arch=b64 -S adjtimex -F exe=/usr/bin/vmtoolsd -k T1070.006_timesync_ignore
+-a never,exit -F arch=b64 -S adjtimex -F exe=/usr/sbin/chronyd -k timesync_ignore
+-a never,exit -F arch=b64 -S adjtimex -F exe=/usr/sbin/ntpd -k timesync_ignore
+-a never,exit -F arch=b64 -S adjtimex -F exe=/usr/lib/systemd/systemd-timesyncd -k timesync_ignore
+-a never,exit -F arch=b64 -S adjtimex -F exe=/usr/bin/vmtoolsd -k timesync_ignore
 ## Web server accounts connect to their backends on every request.
--a never,exit -F arch=b64 -S connect -F euid=33 -k T1071_webserver_ignore
--a never,exit -F arch=b64 -S connect -F euid=48 -k T1071_webserver_ignore
+-a never,exit -F arch=b64 -S connect -F euid=33 -k webserver_ignore
+-a never,exit -F arch=b64 -S connect -F euid=48 -k webserver_ignore
 
 ## --- Audit system self-protection ------------------------------------------
 -a always,exit -F arch=b64 -F perm=wra -F dir=/var/log/audit -k T1005_auditlog
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/audit -k T1685.004_auditconfig -k auditconfig
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/audisp -k T1685.004_audispconfig -k audispconfig
--w /sbin/auditctl  -p x   -k T1685.004_audittools -k audittools
--w /sbin/auditd    -p x   -k T1685.004_audittools -k audittools
--w /usr/sbin/auditd -p x  -k T1685.004_audittools -k audittools
--w /usr/sbin/augenrules -p x -k T1685.004_audittools -k audittools
--w /etc/libaudit.conf -p wa -k T1685.004_auditconfig -k auditconfig
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/audit -k T1685.004_auditconfig
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/audisp -k T1685.004_audispconfig
+-w /sbin/auditctl  -p x -k T1685.004_audittools
+-w /sbin/auditd    -p x -k T1685.004_audittools
+-w /usr/sbin/auditd -p x -k T1685.004_audittools
+-w /usr/sbin/augenrules -p x -k T1685.004_audittools
+-w /etc/libaudit.conf -p wa -k T1685.004_auditconfig
 -a always,exit -F path=/usr/sbin/ausearch    -F perm=x -k T1005_auditlog
 -a always,exit -F path=/usr/sbin/aureport    -F perm=x -k T1005_auditlog
 -a always,exit -F path=/usr/sbin/aulast      -F perm=x -k T1005_auditlog
@@ -222,15 +222,15 @@
 ## Shocker container escape: it opens a file by handle, so no path rule sees it.
 ## Not auid-scoped: it runs from a container, auid unset.
 -a always,exit -F arch=b64 -S open_by_handle_at -k T1611_shocker
--a always,exit -F arch=b64 -S process_vm_writev -k T1055_process_vm
--a always,exit -F arch=b64 -S process_vm_readv -k T1003.007_process_vm
+-a always,exit -F arch=b64 -S process_vm_writev -k T1055_process_vm_write
+-a always,exit -F arch=b64 -S process_vm_readv -k T1003.007_process_vm_read
 -a always,exit -F arch=b64 -S setns -S unshare -S pivot_root -k T1611_namespace
--a always,exit -F arch=b64 -S io_uring_setup -k T1685_io_uring -k T1562_io_uring
+-a always,exit -F arch=b64 -S io_uring_setup -k T1685_io_uring
 
 ## --- Kernel modules, sysctl ------------------------------------------------
--a always,exit -F perm=x -F auid!=unset -F path=/sbin/insmod   -k T1547.006_mod
+-a always,exit -F perm=x -F auid!=unset -F path=/sbin/insmod -k T1547.006_mod
 -a always,exit -F perm=x -F auid!=unset -F path=/sbin/modprobe -k T1547.006_mod
--a always,exit -F perm=x -F auid!=unset -F path=/sbin/rmmod    -k T1547.006_mod
+-a always,exit -F perm=x -F auid!=unset -F path=/sbin/rmmod -k T1547.006_mod
 -a always,exit -F arch=b64 -S finit_module -S init_module -S delete_module -k T1547.006_mod
 -w /etc/modprobe.conf -p wa -k T1547.006_mod
 -w /etc/modules -p wa -k T1547.006_mod
@@ -240,9 +240,9 @@
 -a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/security -k T1556.003_pam_module
 -a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/x86_64-linux-gnu/security -k T1556.003_pam_module
 -a always,exit -F arch=b64 -F perm=wa -F dir=/usr/lib/aarch64-linux-gnu/security -k T1556.003_pam_module
--w /etc/sysctl.conf -p wa -k T1547_sysctl
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/sysctl.d -k T1547_sysctl
--w /usr/sbin/sysctl -p x -k T1685_sysctl
+-w /etc/sysctl.conf -p wa -k T1547_sysctl_config
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/sysctl.d -k T1547_sysctl_config
+-w /usr/sbin/sysctl -p x -k T1685_sysctl_exec
 -a always,exit -F arch=b64 -F perm=wa -F dir=/etc/modules-load.d -k T1547.006_mod
 
 ## --- Time ------------------------------------------------------------------
@@ -292,27 +292,27 @@
 -w /etc/sudoers   -p wa -k T1078.003_sudoers
 -a always,exit -F arch=b64 -F perm=wa -F dir=/etc/sudoers.d -k T1078.003_sudoers
 -w /usr/bin/passwd -p x -k T1078.003_passwd
--w /usr/sbin/useradd  -p x -k T1136_account
--w /usr/sbin/userdel  -p x -k T1136_account
--w /usr/sbin/usermod  -p x -k T1136_account
--w /etc/group   -p wa -k T1087.001_localgroup -k T1098_account
--w /etc/passwd  -p wa -k T1087.001_localuser -k T1098_account
+-w /usr/sbin/useradd  -p x -k T1136_account_tools
+-w /usr/sbin/userdel  -p x -k T1136_account_tools
+-w /usr/sbin/usermod  -p x -k T1136_account_tools
+-w /etc/group   -p wa -k T1087.001_T1098_localgroup
+-w /etc/passwd  -p wa -k T1087.001_T1098_localuser
 -w /etc/gshadow -k T1087.001_shadow
 ## Authentication reads shadow on every login, sudo and cron job. Those readers
 ## are dropped first, which leaves any other process reading it.
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/sshd -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/cron -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/crond -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/unix_chkpwd -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/sudo -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/su -k T1087.001_shadow_ignore
--a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/login -k T1087.001_shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/sshd -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/cron -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/crond -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/unix_chkpwd -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/sudo -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/su -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/login -k shadow_ignore
 -w /etc/shadow  -p r -k T1087.001_shadow
 -w /etc/shadow  -p wa -k T1098_shadow_write
 ## nsswitch.conf picks the passwd/shadow backend: repointing it bypasses auth.
 -w /etc/nsswitch.conf -p wa -k T1556_nsswitch
 -w /etc/environment -p wa -k T1546_environment
--w /bin/su -p x -k T1548.003_su
+-w /bin/su -p x -k T1548_su
 -w /usr/bin/sudo -p x -k T1548.003_sudo
 -w /usr/bin/pkexec -p x -k T1068_CVE_2021_4034
 -a always,exit -F arch=b64 -F perm=wa -F dir=/etc/pam.d -k T1556_pam
@@ -325,13 +325,13 @@
 -w /etc/krb5.conf -p wa -k T1556_authconfig
 -a always,exit -F arch=b64 -F perm=wa -F dir=/etc/krb5.conf.d -k T1556_authconfig
 -a always,exit -F arch=b64 -F perm=wa -F dir=/etc/sssd -k T1556_authconfig
--w /usr/sbin/groupadd -p x -k T1136_account
--w /usr/sbin/groupmod -p x -k T1136_account
--w /usr/sbin/addgroup -p x -k T1136_account
--w /usr/sbin/adduser  -p x -k T1136_account
+-w /usr/sbin/groupadd -p x -k T1136_account_tools
+-w /usr/sbin/groupmod -p x -k T1136_account_tools
+-w /usr/sbin/addgroup -p x -k T1136_account_tools
+-w /usr/sbin/adduser  -p x -k T1136_account_tools
 ## gpasswd and chage: account changes the useradd and group* watches miss.
--a always,exit -F arch=b64 -F path=/usr/bin/gpasswd -F perm=x -F auid!=unset -F auid>=1000 -k T1136_account
--a always,exit -F arch=b64 -F path=/usr/bin/chage   -F perm=x -F auid!=unset -F auid>=1000 -k T1098_account
+-a always,exit -F arch=b64 -F path=/usr/bin/gpasswd -F perm=x -F auid!=unset -F auid>=1000 -k T1136_account_tools
+-a always,exit -F arch=b64 -F path=/usr/bin/chage   -F perm=x -F auid!=unset -F auid>=1000 -k T1098_chage
 -w /etc/security/opasswd -k T1087.001_opasswd
 -w /usr/bin/ldapsearch -p x -k T1087.002_ldap
 -a always,exit -F arch=b64 -S setresuid -F a0=0 -F exe=/usr/bin/sudo -k T1548.003_sudo
@@ -412,20 +412,20 @@
 ## Documented bypasses of the Neo23x0 config (CheraghiMilad/bypass-Neo23x0-auditd-config).
 ## syslog(2) 4 and 5 clear the kernel ring buffer, 6 mutes it.
 ## sigma: lnx_auditd_clean_disable_dmesg_via_syslog.yml
--a always,exit -F arch=b64 -S syslog -F a0=4 -k T1685.006_dmesg_clear -k T1070.002_dmesg_clear
--a always,exit -F arch=b64 -S syslog -F a0=5 -k T1685.006_dmesg_clear -k T1070.002_dmesg_clear
--a always,exit -F arch=b64 -S syslog -F a0=6 -k T1685_dmesg_off -k T1562.006_dmesg_off
+-a always,exit -F arch=b64 -S syslog -F a0=4 -k T1685.006_dmesg_clear
+-a always,exit -F arch=b64 -S syslog -F a0=5 -k T1685.006_dmesg_clear
+-a always,exit -F arch=b64 -S syslog -F a0=6 -k T1685_dmesg_off
 ## personality(ADDR_NO_RANDOMIZE) - disabling ASLR to make an exploit reliable.
 ## sigma: lnx_auditd_disable_aslr_protection.yml
 -a always,exit -F arch=b64 -S personality -F a0=0x40000 -k T1055.009_aslr_off
 ## Our own transport's config - we forward via rsyslog, so tampering here
 ## blinds the pipeline. sigma: lnx_auditd_logging_config_change.yml
--w /etc/rsyslog.conf -p wa -k T1685_logging -k T1562.006_logging
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/rsyslog.d -k T1685_logging -k T1562.006_logging
+-w /etc/rsyslog.conf -p wa -k T1685_logging
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/rsyslog.d -k T1685_logging
 -a always,exit -F arch=b64 -F perm=wa -F dir=/etc/syslog-ng -k T1685_logging
 -w /etc/syslog.conf -p wa -k T1685_logging
 ## setenforce 0 writes /sys/fs/selinux/enforce, which no /etc watch sees.
--a always,exit -F arch=b64 -F path=/usr/sbin/setenforce -F perm=x -k T1685_selinux -k T1562.001_selinux
+-a always,exit -F arch=b64 -F path=/usr/sbin/setenforce -F perm=x -k T1685_selinux
 ## Relabelling and policy booleans from a session (STIG).
 -a always,exit -F arch=b64 -F path=/usr/bin/chcon -F perm=x -F auid!=unset -F auid>=1000 -k T1685_selinux
 -a always,exit -F arch=b64 -F path=/usr/sbin/setfiles -F perm=x -F auid!=unset -F auid>=1000 -k T1685_selinux
@@ -433,11 +433,11 @@
 -a always,exit -F arch=b64 -F path=/usr/sbin/setsebool -F perm=x -F auid!=unset -F auid>=1000 -k T1685_selinux
 ## systemd-run reparents a payload to PID 1, away from the caller's auid.
 -a always,exit -F arch=b64 -F path=/usr/bin/systemd-run -F perm=x -F auid!=unset -k T1548_systemd_run
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/selinux -k T1685_selinux -k T1562.001_selinux
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/selinux -k T1685_selinux
 ## AppArmor is the Ubuntu/Debian MAC, which the SELinux watches miss.
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/apparmor -k T1685_apparmor -k T1562.001_apparmor
--a always,exit -F arch=b64 -F perm=wa -F dir=/etc/apparmor.d -k T1685_apparmor -k T1562.001_apparmor
--a always,exit -F arch=b64 -F path=/sbin/apparmor_parser -F perm=x -k T1685_apparmor -k T1562.001_apparmor
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/apparmor -k T1685_apparmor
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc/apparmor.d -k T1685_apparmor
+-a always,exit -F arch=b64 -F path=/sbin/apparmor_parser -F perm=x -k T1685_apparmor
 -w /usr/bin/shred -p x -k T1070.004_shred
 -w /usr/bin/wipe  -p x -k T1070.004_wipe
 -a always,exit -F arch=b64 -S unlinkat -S renameat -S renameat2 -F auid=0 -k T1070.004_filedel_root

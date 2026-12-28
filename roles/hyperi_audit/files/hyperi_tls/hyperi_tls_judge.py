@@ -2,8 +2,8 @@
 """Judge what a reader found against a reporting profile, and give the records.
 
 The judge takes facts, a profile, the time and the last state. It reads no file
-and runs nothing. The contract is compliance/README.md, and compliance/cases/
-holds its tests. Standard library only, for Python 3.6 and later.
+and runs nothing. The contract is shared/compliance/README.md, and the cases folder
+beside it holds its tests. Standard library only, for Python 3.6 and later.
 """
 
 import datetime

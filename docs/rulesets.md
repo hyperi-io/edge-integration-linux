@@ -62,7 +62,7 @@ Each profile is published as a plain auditd rules file, for any x64 or arm64 hos
 | `high` | https://github.com/hyperi-io/edge-integration-linux/blob/main/rules/hyperi-audit-high.rules |
 | `internet` | https://github.com/hyperi-io/edge-integration-linux/blob/main/rules/hyperi-audit-internet.rules |
 
-The keys in these files have no ATT&CK ids. The same four files with ids are in https://github.com/hyperi-io/edge-integration-linux/tree/main/rules/attack-labels. Where a host's rules already have ids and something searches on them, use those.
+The keys in these files have no ATT&CK ids. The same four files with ids are in https://github.com/hyperi-io/edge-integration-linux/tree/main/rules/attack-labels.
 
 First delete `-a task,never` from any file in `/etc/audit/rules.d`, or no rule fires. SUSE, Azure Linux and Amazon Linux 2023 and later ship it in `audit.rules`. Reboot once the rules are loaded, because a process that started under that line stays unaudited until it restarts.
 
@@ -101,9 +101,9 @@ Event volume matters more than the walk. Per-connection logging (`medium` and `h
 Most mistakes here leave the ruleset loading cleanly while a detection goes quiet, so the kernel test is the check that counts.
 
 1. Check every syscall name is in the x86_64 or aarch64 table (`ausyscall aarch64 --dump`). The role drops the names a host lacks before writing the file, because `auditctl` drops a whole rule over one unknown name. So `-S unlink -S unlinkat` covers x64 and arm64 in one line.
-2. Key it `T<MITRE technique>_<what>`, such as `T1059_root_tmp`. Use a plain name, such as `32bit-abi`, where no technique fits. The role takes the id off unless labels are on, so where another key has the same `<what>` and means something else, give both a name of their own in `_PLAIN_KEYS` (`roles/hyperi_audit/filter_plugins/hyperi_audit.py`).
-3. Keep every existing key. Keys are the output contract: rename one and every search and alert on it goes blind. When MITRE moves an id, leave the key alone. A second key hides both from a plain text search, because the kernel writes two keys as one hex string ([design notes](ruleset-design-notes.md#keys-order-and-scoping)).
-4. The exception is a new rule that a SigmaHQ rule matches by key. Put both keys on it (`-k T1071_connect4 -k network_connect_4`).
+2. Key it with a plain name for what it watches, such as `root_tmp`, and never one that means something else already. Unless it's a `never` rule, the key needs a row in [shared/rules/labels/linux.json](../shared/rules/labels/linux.json) with its ATT&CK techniques, or an empty list where none fits. That file is hyperi-agent's. Add the row there, then bring the new copy in beside your rule with `uv run shared/scripts/shared_files.py update shared/pin.json --commit <commit on hyperi-agent's main> --report /tmp/report.md` and write `rules/` again with `scripts/regenerate-shared.sh`. A test fails on a key with no row and on an audit key's row with no rule.
+3. Keep every existing key. Keys are the output contract: rename one and every search and alert on it goes blind. Don't add a second key to a rule. The kernel writes two keys as one hex string and a plain text search finds neither ([design notes](ruleset-design-notes.md#keys-order-and-scoping)).
+4. The exception is a new rule that a SigmaHQ rule matches by key. Put both keys on it (`-k connect4 -k network_connect_4`). SigmaHQ's key takes `"literal": true` in its row, so it never gets an id.
 5. Put a `never` rule above every `always` rule it is meant to silence.
 6. Watch a directory with the `wdir()` macro and add the path to `roles/hyperi_audit/vars/main.yml`. The render fails on a path missing from that list.
 7. Most selective field first. The kernel stops at the first field that fails.

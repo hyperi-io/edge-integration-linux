@@ -204,6 +204,7 @@ def test_every_rule_loads(level: str, use_cases: list[str], workdir: Path) -> No
     path = workdir / f"{level}-{'-'.join(use_cases)}.rules"
     # The longer keys. test_reference_file_loads and test_detection load the plain.
     render(level, use_cases, path, labels=True)
+    assert "-k T1059_" in path.read_text(encoding="utf-8")
     sudo("auditctl", "-D")
     unexplained = []
     for rule in rules(path):

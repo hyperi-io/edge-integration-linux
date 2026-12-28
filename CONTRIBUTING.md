@@ -33,10 +33,11 @@ One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and
 | `roles/hyperi_audit/templates/99-hyperi-rsyslog.j2` | The forwarder. |
 | `roles/hyperi_audit/templates/rsyslog_read_audit_logs.te.j2` | The SELinux policy that lets rsyslog read the audit log. |
 | `roles/hyperi_audit/files/hyperi_tls/` | The TLS check that runs on the host: a reader and a judge, standard library alone, for python3 3.6 and later. |
-| `roles/hyperi_audit/files/compliance/` | The profiles, schemas and cases all our reporters share, copied from a hyperi-agent release tag. Never edit it here. |
+| `shared/` | Files copied from hyperi-agent and never edited here. `compliance/` has the TLS profiles, schemas and cases. `rules/labels/` has the ATT&CK techniques for each audit key. `pin.json` has each file's hash. `shared-files.yml` opens a pull request for a new release. |
 | `environments/example` | The inventory template. |
 | `test/` | The Docker harness, the kernel tests and `render.yml` ([test/README.md](test/README.md)). |
 | `test/lab/` | Throwaway VMs with a kernel of their own, the syscall benchmark and the rule-order probes. |
+| `scripts/regenerate-shared.sh` | Writes `rules/` again from the template and `shared/`. |
 | `build-tarball.sh` | Builds `edge-integration-linux-<git describe>.tar.gz` from `HEAD`. `.gitattributes` keeps development files out of it. |
 | `.github/workflows/test-harness.yml` | CI: the lint, kernel and harness jobs. |
 
@@ -50,8 +51,9 @@ test/.venv/bin/ansible-lint
 (cd test && .venv/bin/ruff format --check . ../roles/hyperi_audit)
 (cd test && .venv/bin/ruff check . ../roles/hyperi_audit)
 (cd test && .venv/bin/ty check . ../roles/hyperi_audit)
-(cd test && uv run --locked --group lint pytest test_reference.py test_filters.py test_attack.py test_tls_judge.py test_tls_check.py)
-test/.venv/bin/shellcheck build-tarball.sh test/run.sh test/lab/*.sh
+(cd test && uv run --locked --group lint pytest test_reference.py test_filters.py test_tls_judge.py test_tls_check.py)
+uv run shared/scripts/shared_files.py check shared/pin.json
+test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh
 test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile
 test/.venv/bin/actionlint
 ```
@@ -74,7 +76,7 @@ CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on y
 
 | Don't | Do | Why |
 |---|---|---|
-| Rename, remove or add a key on an existing rule | Leave its keys alone, even when MITRE moves an id | Keys are the output contract. Searches, alerts and SigmaHQ rules match them literally, and a second key turns both into one hex string. |
+| Rename, remove or add a key on an existing rule | Leave its keys alone. An ATT&CK id changes in hyperi-agent's list | Keys are the output contract. Searches, alerts and SigmaHQ rules match them literally, and a second key turns both into one hex string. |
 | Put a `never` rule below the `always` rule it should silence | Put it above | The first matching rule in load order decides, file watches included. |
 | Move the execution rules below the excludes | Keep them at the top | An exclude above them hides a root exec. |
 | Scope a session exclude with `auid>=1000` alone | Add `auid!=unset` | Unset is 4294967295, which is over 1000, so the exclude would match every daemon. |

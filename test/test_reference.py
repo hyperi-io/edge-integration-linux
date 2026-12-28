@@ -18,6 +18,12 @@ PROFILES = ("low", "medium", "high", "internet")
 # The same files with ATT&CK ids in their keys.
 LABELLED = "attack-labels/"
 ATTACK_ID = re.compile(r"T\d{4}(?:\.\d{3})?_")
+# The keys whose rules also have one of SigmaHQ's, which its rules match whole.
+SIGMA = {
+    "network_connect_4": "connect4",
+    "susp_activity": "base64 curl ftp nc ncat rat recon_network recon_scan scp sftp "
+    "sniff socat ssh wget",
+}
 
 
 def _systemd_dir(path: str) -> str:
@@ -64,7 +70,7 @@ def committed(profile: str, folder: str = "") -> str:
 
 def keys_of(rule: str) -> list[str]:
     """Return a rule's keys in order."""
-    return re.findall(r"-k (\S+)", rule)
+    return re.findall(r"(?:-k |-F key=)(\S+)", rule)
 
 
 def test_reference_files_are_current(tmp_path: Path) -> None:
@@ -128,16 +134,21 @@ def test_every_rule_is_keyed() -> None:
 
 
 @pytest.mark.parametrize("profile", PROFILES)
-def test_the_two_forms_differ_in_their_keys_alone(profile: str) -> None:
+def test_the_two_forms_differ_in_their_ids_alone(profile: str) -> None:
     plain, labelled = (rule_lines(committed(profile, f)) for f in ("", LABELLED))
+    assert plain != labelled
     assert not [rule for rule in plain if ATTACK_ID.search(rule)]
-    for rule, label in zip(plain, labelled, strict=True):
-        others = {key for key in keys_of(label) if not ATTACK_ID.match(key)}
-        assert others <= set(keys_of(rule)), rule
-    assert [x.partition(" -k ")[0].split() for x in plain] == [
-        x.partition(" -k ")[0].split() for x in labelled
-    ]
-    assert len(set(plain)) == len(set(labelled))
+    assert [ATTACK_ID.sub("", rule) for rule in labelled] == plain
+    for rule in labelled:
+        # The kernel holds a rule's keys as one string of at most 256 bytes.
+        assert len("\x01".join(keys_of(rule)).encode()) <= 256, rule
+
+
+def test_each_sigma_key_is_on_its_rules() -> None:
+    pairs = [keys_of(rule) for rule in rule_lines(committed("high"))]
+    for sigma, ours in SIGMA.items():
+        beside = {keys[0] for keys in pairs if sigma in keys}
+        assert beside == set(ours.split()), sigma
 
 
 def test_files_end_locked() -> None:

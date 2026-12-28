@@ -16,7 +16,6 @@ import pytest
 
 import harness
 
-FILES = harness.HERE.parent / "roles/hyperi_audit/files"
 CHECK = (
     "runuser -u hyperi-tls -- /usr/bin/python3 -I"
     " /usr/lib/hyperi-tls/hyperi_tls_check.py"
@@ -43,7 +42,8 @@ def run_check(name: str) -> list[dict]:
 
 def assert_shared_cases_pass(name: str) -> None:
     """Run the contract's cases on the host's own python3."""
-    harness.run(["docker", "cp", str(FILES / "compliance"), f"{name}:/tmp/contract"])
+    contract = harness.HERE.parent / "shared/compliance"
+    harness.run(["docker", "cp", str(contract), f"{name}:/tmp/contract"])
     harness.run(["docker", "cp", str(harness.HERE / "judge_cases.py"), f"{name}:/tmp/"])
     ran = harness.exec_in(
         name,
@@ -99,14 +99,11 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
     marker = harness.marker(distro)
     # Only this one of the legacy job is new enough, and it tests the old Ansible too.
     compliance = not distro.get("eol") or distro["id"] == "ubuntu-20.04"
+    # The old Ansible puts the ids on, and the other tests cover them on the new one.
+    labels = bool(distro.get("eol"))
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
-        # Old EL hosts have rules with ids, and keep the ids.
-        labelled = bool(distro["family"] == "el" and distro.get("eol"))
-        if labelled:
-            old = "-w /x -p wa -k T1059_old"
-            harness.exec_in(name, f"echo '{old}' > {harness.RULES_PATH}")
         # Some distros ship this rule, which turns syscall auditing off. EL 10's image
         # has no rules.d until the role runs.
         stock = "/etc/audit/rules.d/audit.rules"
@@ -119,7 +116,11 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         find_loader = "command -v augenrules && command -v auditctl"
         found = harness.exec_in(name, find_loader).returncode == 0
         assert found is (distro["id"] != "rocky-10")
-        ran = harness.converge(distro, {"hyperi_audit_compliance": compliance})
+        settings = {
+            "hyperi_audit_compliance": compliance,
+            "hyperi_audit_attack_labels": labels,
+        }
+        ran = harness.converge(distro, settings)
         said = " ".join(ran.stdout.split())
         if before:
             assert "Reboot this host. It had -a task,never" in said
@@ -128,9 +129,9 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         assert harness.exec_in(name, find_loader).returncode == 0
 
         rules = harness.read_file(name, harness.RULES_PATH)
-        state, key = ("on", "T1059_root_tmp") if labelled else ("off", "root_tmp")
+        state, key = ("on", r"T\d{4}[\w.]*_root_tmp") if labels else ("off", "root_tmp")
         assert f"Level medium, overlays: none, ATT&CK labels {state}." in rules
-        assert f" -k {key}\n" in rules
+        assert re.search(rf" -k {key}\n", rules)
         assert " -F dir=/etc/rsyslog.d " in rules
         assert rules.rstrip().endswith("-e 2")
         forwarder = harness.read_file(name, harness.FORWARDER_PATH)
