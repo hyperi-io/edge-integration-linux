@@ -89,3 +89,4 @@ hyperi_audit_tls_driver: >-
 
 # The SELinux policy source the role last loaded. A changed one is loaded again.
 hyperi_audit_selinux_source: /var/lib/hyperi_audit/rsyslog_read_audit_logs.te
+hyperi_audit_selinux_te: "{{ lookup('ansible.builtin.template', 'rsyslog_read_audit_logs.te.j2') }}"

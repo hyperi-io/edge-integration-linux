@@ -5,13 +5,15 @@ edge-integration-linux is one Ansible role, `hyperi_audit`, that turns a Linux h
 ```mermaid
 flowchart LR
     accTitle: L3 Components -- edge-integration-linux endpoint
-    accDescr: On the endpoint, the kernel audit subsystem passes records to auditd, which writes audit.log. rsyslog reads audit.log and takes syslog from local programs, then forwards both streams to the syslog receiver.
+    accDescr: On the endpoint, the kernel audit subsystem passes records to auditd, which writes audit.log. rsyslog reads audit.log and takes syslog from local programs, then forwards both streams to the syslog receiver. The TLS check, off by default, writes records.ndjson, which rsyslog reads too.
 
     subgraph endpoint["Endpoint"]
         kernel["Kernel audit"]
         auditd["auditd"]
         auditlog[("audit.log")]
         apps["Local programs"]
+        tlscheck["TLS check<br/>(off by default)"]
+        records[("records.ndjson")]
         rsyslog["rsyslog"]
     end
 
@@ -22,13 +24,15 @@ flowchart LR
     auditd ~~~ apps
     apps --> rsyslog
     auditlog --> rsyslog
+    tlscheck -.-> records
+    records -.-> rsyslog
     rsyslog -->|two streams| receiver
 
     classDef default fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
     classDef store fill:#DDF3EC,stroke:#00785A,stroke-width:1px,color:#0B3327
     classDef ext fill:#EEF0F2,stroke:#6B7280,stroke-width:1px,stroke-dasharray:4 3,color:#1F2937
     classDef group fill:none,stroke:#64748B,stroke-width:1px,stroke-dasharray:2 4
-    class auditlog store
+    class auditlog,records store
     class receiver ext
     class endpoint group
 ```
@@ -45,6 +49,8 @@ Audit records and syslog leave the host through one rsyslog, on two receiver por
 4. Everything rsyslog receives from local programs goes to the syslog port, TCP 12205 by default, except lines [the tag filter](security-considerations.md) keeps on the host. The audit lines never reach that catch-all, so each record arrives once.
 5. Each stream has a separate disk-assisted queue. While the syslog receiver is unreachable, records spool to rsyslog's work directory, up to 1 GB a stream, survive an rsyslog restart, and retry without limit.
 
+With `hyperi_audit_compliance` on, a systemd timer also runs a short check each hour that writes records to a file, and rsyslog sends that file to the syslog port through a queue of its own ([TLS compliance reports](tls-compliance.md)). Any other line logged on the host under `hyperi-tls` stays there, with the check on or off.
+
 The transport is plain TCP unless you pick TLS or RELP ([transport](transport.md)).
 
 ## Components
@@ -55,11 +61,13 @@ The transport is plain TCP unless you pick TLS or RELP ([transport](transport.md
 | auditd | The distro's audit daemon. The role sets nine `auditd.conf` values and loads the rules. | [configuration](configuration.md#auditdconf) |
 | audit.log | The file between auditd and rsyslog, readable by rsyslog's group. | [ADR 0001](decisions/0001-auditd-to-file-to-rsyslog-not-audisp.md) |
 | Local programs | Anything that logs through syslog on the host. | |
+| TLS check | Off by default. A timer runs it each hour. | [TLS compliance reports](tls-compliance.md) |
+| records.ndjson | The file between the TLS check and rsyslog. | [TLS compliance reports](tls-compliance.md#what-runs-on-the-host) |
 | rsyslog | The distro's rsyslog with one drop-in, `/etc/rsyslog.d/99-hyperi-rsyslog.conf`. | [transport](transport.md) |
 
 ## External dependencies
 
-The role installs nothing beyond the distro's packages: `rsyslog`, `audit` (`auditd` on Debian and Ubuntu), `audit-rules` and `findutils` where they're missing, the [rsyslog module](transport.md) for a TLS or RELP transport, and the SELinux policy tools on SELinux hosts where the role forwards. It upgrades `rsyslog`, that module and the audit package to the distro's latest release on every run.
+The role installs these distro packages: `rsyslog`, `audit` (`auditd` on Debian and Ubuntu), `audit-rules` and `findutils` where they're missing, the [rsyslog module](transport.md) for a TLS or RELP transport, and the SELinux policy tools on SELinux hosts where the role forwards. Turning the [TLS reports](tls-compliance.md#what-runs-on-the-host) on also installs `python3`, `logrotate`, `util-linux`, the package with `useradd` and our own Python program. The role upgrades `rsyslog`, its module and the audit package to the distro's latest release on every run.
 
 The syslog receiver is the one swappable part. Any receiver that takes syslog over TCP works, and EdgeStream Hub is HyperI's (https://hyperi-io.github.io/edgestream-hub/). Ansible runs on a control node and reaches each host over SSH, so the hosts need no agent.
 
@@ -70,9 +78,9 @@ The role runs the same tasks on every host in the same order, and each task deci
 ```mermaid
 flowchart LR
     accTitle: L4 Detail -- Role task flow
-    accDescr: The role validates its inputs, installs packages, writes the rsyslog drop-in, the auditd config and rules and the SELinux policy, decides whether to restart, then restarts the services and loads the rules.
+    accDescr: The role validates its inputs, installs packages, installs or removes the TLS check, writes the rsyslog drop-in, the auditd config and rules and the SELinux policy, decides whether to restart, then restarts the services and loads the rules.
 
-    validate["Validate inputs"] --> install["Install packages"] --> write["Write rsyslog,<br/>auditd, SELinux"] --> decide["Decide restart"] --> restart["Restart, load<br/>rules"]
+    validate["Validate inputs"] --> install["Packages,<br/>TLS check"] --> write["Write rsyslog,<br/>auditd, SELinux"] --> decide["Decide restart"] --> restart["Restart, load<br/>rules"]
 
     classDef default fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
 ```

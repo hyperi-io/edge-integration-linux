@@ -18,7 +18,7 @@ The `hyperi_audit` role installs and tunes auditd and rsyslog from the host's di
 - Overlays for web servers, internet-facing hosts and container hosts.
 - Plain TCP by default, with syslog over TLS, RELP, and RELP over TLS as options.
 - A disk-assisted queue per stream, so a receiver outage spools up to 1 GB of records rather than dropping them.
-- Nothing installed beyond distro packages, and no agent on the host.
+- Nothing installed beyond distro packages unless you turn on the hourly TLS check, and no agent on the host.
 - Each level as a plain auditd rules file in [rules/](rules/), for hosts you manage some other way ([how](docs/rulesets.md#using-a-rules-file-on-its-own)).
 
 EdgeStream Hub is HyperI's syslog receiver (https://hyperi-io.github.io/edgestream-hub/). Any receiver that takes syslog over TCP works.
@@ -52,12 +52,14 @@ Most deployments set two or three of these. Every variable is in [docs/configura
 | `hyperi_audit_use_cases` | `[]` | Overlays: `webserver`, `edge`, `container-host`. |
 | `hyperi_audit_transport` | `tcp` | `tcp`, `syslog-tls`, `relp` or `relp-tls`. |
 | `hyperi_audit_port_audit`, `hyperi_audit_port_syslog` | `12201`, `12205` | The receiver's ports for each stream. |
+| `hyperi_audit_compliance` | `false` | `true` sends hourly [TLS compliance reports](docs/tls-compliance.md). |
 
 Read [security considerations](docs/security-considerations.md) before production: the default transport is cleartext, and the role locks the host's audit rules until reboot.
 
 ## Documentation
 
 - [docs/README.md](docs/README.md) maps every page.
+- Turn on the hourly check of the TLS a host offers with [TLS compliance reports](docs/tls-compliance.md).
 - [Architecture](docs/architecture.md) and [rulesets](docs/rulesets.md) explain how it works.
 - [Deploying to a fleet](docs/deploying-to-a-fleet.md) and [legacy targets](docs/deploying-to-legacy-targets.md) cover rollout.
 - [Supported distributions](docs/supported-distros.md) lists what is tested.

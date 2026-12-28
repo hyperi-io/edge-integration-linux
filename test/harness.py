@@ -225,6 +225,7 @@ def converge(
     distro: Mapping,
     extra_vars: Mapping[str, object] | None = None,
     check: bool = True,
+    dry_run: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     """Apply the role in config-only mode over the community.docker connection.
 
@@ -234,6 +235,7 @@ def converge(
             their type. The receiver defaults to the harness receiver unless
             the caller names it, under either variable name.
         check: Raise when the play fails. Off for tests that expect a failure.
+        dry_run: Pass --check, so nothing changes.
 
     Returns:
         The completed ansible-playbook process.
@@ -253,6 +255,8 @@ def converge(
     legacy = bool(distro.get("eol") or distro.get("legacy"))
     playbook = LEGACY_PLAYBOOK if legacy else ["ansible-playbook"]
     cmd = [*playbook, "-i", f"{name},", "converge.yml", "-e", json.dumps(variables)]
+    if dry_run:
+        cmd.append("--check")
     try:
         ran = run(cmd, check=check, cwd=HERE, env=ansible_env(legacy=legacy))
     except RuntimeError as e:
@@ -410,7 +414,7 @@ def assert_a_tag_cannot_start_a_line(
     """Log under plain and hostile tags, and require one line for each.
 
     Two tags have a newline. Another has a NUL, past which rsyslog can read its
-    own memory. No line may arrive under the audit stream's own tag.
+    own memory. No line may arrive under a tag the role reserves.
 
     Args:
         distro: The matrix entry of a running container.
@@ -436,6 +440,8 @@ def assert_a_tag_cannot_start_a_line(
     for tag in (
         "hyperi-auditd",
         "HYPERI-auditd[1]",
+        "hyperi-tls",
+        "HYPERI-tls[1]",
         "\x01hyperi-auditd",
         "\x01 hyperi-auditd",
         " hyperi-auditd",
@@ -458,7 +464,7 @@ def assert_a_tag_cannot_start_a_line(
         wanted = rf"<13>{stamp} \S+ {arrives}{text}"
         assert re.fullmatch(wanted, line), f"expected {wanted}: {line}"
     # A newer rsyslog sends the control characters as #001 and #000 in the tag.
-    forged = rf"{listener} <\d+>{stamp} \S+ \s*hyperi-auditd.*{reserved}"
+    forged = rf"{listener} <\d+>{stamp} \S+ \s*hyperi-(auditd|tls).*{reserved}"
     received = receiver_log()
     assert not re.search(forged, received, re.IGNORECASE), received[-2000:]
 

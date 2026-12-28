@@ -1,0 +1,9 @@
+# Source: edge-integration-linux, roles/hyperi_audit. License: Apache-2.0.
+/var/log/hyperi-tls/records.ndjson {
+    size 1M
+    rotate 1
+    create 0640 hyperi-tls hyperi-tls
+    missingok
+    nocompress
+    nodateext
+}

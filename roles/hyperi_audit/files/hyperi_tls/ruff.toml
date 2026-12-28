@@ -1,0 +1,9 @@
+# These files run on the host's own python3, which is 3.6 on EL 8 and openSUSE
+# Leap 15.6. Ruff knows no target older than 3.7.
+extend = "../../../../test/pyproject.toml"
+target-version = "py37"
+
+[lint]
+extend-ignore = [
+    "D107",  # the class docstring says what the constructor takes
+]

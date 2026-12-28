@@ -4,13 +4,14 @@
 {% set transport = hyperi_audit_transport %}
 {% set mode = hyperi_audit_tls_mode %}
 {% set auth = 'anon' if mode == 'anon' else 'x509/name' %}
+{% set relp = transport in ['relp', 'relp-tls'] %}
 {#
   Each stream gets a disk-assisted queue: records spool to rsyslog's work directory while the
   receiver is unreachable, and survive an rsyslog restart.
 #}
 {% macro queue(name) %}queue.type="LinkedList" queue.size="10000" queue.filename="{{ name }}" queue.maxDiskSpace="1g" queue.saveOnShutdown="on" action.resumeRetryCount="-1"{% endmacro %}
 {% macro fwd(port, name, template='') -%}
-{% if transport in ['relp', 'relp-tls'] -%}
+{% if relp -%}
 action(type="omrelp" target="{{ hyperi_audit_receiver_address }}" port="{{ port }}"
 {%- if transport == 'relp-tls' %} tls="on"
 {%- if mode == 'mutual' %} tls.authMode="name" tls.caCert="{{ hyperi_audit_tls_ca_file }}" tls.myCert="{{ hyperi_audit_tls_client_cert }}" tls.myPrivKey="{{ hyperi_audit_tls_client_key }}" tls.permittedPeer="{{ hyperi_audit_tls_peer }}"{% endif %}
@@ -38,7 +39,7 @@ global(
   DefaultNetstreamDriverKeyFile="{{ hyperi_audit_tls_client_key }}"
 {% endif %}
 )
-{% elif transport in ['relp', 'relp-tls'] %}
+{% elif relp %}
 
 module(load="omrelp")
 {% endif %}
@@ -49,29 +50,39 @@ module(load="omrelp")
 # rsyslog below 8.11 on a tag it has to cut.
 # On a value with a NUL in it, space-cc can send bytes of rsyslog's memory, so the
 # pattern stops at one.
-template(name="hyperi_syslog" type="string" string="<%PRI%>%TIMESTAMP{{ ':::date-rfc3339' if transport in ['relp', 'relp-tls'] else '' }}% %HOSTNAME% %syslogtag:R,ERE,0,BLANK:.{1,32}--end:space-cc%%msg:::sp-if-no-1st-sp%%msg%")
+template(name="hyperi_syslog" type="string" string="<%PRI%>%TIMESTAMP{{ ':::date-rfc3339' if relp else '' }}% %HOSTNAME% %syslogtag:R,ERE,0,BLANK:.{1,32}--end:space-cc%%msg:::sp-if-no-1st-sp%%msg%")
 
-# The receiver knows the audit stream by its tag, so a line logged here that would
-# arrive under that tag stays on this host. Lines relayed for other hosts pass.
+# The receiver knows the audit stream and the TLS check's records by their tags, so a line
+# logged here that would arrive under one stays on this host. Lines relayed for other hosts pass.
 # $LocalHostIPIF changes a local line's address, so the input's name counts too. Test it
 # first: where the host sets that directive after imuxsock loads, rsyslog crashes on
 # reading the address of a socket's line.
-# A line sent to a listener here can have the tag as its host name. The text stands in for
+# A line sent to a listener here can have a tag as its host name. The text stands in for
 # a tag that is empty or goes out as 32 spaces, or one with NULs and no program name.
 if not (
   ($inputname == "imuxsock" or $inputname == "imjournal" or $fromhost-ip startswith "127." or $fromhost-ip == "::1")
-  and (re_match(tolower($syslogtag), "^[[:cntrl:] ]*hyperi-auditd")
-    or re_match(tolower($hostname), "^[[:cntrl:] ]*hyperi-auditd.*[^[:alnum:]_.-]")
+  and (re_match(tolower($syslogtag), "^[[:cntrl:] ]*hyperi-(auditd|tls)")
+    or re_match(tolower($hostname), "^[[:cntrl:] ]*hyperi-(auditd|tls).*[^[:alnum:]_.-]")
     or (($programname == "" or re_match($syslogtag, "^[[:cntrl:] ]{32}"))
-      and re_match(tolower($msg), "^[[:cntrl:] ]*hyperi-auditd")))
+      and re_match(tolower($msg), "^[[:cntrl:] ]*hyperi-(auditd|tls)")))
 ) then {
   {{ fwd(hyperi_audit_port_syslog, 'hyperi_syslog', ' template="hyperi_syslog"') }}
 }
 
+{% set forward_format = ' template="RSYSLOG_' ~ ('ForwardFormat' if relp else 'TraditionalForwardFormat') ~ '"' %}
 # The audit stream has its own ruleset, so its lines never reach the action above. It names
 # rsyslog's default format, because a forward template the host sets could drop the tag.
 module(load="imfile")
 input(type="imfile" File="/var/log/audit/audit.log" Tag="hyperi-auditd:" ruleset="hyperi_audit" PersistStateInterval="200")
 ruleset(name="hyperi_audit") {
-  {{ fwd(hyperi_audit_port_audit, 'hyperi_audit', ' template="RSYSLOG_' ~ ('ForwardFormat' if transport in ['relp', 'relp-tls'] else 'TraditionalForwardFormat') ~ '"') }}
+  {{ fwd(hyperi_audit_port_audit, 'hyperi_audit', forward_format) }}
 }
+{% if hyperi_audit_compliance_on | bool %}
+
+# The TLS check's records. Root owns the folder, so the check's account can't put
+# a link there to a file it may not read itself.
+input(type="imfile" File="/var/log/hyperi-tls/records.ndjson" Tag="hyperi-tls:" Severity="notice" ruleset="hyperi_compliance" PersistStateInterval="1")
+ruleset(name="hyperi_compliance") {
+  {{ fwd(hyperi_audit_port_syslog, 'hyperi_compliance', forward_format) }}
+}
+{% endif %}
