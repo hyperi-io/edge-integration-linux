@@ -44,12 +44,12 @@ The role picks a cloud service's port itself: the agent's port on Azure and Goog
 
 On AWS the role reads the region from the instance metadata and looks up `syslog-logs.<region>.amazonaws.com`, which resolves only in a VPC whose endpoint has private DNS on. For any other endpoint set `hyperi_audit_cloudwatch_address` to its DNS name.
 
-For TLS to CloudWatch Logs set `hyperi_audit_transport` to `syslog-tls`, `hyperi_audit_tls_mode` to `server` and `hyperi_audit_tls_ca_file` to the distro's CA bundle. Without the first the streams go unencrypted. Leave `hyperi_audit_tls_permitted_peer` empty and the role expects the service's name in the certificate, even where you gave the endpoint's `vpce-` name.
+For TLS to CloudWatch Logs set `hyperi_audit_transport` to `syslog-tls`, `hyperi_audit_tls_mode` to `server` and `hyperi_audit_tls_ca_file` to the distro's CA bundle. Without the first the streams go unencrypted. The certificate's name is `syslog-logs.<region>.amazonaws.com`. The role expects it for that address and for the endpoint's `vpce-` name. For an IP address or any other name set `hyperi_audit_tls_permitted_peer` to it.
 
 Azure's and Google's agents take plain TCP on loopback, so as the receiver they need `hyperi_audit_transport: tcp`. They collect the host's other syslog themselves:
 
 - The Azure agent takes syslog once a [data collection rule](https://learn.microsoft.com/en-us/azure/azure-monitor/vm/data-collection-syslog) has it. Select facility `local0` with a minimum level of Notice or below. Azure [removes semicolons](https://learn.microsoft.com/en-us/azure/azure-monitor/vm/data-collection-syslog#semicolons-get-removed-from-syslog-messages) from each message.
-- The Ops Agent needs a TCP receiver of type `syslog` that a logging pipeline uses. Set its `listen_host` to `127.0.0.1`, or other hosts can write to it. By default the agent reads `/var/log/messages` and `/var/log/syslog`. Most distros log `sshd` and `sudo` to `/var/log/secure` or `/var/log/auth.log`. Add that file to its config.
+- The Ops Agent needs a TCP receiver of type `syslog` that a logging pipeline uses. Give it a `listen_port`, or the role skips it, and set its `listen_host` to `127.0.0.1`, or other hosts can write to it. By default the agent reads `/var/log/messages` and `/var/log/syslog`. Most distros log `sshd` and `sudo` to `/var/log/secure` or `/var/log/auth.log`. Add that file to its config.
 
 A copy goes as plain TCP whatever the receiver's transport. On AWS it crosses the VPC unencrypted. Leave the copy off where the audit stream has to be encrypted. The copy has 1 GB queues of its own. With a copy on, a full queue on either side drops new lines at once and the other side still gets them.
 

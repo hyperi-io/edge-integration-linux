@@ -4,14 +4,14 @@ Most failures name themselves: the role checks its inputs before it changes anyt
 
 | Message contains | Cause | Fix |
 |---|---|---|
-| `receiver address is not set` | Neither `hyperi_audit_receiver_address` nor `collector_address` is set and the host has no [cloud log service](transport.md#cloud-log-services) to send to. | Set `hyperi_audit_receiver_address` in the inventory, or pass `-e hyperi_audit_receiver_address=<host>`. On AWS set `hyperi_audit_cloudwatch_address`. |
+| `receiver address is not set` | Neither `hyperi_audit_receiver_address` nor `collector_address` is set and the host has no [cloud log service](transport.md#cloud-log-services) to send to. | Set `hyperi_audit_receiver_address` in the inventory, or pass `-e hyperi_audit_receiver_address=<host>`. Or set up a cloud log service as the message says. On AWS a line above it, `Found no CloudWatch Logs syslog endpoint`, names the lookup that failed. |
 | `hyperi_audit_cloud_copy is on` | The host has no cloud log service to copy to. | Set one up as the message says, or turn the copy off. |
-| `must be a host name or IP address` | The receiver address or `hyperi_audit_cloudwatch_address` holds a character other than letters, digits, `.`, `:` or `-`. | Give the variable the message names one host name or IP, with no port, scheme or list. |
+| `must be a host name or IP address` | The receiver address or `hyperi_audit_cloudwatch_address` isn't one host name or IP address. | Fix the variable the message names: no port, scheme or list. |
 | `here: set hyperi_audit_transport` | The cloud log service the role found doesn't take that transport. | Use one the message names, or set a receiver. |
 | `out of -e and the role's parameters` | The role found a cloud log service, and an extra variable or a role parameter holds another receiver or port. Both outrank what the role sets. | Remove it, or set `hyperi_audit_receiver_address` to a receiver. |
 | `hyperi_audit_cloud_copy must be true or false` | It has another value. | Use `true` or `false`. |
 | `must be one of` | A level, overlay, transport or TLS mode the role does not know. | Use a value from [configuration](configuration.md#role-variables). |
-| `must be a TCP port` | A port outside 1 to 65535, or not a number. | Fix `hyperi_audit_port_audit` or `hyperi_audit_port_syslog`. |
+| `must be a TCP port` | A port outside 1 to 65535, or not a number. | Fix the variable the message names. Where it names a cloud service's port, fix that agent's config. |
 | `relp-tls does not support tls_mode=server` | librelp negotiates mutual authentication for any authenticated mode. | Use `anon` or `mutual` with `relp-tls`. |
 | `has no RELP module` | Amazon Linux 2023 and later don't package one. | Set `hyperi_audit_transport` to `tcp` or `syslog-tls`. |
 | `hyperi_audit_tls_ca_file must be set` | `server` and `mutual` check the receiver against a CA. | Point it at the CA file on the endpoint. |
@@ -56,4 +56,4 @@ When records are not arriving, walk the path from the host outward, as root on t
 6. The receiver port answers from the host: `timeout 5 bash -c '</dev/tcp/<receiver>/12201' && echo open`. If not, check firewalls on the path, and on SELinux hosts `semanage port -l | grep 12201`.
 7. With a TLS transport, rsyslog's log names any handshake failure. `No supported cipher suites have been found` under `anon` means the host's crypto policy turns off anonymous ciphers: use `server` or `mutual` ([transport](transport.md)).
 
-If all seven pass, rsyslog has what it needs to send. Run `logger hyperi-test` and look for that line at the receiver on the syslog port. With a [cloud log service](transport.md#cloud-log-services) as the receiver, test the target and port in `99-hyperi-rsyslog.conf` in step 6 instead. The role sends an Azure or Google agent no syslog line, so look for an audit record there. If it does not arrive, `journalctl -u rsyslog` names a suspended action or a failed connection.
+If all seven pass, rsyslog has what it needs to send. Run `logger hyperi-test` and look for that line at the receiver on the syslog port. With a [cloud log service](transport.md#cloud-log-services) as the receiver, test the target and port in `99-hyperi-rsyslog.conf` in step 6 instead. The role sends an Azure or Google agent no syslog line, so look for an audit record there. If it doesn't arrive, `journalctl -u rsyslog` names a suspended action or a failed connection.

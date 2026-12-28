@@ -40,7 +40,7 @@ The harness doesn't cover these, and a passing run says nothing about them:
 - auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote. `test_deploy.py` starts it with that file on Ubuntu alone.
 - No container enforces SELinux. The policy module is built and loaded on Rocky 9, Amazon Linux 2027 and Leap 16.1, and nothing here shows rsyslog reads the audit log under it.
 - `anon` and `relp-tls` stop at config validity, and no test runs `mutual`. `syslog-tls` in `server` mode is delivered. `rsyslogd -N1` fails a test on an error, and its warnings pass.
-- Only the distros in the `test_transports.py` row and the one `test_cloud.py` runs on get a TLS or RELP module. On the others a wrong module name would pass.
+- Only the distros in the `test_transports.py` row and `test_cloud.py`'s current one get a TLS or RELP module. On the others a wrong module name would pass.
 - On EL journald takes local logs. One test runs it, on Rocky 9, and the other tag checks there go through a socket the test adds. No line is sent over `::1`.
 
 `matrix.yml` lists each distro. `family` (`el`, `deb` or `suse`) picks the bake Dockerfile in `images/`. `eol` marks the best-effort bucket, which converges with the pinned Ansible from [deploying to legacy targets](../docs/deploying-to-legacy-targets.md). `optional` puts a release in the same job with the current Ansible, and `legacy` gives a supported one the pinned Ansible. `python` points Ansible at another interpreter. Set `HYPERCI_DOCKERHUB_MIRROR` to pull Docker Hub images through a mirror.
@@ -71,7 +71,7 @@ With the TLS check on, the deploy has to run the check and leave an hourly timer
 
 | Job | Runs |
 |---|---|
-| `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, every test file that starts no container, the hash of each file in `shared/`, and a load of the release tools (`.github/release/check.mjs`) |
+| `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, every test file that starts no container, the hash of each file `shared/pin.json` lists, a check that `scripts/regenerate-shared.sh` changes nothing, and a load of the release tools (`.github/release/check.mjs`) |
 | `kernel` | `test_kernel.py` then `test_deploy.py` on GitHub-hosted Ubuntu runners (disposable VMs) |
 | `harness (forwarding)`, `(host)`, `(compliance)`, `(transports)`, `(profiles)`, `(cloud)` | `./run.sh -m 'not eol'` on that one file |
 | `harness (current)` | That every `harness` job above passed, required |

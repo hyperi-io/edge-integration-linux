@@ -2,15 +2,15 @@
 
 Read this before you deploy to hosts you care about. The role runs as root, changes how the host audits, and by default sends what it collects in cleartext.
 
-The default transport is plain TCP, to ports 12201 and 12205 on your own receiver. Audit records hold the commands people ran, the files they touched and every privilege change, so anyone on the path can read them and anyone in the path can alter them. On any link you do not control, set `hyperi_audit_transport: syslog-tls` with `hyperi_audit_tls_mode: server` or `mutual` ([transport](transport.md)). `anon` encrypts but authenticates nobody, so it stops a passive listener and not an active one.
+The default transport is plain TCP, to ports 12201 and 12205 on your own receiver. Audit records hold the commands people ran, the files they touched and every privilege change, so anyone on the path can read them and anyone in the path can alter them. On any link you do not control, set `hyperi_audit_transport: syslog-tls` with `hyperi_audit_tls_mode: server` or `mutual` ([transport](transport.md)). `anon` encrypts but authenticates nobody, so it stops a passive listener and not an active one. A [cloud copy](transport.md#cloud-log-services) is plain TCP whatever the transport.
 
-The endpoint opens no listening port, the TLS check included. It connects out to the receiver, and on SELinux hosts the role labels the receiver ports `syslogd_port_t` so rsyslog may do that.
+The endpoint opens no listening port, the TLS check included. It connects out to the receiver and any cloud copy, and on SELinux hosts the role labels their ports `syslogd_port_t` so rsyslog may do that.
 
 ## Forged log lines
 
 Any local user picks the tag and text of what they log. A line in the syslog stream proves nothing about who sent it.
 
-A local user can also connect to the receiver and send any line (audit records included). To stop those connections use `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual`, have every listener on the receiver reject a client without a certificate, and keep ordinary users from reading the key. Keep the audit and syslog ports different too. Where the receiver has one port, as CloudWatch Logs does, a relayed line or one sent straight there can pass as an audit record.
+A local user can also connect to the receiver and send any line (audit records included). To stop those connections use `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual`, have every listener on the receiver reject a client without a certificate, and keep ordinary users from reading the key. Keep the audit and syslog ports different too. Where both go to one port, as on CloudWatch Logs, a relayed line or one sent straight there can pass as an audit record.
 
 The audit stream goes out under the tag `hyperi-auditd` and the [TLS check's records](tls-compliance.md) under `hyperi-tls`. The role's forwarder doesn't send any other line logged on the host under a tag that starts with either (upper or lower case), whether the TLS check is on or not. It counts a line as local when it came through the log socket or the journal, or from a loopback address. The host's own log files still get the line. A line with no program name (its tag is empty or starts with a character such as `[`) stays too where its text starts with one of them. So does one that gives a tag such as `hyperi-auditd:` as its host name.
 

@@ -21,7 +21,7 @@ The role checks its inputs before it touches the host, so a bad value fails the 
 | `hyperi_audit_tls_ca_file` | empty | absolute path on the endpoint | CA that signed the receiver's certificate. Required for `server` and `mutual`. |
 | `hyperi_audit_tls_client_cert` | empty | absolute path on the endpoint | The endpoint's certificate. Required for `mutual`. |
 | `hyperi_audit_tls_client_key` | empty | absolute path on the endpoint | The endpoint's private key. Required for `mutual`. |
-| `hyperi_audit_tls_permitted_peer` | empty | a certificate name, no spaces or quotes | The name the receiver's certificate must carry under `server` and `mutual`. Empty means the receiver address. Required when the receiver address is an IP. |
+| `hyperi_audit_tls_permitted_peer` | empty | a certificate name, no spaces or quotes | The name the receiver's certificate must carry under `server` and `mutual`. Empty means the receiver address, or the service's name for a CloudWatch Logs `vpce-` name. Required when the receiver address is an IP. |
 | `hyperi_audit_attack_labels` | `false` | `true`, `false` | `true` starts an audit key with its MITRE ATT&CK technique id, where one maps ([ATT&CK labels](#attck-labels)). |
 | `hyperi_audit_port_audit` | `12201` | 1 to 65535 | Your receiver's port for the audit stream. A [cloud log service](transport.md#cloud-log-services) has its own. |
 | `hyperi_audit_port_syslog` | `12205` | 1 to 65535 | Your receiver's port for the syslog stream. |
