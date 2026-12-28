@@ -45,6 +45,9 @@ jobs:
       # shared-files.yml compares the pin with hyperi-agent too, but a merge doesn't wait for it.
       - name: Files copied from hyperi-agent match their pin
         run: uv run shared/scripts/shared_files.py check shared/pin.json
+      # The weekly job runs it on main alone.
+      - name: The script that writes rules/ again changes nothing
+        run: scripts/regenerate-shared.sh && git diff --exit-code
       - name: shellcheck
         run: test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh
       - name: hadolint
