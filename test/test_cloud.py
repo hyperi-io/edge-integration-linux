@@ -92,6 +92,10 @@ def test_an_agent_gets_the_audit_stream_where_no_receiver_is_set(
 ) -> None:
     distro, name = representative
     _agent(name, path)
+    tls = NOT_SET | {"hyperi_audit_transport": "syslog-tls"}
+    stopped = harness.converge(distro, extra_vars=tls, check=False)
+    assert "takes tcp here" in " ".join(stopped.stdout.split())
+    harness.converge(distro, extra_vars=NOT_SET, dry_run=True)
     said = harness.converge(distro, extra_vars=NOT_SET).stdout
     assert "audit -> 127.0.0.1:28330" in said
     assert "syslog ->" not in said
@@ -157,6 +161,7 @@ def test_cloudwatch_gets_both_streams(
     distro, name = representative
     _aws(name, answer)
     ca = {"hyperi_audit_tls_ca_file": harness.install_receiver_ca(name)}
+    harness.converge(distro, extra_vars=_ON_AWS | ca | extra_vars, dry_run=True)
     harness.converge(distro, extra_vars=_ON_AWS | ca | extra_vars)
     assert _targets(name) == [(ENDPOINT, port)] * 2
     if port == "6514":
@@ -192,7 +197,12 @@ case "$*" in *"{asked}"*) echo '{answer}' ;; *) exit 1 ;; esac""",
         (None, _ON_AWS, "Could not look up the CloudWatch Logs syslog endpoint"),
         ("[]", _ON_AWS, "set hyperi_audit_cloudwatch_address"),
         (f'["{ENDPOINT}", "x"]', _ON_AWS, "set hyperi_audit_cloudwatch_address"),
-        (f'["{ENDPOINT}"]', _ON_AWS | {"hyperi_audit_transport": "relp"}, "no RELP"),
+        (
+            f'["{ENDPOINT}"]',
+            _ON_AWS | {"hyperi_audit_transport": "relp"},
+            "CloudWatch Logs takes tcp or syslog-tls here",
+        ),
+        (f'["{ENDPOINT}"]', _ON_AWS | {"hyperi_audit_port_audit": 12201}, "out of -e"),
         (None, NOT_SET, "receiver address is not set"),
         (None, {"hyperi_audit_cloud_copy": True}, "hyperi_audit_cloud_copy is on and"),
         (None, {"hyperi_audit_cloud_copy": "x"}, "must be true or false"),
@@ -202,7 +212,17 @@ case "$*" in *"{asked}"*) echo '{answer}' ;; *) exit 1 ;; esac""",
             "hyperi_audit_receiver_address must be a host name",
         ),
     ],
-    ids=["no-aws", "none", "two", "relp", "no-cloud", "copy", "switch", "quote"],
+    ids=[
+        "no-aws",
+        "none",
+        "two",
+        "relp",
+        "port",
+        "no-cloud",
+        "copy",
+        "switch",
+        "quote",
+    ],
 )
 def test_a_run_with_nowhere_to_send_stops(
     answer: str | None,

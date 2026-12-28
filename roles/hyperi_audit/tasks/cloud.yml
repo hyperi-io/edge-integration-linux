@@ -9,6 +9,7 @@
   register: hyperi_audit_azure
   changed_when: false
   failed_when: false
+  check_mode: false
 
 - name: Read the Google Cloud Ops Agent's config
   ansible.builtin.command:
@@ -16,6 +17,7 @@
   register: hyperi_audit_google
   changed_when: false
   failed_when: false
+  check_mode: false
 
 - name: Send to the agent this host runs
   ansible.builtin.set_fact:
@@ -53,7 +55,9 @@
           X-aws-ec2-metadata-token-ttl-seconds: "60"
         return_content: true
         timeout: 5
+        use_proxy: false
       register: hyperi_audit_metadata_token
+      check_mode: false
       no_log: true
 
     - name: Read this host's network interface and region
@@ -63,8 +67,10 @@
           X-aws-ec2-metadata-token: "{{ hyperi_audit_metadata_token.content }}"
         return_content: true
         timeout: 5
+        use_proxy: false
       loop: [mac, placement/region]
       register: hyperi_audit_metadata
+      check_mode: false
       no_log: true
 
     - name: Read the id of this host's VPC
@@ -74,7 +80,9 @@
           X-aws-ec2-metadata-token: "{{ hyperi_audit_metadata_token.content }}"
         return_content: true
         timeout: 5
+        use_proxy: false
       register: hyperi_audit_vpc
+      check_mode: false
       no_log: true
 
     - name: Ask EC2 for the endpoint
@@ -97,6 +105,7 @@
         AWS_PAGER: ""
       register: hyperi_audit_endpoints
       changed_when: false
+      check_mode: false
       vars:
         hyperi_audit_region: "{{ hyperi_audit_metadata.results[1].content }}"
 
@@ -131,22 +140,32 @@
     quiet: true
   when: hyperi_audit_receiver_address | length > 0
 
-- name: Reject RELP to CloudWatch Logs
+- name: Reject a transport the cloud log service doesn't take
   ansible.builtin.assert:
     that:
-      - hyperi_audit_transport not in ['relp', 'relp-tls']
-    fail_msg: "CloudWatch Logs takes no RELP: set hyperi_audit_transport to tcp or syslog-tls"
+      - hyperi_audit_transport in hyperi_audit_takes
+    fail_msg: "{{ hyperi_audit_cloud.name }} takes {{ hyperi_audit_takes | join(' or ') }} here: set hyperi_audit_transport to match"
     quiet: true
-  when: hyperi_audit_receiver_address | length == 0 and hyperi_audit_cloud.syslog | default(false) | bool
+  when: hyperi_audit_receiver_address | length == 0 and hyperi_audit_cloud | length > 0
+  vars:
+    hyperi_audit_takes: "{{ ['tcp', 'syslog-tls'] if hyperi_audit_cloud.syslog | bool else ['tcp'] }}"
 
-# An agent on this host takes plain TCP alone. What stays in hyperi_audit_cloud after
-# this is the copy.
+# What stays in hyperi_audit_cloud after this is the copy.
 - name: Use the cloud log service as the receiver where none is set
   ansible.builtin.set_fact:
     hyperi_audit_receiver_address: "{{ hyperi_audit_cloud.address }}"
     hyperi_audit_port_audit: "{{ hyperi_audit_cloud.port }}"
     hyperi_audit_port_syslog: "{{ hyperi_audit_cloud.port }}"
-    hyperi_audit_transport: "{{ hyperi_audit_transport if hyperi_audit_cloud.syslog | bool else 'tcp' }}"
     hyperi_audit_send_syslog: "{{ hyperi_audit_cloud.syslog | bool }}"
+    hyperi_audit_cloud_port: "{{ hyperi_audit_cloud.port }}"
     hyperi_audit_cloud: {}
   when: hyperi_audit_receiver_address | length == 0 and hyperi_audit_cloud | length > 0
+
+- name: Stop where an extra variable holds another port
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_port_audit | string == hyperi_audit_cloud_port | string
+      - hyperi_audit_port_syslog | string == hyperi_audit_cloud_port | string
+    fail_msg: "the cloud log service listens on port {{ hyperi_audit_cloud_port }}: take hyperi_audit_port_audit and hyperi_audit_port_syslog out of -e"
+    quiet: true
+  when: hyperi_audit_cloud_port is defined

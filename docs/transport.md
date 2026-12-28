@@ -33,7 +33,7 @@ With no receiver set, the role sends to the cloud provider's log service where i
 | Azure | `/etc/rsyslog.d/10-azuremonitoragent-omfwd.conf`, which the Azure Monitor Agent writes once a [data collection rule](https://learn.microsoft.com/en-us/azure/azure-monitor/vm/data-collection-syslog) has syslog | The audit stream. Select facility `local0` in the rule |
 | Google Cloud | A TCP receiver of type `syslog` in the [Ops Agent's config](https://docs.cloud.google.com/logging/docs/agent/ops-agent/configuration) | The audit stream |
 
-[TLS compliance](tls-compliance.md) records go wherever the audit stream goes. Azure's and Google's agents collect the host's other syslog themselves. The role talks to them on loopback.
+[TLS compliance](tls-compliance.md) records go wherever the audit stream goes. Azure's and Google's agents collect the host's other syslog themselves. The role talks to them on loopback and stops unless `hyperi_audit_transport` is `tcp`.
 
 An AWS endpoint's DNS name has a random id in it, so the role asks EC2 for it. That needs the `aws` command on the host and an instance role allowed to call `ec2:DescribeVpcEndpoints`. Without either, or where the VPC has more than one such endpoint, set `hyperi_audit_cloudwatch_address` to its DNS name. CloudTrail takes no syslog.
 
