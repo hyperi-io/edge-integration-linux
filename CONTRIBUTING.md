@@ -52,6 +52,7 @@ test/.venv/bin/ansible-lint
 (cd test && .venv/bin/ruff check . ../roles/hyperi_audit)
 (cd test && .venv/bin/ty check . ../roles/hyperi_audit)
 (cd test && uv run --locked --group lint pytest test_reference.py test_filters.py test_tls_judge.py test_tls_check.py)
+uv run shared/scripts/shared_files.py check shared/pin.json
 test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh
 test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile
 test/.venv/bin/actionlint
@@ -75,7 +76,7 @@ CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on y
 
 | Don't | Do | Why |
 |---|---|---|
-| Rename, remove or add a key on an existing rule | Leave its keys alone, even when MITRE moves an id | Keys are the output contract. Searches, alerts and SigmaHQ rules match them literally, and a second key turns both into one hex string. |
+| Rename, remove or add a key on an existing rule | Leave its keys alone. An ATT&CK id changes in hyperi-agent's list | Keys are the output contract. Searches, alerts and SigmaHQ rules match them literally, and a second key turns both into one hex string. |
 | Put a `never` rule below the `always` rule it should silence | Put it above | The first matching rule in load order decides, file watches included. |
 | Move the execution rules below the excludes | Keep them at the top | An exclude above them hides a root exec. |
 | Scope a session exclude with `auid>=1000` alone | Add `auid!=unset` | Unset is 4294967295, which is over 1000, so the exclude would match every daemon. |
