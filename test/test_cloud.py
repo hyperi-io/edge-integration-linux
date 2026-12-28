@@ -16,7 +16,8 @@ GOOGLE = "/etc/google-cloud-ops-agent/config.yaml"
 ENDPOINT = "vpce-0abc.syslog-logs.eu-west-1.vpce.amazonaws.com"
 SERVICE = "syslog-logs.eu-west-1.amazonaws.com"
 NOT_SET = {"collector_address": ""}
-_LEGACY = [d for d in harness.DISTROS if d["id"] == "rocky-8"]
+# The first runs under the pinned Ansible, the second has the OpenSSL driver alone.
+_OTHERS = [d for d in harness.DISTROS if d["id"] in ("rocky-8", "amazonlinux-2023")]
 _ON_AWS = NOT_SET | {
     "hyperi_audit_on_aws": True,
     "hyperi_audit_metadata_url": "http://127.0.0.1:8169/latest",
@@ -172,8 +173,8 @@ def test_a_copy_to_cloudwatch_is_plain_tcp_beside_a_tls_receiver(
     harness.assert_rsyslog_config_valid(name)
 
 
-@pytest.mark.parametrize("distro", _LEGACY, ids=lambda d: d["id"])
-def test_the_pinned_ansible_finds_each_service(distro: Mapping, network: str) -> None:
+@pytest.mark.parametrize("distro", _OTHERS, ids=lambda d: d["id"])
+def test_another_distro_finds_each_service(distro: Mapping, network: str) -> None:
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
@@ -184,6 +185,10 @@ def test_the_pinned_ansible_finds_each_service(distro: Mapping, network: str) ->
         _agent(name, GOOGLE)
         harness.converge(distro, extra_vars=NOT_SET)
         assert _targets(name) == [("127.0.0.1", "28330")]
+        copy = {"hyperi_audit_cloud_copy": True, "hyperi_audit_transport": "syslog-tls"}
+        harness.converge(distro, extra_vars=copy)
+        assert _targets(name)[-1] == ("127.0.0.1", "28330")
+        harness.assert_rsyslog_config_valid(name)
     finally:
         harness.teardown_uut(distro)
 

@@ -31,7 +31,7 @@
     - hyperi_audit_azure_ports | length + hyperi_audit_google_ports | length > 0
   vars:
     hyperi_audit_azure_ports: "{{ hyperi_audit_azure.stdout_lines | default([]) }}"
-    hyperi_audit_google_ports: "{{ hyperi_audit_google.stdout | default('', true) | from_yaml | hyperi_audit_ops_agent_ports }}"
+    hyperi_audit_google_ports: "{{ hyperi_audit_google.stdout | default('', true) | hyperi_audit_ops_agent_ports }}"
 
 # CloudWatch Logs takes syslog on an interface endpoint in the site's own VPC. The name
 # below exists only in a VPC that has one with private DNS on.

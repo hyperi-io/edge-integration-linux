@@ -313,18 +313,29 @@ def test_only_a_syslog_receiver_on_loopback_gives_a_port(
     pipelines = {"empty": None, "ours": {"receivers": ["null", "in"]}}
     receivers = {"null": None, "in": receiver}
     logging = {"receivers": receivers, "service": {"pipelines": pipelines}}
-    assert filters.ops_agent_ports({"logging": logging}) == ports
+    assert filters.ops_agent_ports(yaml.safe_dump({"logging": logging})) == ports
 
 
 @pytest.mark.parametrize(
     "config",
     [
-        None,
-        {"logging": None},
-        {"logging": {"receivers": {"in": _receiver()}}},
-        {"logging": {"receivers": None, "service": {"pipelines": None}}},
+        "",
+        "logging:",
+        "logging: {receivers: {in: {type: syslog, listen_port: 5140}}}",
+        "logging: {receivers: , service: {pipelines: }}",
+        "logging: [",
+        "[logging]",
+        "logging: {receivers: [in], service: {pipelines: {ours: {receivers: 1}}}}",
     ],
-    ids=["empty", "no-logging", "no-pipeline", "nulls"],
+    ids=[
+        "empty",
+        "no-logging",
+        "no-pipeline",
+        "nulls",
+        "not-yaml",
+        "a-list",
+        "wrong-types",
+    ],
 )
-def test_a_config_with_no_receiver_in_use_gives_no_port(config: dict | None) -> None:
+def test_a_config_with_no_receiver_in_use_gives_no_port(config: str) -> None:
     assert filters.ops_agent_ports(config) == []
