@@ -98,7 +98,7 @@ hyperi_audit_metadata_url: http://169.254.169.254/latest
 hyperi_audit_cloud_help: >-
   On AWS set hyperi_audit_cloudwatch_address to the DNS name of the CloudWatch Logs syslog
   endpoint. On Azure add syslog to the Azure Monitor Agent's data collection rule. On
-  Google Cloud add a syslog receiver to the Ops Agent's config.
+  Google Cloud add a syslog receiver on 127.0.0.1 to the Ops Agent's config.
 
 # Amazon Linux 2023 and later have no rsyslog-gnutls.
 hyperi_audit_tls_driver: >-

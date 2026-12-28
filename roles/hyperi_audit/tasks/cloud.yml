@@ -5,7 +5,7 @@
 
 - name: Read the port the Azure Monitor Agent takes syslog on
   ansible.builtin.command:
-    argv: [sed, -nE, 's/.*[Pp]ort="([0-9]+)".*/\1/p', /etc/rsyslog.d/10-azuremonitoragent-omfwd.conf]
+    argv: [sed, -nE, '/^\s*#/!s/.*[Pp]ort="([0-9]+)".*/\1/p', /etc/rsyslog.d/10-azuremonitoragent-omfwd.conf]
   register: hyperi_audit_azure
   changed_when: false
   failed_when: false
@@ -143,6 +143,6 @@
     fail_msg: >-
       This host sends to {{ hyperi_audit_cloud_receiver.name }} at {{ hyperi_audit_cloud_receiver.address }}
       port {{ hyperi_audit_cloud_receiver.port }}. Take hyperi_audit_receiver_address,
-      hyperi_audit_port_audit and hyperi_audit_port_syslog out of -e
+      hyperi_audit_port_audit and hyperi_audit_port_syslog out of -e and the role's parameters
     quiet: true
   when: hyperi_audit_cloud_receiver is defined

@@ -12,7 +12,7 @@ _KEY = re.compile(r"(\s-k |\s-F key=)(\S+)")
 # Copied from hyperi-agent, which decides the technique for each key.
 _LABELS = Path(__file__).resolve().parents[3] / "shared/rules/labels/linux.json"
 # A listener on one of these takes a connection to 127.0.0.1.
-_LOOPBACK_HOSTS = ("0.0.0.0", "127.0.0.1", "localhost", "::")
+_LOOPBACK_HOSTS = (None, "0.0.0.0", "127.0.0.1", "localhost", "::")  # noqa: S104 - compared, never bound
 
 
 def _rejoin(lines: Sequence[str], text: str) -> str:
@@ -237,7 +237,7 @@ def ops_agent_ports(config: Mapping | None) -> list[int]:
         receiver = settings or {}
         takes_syslog = name in used and receiver.get("type") == "syslog"
         tcp = receiver.get("transport_protocol", "tcp") == "tcp"
-        loopback = receiver.get("listen_host", "0.0.0.0") in _LOOPBACK_HOSTS
+        loopback = receiver.get("listen_host") in _LOOPBACK_HOSTS
         port = str(receiver.get("listen_port", ""))
         if takes_syslog and tcp and loopback and port.isdecimal():
             ports.append(int(port))

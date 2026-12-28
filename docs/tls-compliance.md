@@ -77,7 +77,7 @@ The distro's daily logrotate run moves the records file aside at 1 MiB and keeps
 
 ## Trusting the records
 
-Any local user can write a syslog line under any tag. The forwarder doesn't send a line logged on the host under the tag `hyperi-tls`, so a line of the host's own that arrives under that tag came from the records file. [Forged log lines](security-considerations.md#forged-log-lines) says how the forwarder tells a local line, what a relay passes on and which rsyslog setting it rests on. Accept these records only from hosts you turned the check on for.
+Any local user can write a syslog line under any tag. The forwarder doesn't send a line logged on the host under the tag `hyperi-tls`, so a line of the host's own that arrives under that tag came from the records file. That doesn't hold in Azure's or Google's log service, whose agent reads the host's syslog itself. [Forged log lines](security-considerations.md#forged-log-lines) says how the forwarder tells a local line, what a relay passes on and which rsyslog setting it rests on. Accept these records only from hosts you turned the check on for.
 
 A local user can also open their own connection to the receiver and send any line they like. `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual` closes that where every listener on the receiver rejects a client without a certificate and ordinary users can't read the key ([transport](transport.md)). A root user on the host can still write what they like. Audit rules on `/usr/lib/hyperi-tls`, `/etc/hyperi-tls`, `/var/lib/hyperi-tls` and `/var/log/hyperi-tls` record a change to the check's own files, and not a line sent straight to the receiver. In the last two they skip what the check's own runs write.
 

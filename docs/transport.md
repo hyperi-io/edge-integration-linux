@@ -31,9 +31,9 @@ With no receiver set, the role sends to the cloud provider's log service where i
 |---|---|---|
 | AWS | A CloudWatch Logs syslog endpoint in the host's VPC ([setting one up](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_Syslog_Setup.html)) | Both streams, to port 1514, or 6514 with `syslog-tls` |
 | Azure | `/etc/rsyslog.d/10-azuremonitoragent-omfwd.conf`, which the Azure Monitor Agent writes once a [data collection rule](https://learn.microsoft.com/en-us/azure/azure-monitor/vm/data-collection-syslog) has syslog | The audit stream. Select facility `local0` in the rule with a minimum level of Notice or below. Azure [removes semicolons](https://learn.microsoft.com/en-us/azure/azure-monitor/vm/data-collection-syslog#semicolons-get-removed-from-syslog-messages) from each message |
-| Google Cloud | A TCP receiver of type `syslog` that a logging pipeline uses, in the [Ops Agent's config](https://docs.cloud.google.com/logging/docs/agent/ops-agent/configuration) | The audit stream |
+| Google Cloud | A TCP receiver of type `syslog` that a logging pipeline uses (set its `listen_host` to `127.0.0.1`, or other hosts can write to it), in the [Ops Agent's config](https://docs.cloud.google.com/logging/docs/agent/ops-agent/configuration) | The audit stream |
 
-[TLS compliance](tls-compliance.md) records go wherever the audit stream goes. Azure's and Google's agents collect the host's other syslog themselves. The role talks to them on loopback as plain TCP. With no receiver set it stops unless `hyperi_audit_transport` is `tcp`.
+[TLS compliance](tls-compliance.md) records go wherever the audit stream goes. Azure's and Google's agents collect the host's other syslog themselves. Google's reads `/var/log/messages` and `/var/log/syslog` by default, and most distros log `sshd` and `sudo` to `/var/log/secure` or `/var/log/auth.log`, so add that file to its config. The role talks to them on loopback as plain TCP. With no receiver set it stops unless `hyperi_audit_transport` is `tcp`.
 
 On AWS the role looks up `syslog-logs.<region>.amazonaws.com`, which resolves only in a VPC whose endpoint has private DNS on. For an endpoint without it, or one in another VPC, set `hyperi_audit_cloudwatch_address` to the endpoint's own DNS name. CloudTrail takes no syslog.
 

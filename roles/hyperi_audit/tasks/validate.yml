@@ -146,9 +146,9 @@
     quiet: true
   loop: >-
     {{ {'hyperi_audit_port_audit': hyperi_audit_port_audit,
-        'hyperi_audit_port_syslog': hyperi_audit_port_syslog,
-        'the port of ' ~ hyperi_audit_cloud.name | default('no cloud log service'):
-          hyperi_audit_cloud.port | default(hyperi_audit_port_audit)} | dict2items }}
+        'hyperi_audit_port_syslog': hyperi_audit_port_syslog}
+       | combine({'the port of ' ~ hyperi_audit_cloud.name: hyperi_audit_cloud.port}
+                 if hyperi_audit_cloud | length > 0 else {}) | dict2items }}
   loop_control:
     label: "{{ item.key }}"
 

@@ -83,7 +83,7 @@ def _write(name: str, path: str, text: str) -> None:
 
 def _agent(name: str, path: str) -> None:
     text = {
-        AZURE: '*.* action(type="omfwd"\ntarget="127.0.0.1" Port="28330")',
+        AZURE: '# Port="1"\n*.* action(type="omfwd"\ntarget="127.0.0.1" Port="28330")',
         GOOGLE: """logging:
   receivers:
     files: {type: files, include_paths: [/var/log/x]}
