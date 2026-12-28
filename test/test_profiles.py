@@ -55,7 +55,7 @@ INVALID = [
     ({"hyperi_audit_level": "extreme"}, "hyperi_audit_level must be one of"),
     ({"hyperi_audit_level": ""}, "hyperi_audit_level must be one of"),
     (
-        {"hyperi_audit_attack_labels": "maybe"},
+        {"hyperi_audit_attack_labels": None},
         "hyperi_audit_attack_labels must be true or false",
     ),
     ({"hyperi_audit_compliance": "maybe"}, "hyperi_audit_compliance must be true"),
@@ -154,13 +154,14 @@ def test_attack_labels_are_off_until_a_site_turns_them_on(
     distro, name = representative
     for setting, key in (
         ({}, "root_tmp"),
-        ({"hyperi_audit_attack_labels": True}, "T1059_root_tmp"),
+        ({"hyperi_audit_attack_labels": True}, r"T\d{4}[\w.]*_root_tmp"),
         ({}, "root_tmp"),
     ):
         harness.converge(distro, extra_vars=setting)
         rules = harness.read_file(name, harness.RULES_PATH)
         found = set(re.findall(r"-k (\S*root_tmp)$", rules, re.MULTILINE))
-        assert found == {key}, setting
+        assert len(found) == 1, setting
+        assert re.fullmatch(key, found.pop()), setting
 
 
 @pytest.mark.parametrize(

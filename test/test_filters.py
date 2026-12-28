@@ -51,20 +51,32 @@ RULES = "\n".join(
         ("-k sniff", "-k T1040_T1049_sniff"),
         # SigmaHQ matches this one whole.
         ("-k curl -k susp_activity", "-k T1105_curl -k susp_activity"),
-        ("-k 32bit-abi", "-k 32bit-abi"),
+        ("-F key=root_tmp", "-F key=T1059_root_tmp"),
+        ("-F key=32bit-abi", "-F key=32bit-abi"),
         ("-k a_key_with_no_row", "-k a_key_with_no_row"),
     ],
 )
 def test_a_key_starts_with_its_techniques_with_labels_on(
-    keys: str, labelled: str
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, keys: str, labelled: str
 ) -> None:
+    rows = [
+        {"key": "root_tmp", "label": ["T1059"]},
+        {"key": "sniff", "label": ["T1040", "T1049"]},
+        {"key": "curl", "label": ["T1105"]},
+        {"key": "susp_activity", "label": ["T1105"], "literal": True},
+        {"key": "32bit-abi", "label": []},
+    ]
+    shared = {"rules": [row | {"source": "audit-key"} for row in rows]}
+    file = tmp_path / "linux.json"
+    file.write_text(json.dumps(shared), encoding="utf-8")
+    monkeypatch.setattr(filters, "_LABELS", file)
     text = f"# -w /x -k root_tmp\n-w /etc/x -p wa {keys}\n-e 2\n"
     named = f"# -w /x -k root_tmp\n-w /etc/x -p wa {labelled}\n-e 2\n"
     assert filters.label_keys(text, labels=False) == text
     assert filters.label_keys(text, labels=True) == named
 
 
-def test_every_key_that_logs_has_a_row_in_the_shared_list() -> None:
+def test_the_keys_that_log_are_the_ones_in_the_shared_list() -> None:
     template = _REPO / "roles/hyperi_audit/templates/hyperi-audit.rules.j2"
     lines = template.read_text(encoding="utf-8").splitlines()
     pattern = r"(?:-k |-F key=|wdir\([^,]+, '\w+', ')([\w.-]+)"
@@ -74,8 +86,16 @@ def test_every_key_that_logs_has_a_row_in_the_shared_list() -> None:
     assert len(keys) > 100
     shared = json.loads(filters._LABELS.read_text(encoding="utf-8"))["rules"]
     rows = {row["key"] for row in shared if row["source"] == "audit-key"}
+    # A renamed key leaves a row behind, and searches on it find nothing.
+    assert not sorted(rows - keys), "no rule has these keys"
     missing = sorted(keys - rows)
     assert not missing, "add each to hyperi-agent's rules/labels/linux.json"
+
+
+def test_the_shared_files_workflow_is_the_pinned_one() -> None:
+    name = "workflows/shared-files.yml"
+    pinned = _REPO / "shared/rules/workflow/shared-files.yml"
+    assert (_REPO / ".github" / name).read_bytes() == pinned.read_bytes()
 
 
 def test_rule_dirs_lists_each_needed_directory_once_in_order() -> None:

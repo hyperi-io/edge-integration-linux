@@ -1,8 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "The org preset, plus test/: config:recommended ignores test directories, and the Python and Ansible surfaces here live in test/.",
+  "description": "The org preset, plus test/: config:recommended ignores test directories, and the Python and Ansible surfaces here live in test/. The files copied from hyperi-agent move with shared/pin.json alone.",
   "extends": ["github>hyperi-io/renovate-config"],
-  "ignorePaths": ["**/node_modules/**"],
+  "ignorePaths": ["**/node_modules/**", "shared/**", ".github/workflows/shared-files.yml"],
   "packageRules": [
     {
       "description": "Group the harness Python lock (pep621 reads test/pyproject.toml and test/uv.lock).",

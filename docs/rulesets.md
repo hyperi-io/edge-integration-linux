@@ -101,7 +101,7 @@ Event volume matters more than the walk. Per-connection logging (`medium` and `h
 Most mistakes here leave the ruleset loading cleanly while a detection goes quiet, so the kernel test is the check that counts.
 
 1. Check every syscall name is in the x86_64 or aarch64 table (`ausyscall aarch64 --dump`). The role drops the names a host lacks before writing the file, because `auditctl` drops a whole rule over one unknown name. So `-S unlink -S unlinkat` covers x64 and arm64 in one line.
-2. Key it with a plain name for what it watches, such as `root_tmp`. The key needs a row in [shared/rules/labels/linux.json](../shared/rules/labels/linux.json) with its ATT&CK techniques, or an empty list where none fits. That file is hyperi-agent's, so add the row there first, and a test fails until it's here.
+2. Key it with a plain name for what it watches, such as `root_tmp`. The key needs a row in [shared/rules/labels/linux.json](../shared/rules/labels/linux.json) with its ATT&CK techniques, or an empty list where none fits. That file is hyperi-agent's, so add the row there first, then bring the new copy and the rule in together. A key with no row fails a test, and so does a row with no rule.
 3. Keep every existing key. Keys are the output contract: rename one and every search and alert on it goes blind. A second key hides both from a plain text search, because the kernel writes two keys as one hex string ([design notes](ruleset-design-notes.md#keys-order-and-scoping)).
 4. The exception is a new rule that a SigmaHQ rule matches by key. Put both keys on it (`-k connect4 -k network_connect_4`).
 5. Put a `never` rule above every `always` rule it is meant to silence.

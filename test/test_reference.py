@@ -64,7 +64,7 @@ def committed(profile: str, folder: str = "") -> str:
 
 def keys_of(rule: str) -> list[str]:
     """Return a rule's keys in order."""
-    return re.findall(r"-k (\S+)", rule)
+    return re.findall(r"(?:-k |-F key=)(\S+)", rule)
 
 
 def test_reference_files_are_current(tmp_path: Path) -> None:
@@ -130,6 +130,7 @@ def test_every_rule_is_keyed() -> None:
 @pytest.mark.parametrize("profile", PROFILES)
 def test_the_two_forms_differ_in_their_ids_alone(profile: str) -> None:
     plain, labelled = (rule_lines(committed(profile, f)) for f in ("", LABELLED))
+    assert plain != labelled
     assert not [rule for rule in plain if ATTACK_ID.search(rule)]
     assert [ATTACK_ID.sub("", rule) for rule in labelled] == plain
     for rule in labelled:

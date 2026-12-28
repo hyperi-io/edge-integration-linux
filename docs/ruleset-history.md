@@ -11,7 +11,7 @@ Newest first. Before v4.0 each profile (LOW, MEDIUM, HIGH, INTERNET) was its own
 
 | Version | Date | Change |
 |---|---|---|
-| v4.1.1 | 2026-12-28 | `hyperi_audit_attack_labels` is off unless a site turns it on, where a host that had ids kept them. The ids come from the list hyperi-agent uses, so a rule with two techniques has one key with both ids. |
+| v4.1.1 | 2026-12-28 | `hyperi_audit_attack_labels` is off unless a site sets it. A host that kept its ids under v4.0.9 loses them. The ids come from the list hyperi-agent uses, so a rule with two techniques has one key with both ids. |
 | v4.0.9 | 2026-12-26 | Keys have no ATT&CK id unless `hyperi_audit_attack_labels` is on. A host that has ids keeps them. |
 | v4.0 | 2026-11-19 | One layered template replaces the four profile files: low is the base, medium adds to low, high adds to medium. INTERNET became the edge overlay, beside the webserver and container-host overlays. |
 | | | Directory watches that exist on the host are `-F dir= -F perm=` rules, a quarter of the per-syscall cost of `-w dir/`. `-S` lists are fitted to each host's syscall table, so the rules load on arm64 and on older audit releases. |

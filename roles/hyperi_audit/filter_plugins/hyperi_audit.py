@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 _SYSCALL = re.compile(r" -S (\S+)")
 _EXEC_PATH = re.compile(r"(-w |-F path=)(\S+)")
 _PATH_FIELD = re.compile(r"(?:^-w |-F (?:path|dir|exe)=)(\S+)")
-_KEY = re.compile(r"(\s-k )(\S+)")
+_KEY = re.compile(r"(\s-k |\s-F key=)(\S+)")
 # Copied from hyperi-agent, which decides the technique for each key.
 _LABELS = Path(__file__).resolve().parents[3] / "shared/rules/labels/linux.json"
 
