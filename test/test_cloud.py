@@ -135,7 +135,11 @@ def test_a_receiver_alone_sends_nothing_to_the_cloud(
     ("answer", "extra_vars", "port"),
     [
         (f'["{ENDPOINT}"]', {}, "1514"),
-        (f'["{ENDPOINT}"]', {"hyperi_audit_transport": "syslog-tls"}, "6514"),
+        (
+            f'["{ENDPOINT}"]',
+            {"hyperi_audit_transport": "syslog-tls", "hyperi_audit_tls_mode": "server"},
+            "6514",
+        ),
         ("[]", {"hyperi_audit_cloudwatch_address": ENDPOINT}, "1514"),
     ],
     ids=["looked-up", "tls", "named"],
@@ -148,8 +152,15 @@ def test_cloudwatch_gets_both_streams(
 ) -> None:
     distro, name = representative
     _aws(name, answer)
-    harness.converge(distro, extra_vars=_ON_AWS | extra_vars)
+    ca = {"hyperi_audit_tls_ca_file": harness.install_receiver_ca(name)}
+    harness.converge(distro, extra_vars=_ON_AWS | ca | extra_vars)
     assert _targets(name) == [(ENDPOINT, port)] * 2
+    if port == "6514":
+        # The real endpoint's certificate has this name and a wildcard, which the
+        # GnuTLS driver doesn't match.
+        forwarder = harness.read_file(name, harness.FORWARDER_PATH)
+        peers = re.findall(r'PermittedPeers="([^"]*)"', forwarder)
+        assert peers == ["syslog-logs.eu-west-1.amazonaws.com"] * 2
     harness.assert_rsyslog_config_valid(name)
 
 

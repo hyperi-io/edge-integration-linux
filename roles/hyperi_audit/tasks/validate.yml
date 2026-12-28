@@ -225,12 +225,15 @@
           when the receiver address is an IP: name the receiver certificate's subject
         quiet: true
 
+# A CloudWatch Logs endpoint's certificate has the service's name and a wildcard, and
+# rsyslog's GnuTLS driver doesn't match a wildcard in a certificate.
 - name: Name the receiver certificate the TLS check expects
   ansible.builtin.set_fact:
     hyperi_audit_tls_peer: >-
       {{ hyperi_audit_tls_permitted_peer
          if hyperi_audit_tls_permitted_peer | length > 0
-         else hyperi_audit_receiver_address }}
+         else hyperi_audit_receiver_address
+              | regex_replace('^vpce-.*[.](syslog-logs[.][^.]+)[.]vpce[.]', '\1.') }}
 
 - name: Log the deployment selection
   ansible.builtin.debug:

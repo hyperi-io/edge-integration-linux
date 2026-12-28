@@ -5,11 +5,11 @@ Both streams travel as plain TCP syslog unless you pick otherwise. RELP adds ack
 | `hyperi_audit_transport` | rsyslog action | Acknowledged | Encrypted | Package the role installs |
 |---|---|---|---|---|
 | `tcp` (default) | `omfwd` | no | no | none |
-| `syslog-tls` | `omfwd` with the `gtls` driver (`ossl` on Amazon Linux 2027) | no | yes | `rsyslog-gnutls` (`rsyslog-module-gtls` on SUSE, `rsyslog-openssl` on Amazon Linux 2027) |
+| `syslog-tls` | `omfwd` with the `gtls` driver (`ossl` on Amazon Linux 2023 and later) | no | yes | `rsyslog-gnutls` (`rsyslog-module-gtls` on SUSE, `rsyslog-openssl` on Amazon Linux 2023 and later) |
 | `relp` | `omrelp` | yes | no | `rsyslog-relp` (`rsyslog-module-relp` on SUSE) |
 | `relp-tls` | `omrelp` with `tls="on"` | yes | yes | `rsyslog-relp` (`rsyslog-module-relp` on SUSE) |
 
-Amazon Linux 2027 has no RELP module. The role stops there on `relp` or `relp-tls`. On SLES 15 the two modules come from SUSE's Server Applications module, so turn that on first.
+Amazon Linux 2023 and later have no RELP module. The role stops there on `relp` or `relp-tls`. On SLES 15 the two modules come from SUSE's Server Applications module, so turn that on first.
 
 Every transport gets the same disk-assisted queue per stream, so a receiver outage spools records to disk, up to 1 GB a stream. Past that cap rsyslog drops new records. TCP syslog can lose the records in flight when a connection breaks, and RELP resends anything the receiver did not acknowledge.
 
@@ -39,7 +39,9 @@ An AWS endpoint's DNS name has a random id in it, so the role asks EC2 for it. T
 
 A copy always goes as plain TCP, whatever transport the receiver uses. On AWS it crosses the VPC unencrypted, so leave the copy off where the audit stream has to be encrypted.
 
-The tests fake all three services. None of this has run against a real cloud account.
+For TLS to CloudWatch Logs set `hyperi_audit_tls_mode` to `server` and `hyperi_audit_tls_ca_file` to the distro's CA bundle. The role then expects the service's name, `syslog-logs.<region>.amazonaws.com`, because rsyslog's GnuTLS driver doesn't match the wildcard that covers the endpoint.
+
+Lines reached a real CloudWatch Logs endpoint from Amazon Linux 2023 with `tcp`, `syslog-tls` and a copy. The Azure and Google paths have run against stand-ins alone.
 
 ## TLS trust is set by `hyperi_audit_tls_mode`
 
@@ -53,7 +55,7 @@ The mode decides whether the endpoint checks the receiver's certificate, and whe
 
 `relp-tls` takes `anon` or `mutual`. librelp negotiates mutual authentication for any authenticated mode, so the role rejects `relp-tls` with `server`.
 
-Under `server` and `mutual` the endpoint accepts a receiver certificate only if the CA signed it and it carries the expected name. That name is `hyperi_audit_tls_permitted_peer`, or the receiver address when that is empty. A receiver addressed by IP needs `hyperi_audit_tls_permitted_peer` set, and the role fails the run without it.
+Under `server` and `mutual` the endpoint accepts a receiver certificate only if the CA signed it and it carries the expected name. That name is `hyperi_audit_tls_permitted_peer`, or the receiver address when that is empty (a [CloudWatch Logs endpoint](#the-cloud-providers-own-log-service) has its own). A receiver addressed by IP needs `hyperi_audit_tls_permitted_peer` set, and the role fails the run without it.
 
 `hyperi_audit_tls_permitted_peer` limits the endpoint's check of the receiver and nothing else. The receiver decides which endpoint certificates it accepts in its config.
 

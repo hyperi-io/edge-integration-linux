@@ -31,8 +31,9 @@ _CASES = [
 ]
 
 
-# Amazon Linux 2027 packages the OpenSSL driver alone, and no RELP module.
-_OSSL = [d for d in harness.DISTROS if d["id"] == "amazonlinux-2027"]
+# Amazon Linux 2023 and later package the OpenSSL driver alone, and no RELP module.
+_OSSL_IDS = ("amazonlinux-2023", "amazonlinux-2027")
+_OSSL = [d for d in harness.DISTROS if d["id"] in _OSSL_IDS]
 _OSSL_CASES = [
     (d, "syslog-tls", "6514", ['StreamDriver="ossl"'], ['"gtls"'], False) for d in _OSSL
 ]
@@ -99,7 +100,7 @@ def test_relp_stops_where_the_distro_has_no_module(
         ran = harness.converge(distro, extra_vars=relp, check=False)
         assert ran.returncode != 0
         said = " ".join(ran.stdout.split())
-        assert "Amazon 2027 has no RELP module" in said, said[-3000:]
+        assert f"Amazon {distro['id'][-4:]} has no RELP module" in said, said[-3000:]
         assert "TASK [hyperi_audit : Install" not in ran.stdout
     finally:
         harness.teardown_uut(distro)
@@ -109,7 +110,7 @@ def test_relp_stops_where_the_distro_has_no_module(
 _PEER_CASES = [(d, "", True) for d in _DISTROS + _OSSL if d["id"] != "ubuntu-24.04"] + [
     (d, "wrong.example", False)
     for d in _DISTROS + _OSSL
-    if d["id"] in ("debian-13", "amazonlinux-2027")
+    if d["id"] in ("debian-13", "amazonlinux-2023")
 ]
 
 
