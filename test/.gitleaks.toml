@@ -1,0 +1,12 @@
+[extend]
+useDefault = true
+
+# The hash of a copied file, which the rule takes for a key beside a name such as site-secret.json.
+# At the top level this would skip all of pin.json, so it's on the one rule.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+condition = "AND"
+paths = ['''(^|/)shared/pin\.json$''']
+regexTarget = "line"
+regexes = ['''"(attack|compliance|rules|scripts)/[\w./-]+": "[0-9a-f]{64}"''']
