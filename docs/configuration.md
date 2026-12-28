@@ -33,9 +33,9 @@ TLS file paths must be absolute with no quotes or whitespace, because they land 
 
 A key names what a rule watches for, such as `root_tmp` for a program root ran from `/tmp`. With `hyperi_audit_attack_labels: true` it starts with the MITRE ATT&CK technique id where one maps: `T1059_root_tmp`. A key with two techniques has both ids, as in `T1040_T1049_sniff`.
 
-- The ids come from [shared/rules/labels/linux.json](../shared/rules/labels/linux.json), the list hyperi-agent uses too. An id MITRE retires changes there, so a key's id can change with a release and the name after it doesn't.
+- The ids come from [shared/rules/labels/linux.json](../shared/rules/labels/linux.json), the list hyperi-agent uses too. An id MITRE retires changes there. So a key's id can change with a release but the name after it doesn't.
 - `network_connect_4` and `susp_activity` never get an id, because SigmaHQ's rules match them whole.
-- Turning labels on or off renames the keys, so change your saved searches with it. A host with locked rules loads the new keys at its next reboot, and until then the receiver gets both forms.
+- Turning labels on or off renames the keys. Change your saved searches with it. A host with locked rules sends the old keys until its next reboot. The receiver gets both forms until your last host has rebooted.
 
 ### Deprecated variables
 

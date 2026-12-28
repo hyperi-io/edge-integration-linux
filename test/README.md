@@ -29,7 +29,7 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 | `test_compliance.py` | On one current distro: the TLS check is off by default and a site's own `/etc/hyperi-tls` stays, `--check` reaches the end, a site profile installs and a wrong one fails the deploy (`--check` too) and leaves the one before. Turning the check or forwarding off removes it, and turning the check off also removes one that stopped part way. |
 | `test_tls_judge.py`, `test_tls_check.py` | The TLS judge and reader as plain functions, with no container. `.gitattributes` must not keep a file the role installs for them out of the release's tarball. |
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and each bad input in `INVALID` fails with the right message. A host that reports RHEL 6 or a rebuild of it stops the run in its first task, and one with rsyslog below 7 before any config is written. |
-| `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, how the rules are fitted to the host's system calls and programs, which rules a host can't hold, and each key's name. It also runs the command that looks for the host's own work directory, and the one that looks for `$LocalHostIPIF` set too late. A key that logs and has no row in `shared/rules/labels/linux.json` fails, and so does a row no rule uses. `.github/workflows/shared-files.yml` has to equal its pinned copy. |
+| `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, how the rules are fitted to the host's system calls and programs, which rules a host can't hold, and each key's name. It also runs the command that looks for the host's own work directory, and the one that looks for `$LocalHostIPIF` set too late. A key that logs needs a row in `shared/rules/labels/linux.json` and each audit key's row needs a rule. `.github/workflows/shared-files.yml` has to equal its pinned copy. |
 | `test_transports.py` | On Debian 13, Ubuntu 24.04, Rocky 9 and Leap 16.1: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. Amazon Linux 2027 does the same for `syslog-tls` with the OpenSSL driver, and stops the run on `relp`. `relp` is also delivered through the receiver's `imrelp` listener. |
 
 The harness doesn't cover these, and a passing run says nothing about them:
@@ -70,7 +70,7 @@ With the TLS check on, the deploy has to run the check and leave an hourly timer
 
 | Job | Runs |
 |---|---|
-| `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, every test file that starts no container, and a load of the release tools (`.github/release/check.mjs`) |
+| `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, every test file that starts no container, the hash of each file in `shared/`, and a load of the release tools (`.github/release/check.mjs`) |
 | `kernel` | `test_kernel.py` then `test_deploy.py` on GitHub-hosted Ubuntu runners (disposable VMs) |
 | `harness (forwarding)`, `(host)`, `(compliance)`, `(transports)`, `(profiles)` | `./run.sh -m 'not eol'` on that one file |
 | `harness (current)` | That every `harness` job above passed, required |

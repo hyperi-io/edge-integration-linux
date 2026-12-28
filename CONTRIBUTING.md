@@ -33,7 +33,7 @@ One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and
 | `roles/hyperi_audit/templates/99-hyperi-rsyslog.j2` | The forwarder. |
 | `roles/hyperi_audit/templates/rsyslog_read_audit_logs.te.j2` | The SELinux policy that lets rsyslog read the audit log. |
 | `roles/hyperi_audit/files/hyperi_tls/` | The TLS check that runs on the host: a reader and a judge, standard library alone, for python3 3.6 and later. |
-| `shared/` | Copied from hyperi-agent: the TLS profiles, schemas and cases all our reporters share, the ATT&CK techniques for each audit key, and the scripts that check them. `pin.json` has each file's hash, and `shared-files.yml` opens a pull request for a new release. Never edit a copy here. |
+| `shared/` | Files copied from hyperi-agent and never edited here. `compliance/` has the TLS profiles, schemas and cases. `rules/labels/` has the ATT&CK techniques for each audit key. `pin.json` has each file's hash. `shared-files.yml` opens a pull request for a new release. |
 | `environments/example` | The inventory template. |
 | `test/` | The Docker harness, the kernel tests and `render.yml` ([test/README.md](test/README.md)). |
 | `test/lab/` | Throwaway VMs with a kernel of their own, the syscall benchmark and the rule-order probes. |
