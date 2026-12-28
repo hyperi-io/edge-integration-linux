@@ -289,3 +289,42 @@ def _run_on(register: str, etc: Path) -> str:
         if t.get("register") == register
     )
     return harness.run([re.sub(r"^/etc\b", str(etc), arg) for arg in argv]).stdout
+
+
+def _receiver(**settings: object) -> dict[str, object]:
+    return {"type": "syslog", "listen_port": 5140} | settings
+
+
+@pytest.mark.parametrize(
+    ("receiver", "ports"),
+    [
+        (_receiver(), [5140]),
+        (_receiver(transport_protocol="tcp", listen_host="127.0.0.1"), [5140]),
+        (_receiver(transport_protocol="udp"), []),
+        (_receiver(listen_host="10.0.0.4"), []),
+        (_receiver(listen_port='5140" x="'), []),
+        ({"type": "tcp", "listen_port": 5170}, []),
+    ],
+    ids=["bare", "loopback", "udp", "other-address", "not-a-port", "not-syslog"],
+)
+def test_only_a_syslog_receiver_on_loopback_gives_a_port(
+    receiver: dict[str, object], ports: list[int]
+) -> None:
+    pipelines = {"empty": None, "ours": {"receivers": ["null", "in"]}}
+    receivers = {"null": None, "in": receiver}
+    logging = {"receivers": receivers, "service": {"pipelines": pipelines}}
+    assert filters.ops_agent_ports({"logging": logging}) == ports
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        None,
+        {"logging": None},
+        {"logging": {"receivers": {"in": _receiver()}}},
+        {"logging": {"receivers": None, "service": {"pipelines": None}}},
+    ],
+    ids=["empty", "no-logging", "no-pipeline", "nulls"],
+)
+def test_a_config_with_no_receiver_in_use_gives_no_port(config: dict | None) -> None:
+    assert filters.ops_agent_ports(config) == []

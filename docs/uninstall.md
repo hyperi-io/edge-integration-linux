@@ -51,7 +51,7 @@ Then remove the rest:
    systemctl restart auditd rsyslog
    ```
 
-7. Delete what the forwarder left in rsyslog's work directory: the queue files named `hyperi_audit*`, `hyperi_syslog*` and `hyperi_compliance*`, and the read positions in `audit.log` and `records.ndjson`. Those are the files `grep -lE 'audit.log|hyperi-tls' imfile-state:*` prints there. The directory is the one step 1 printed, or the one your rsyslog config sets. On SUSE look in `/` too.
+7. Delete what the forwarder left in rsyslog's work directory: the queue files named `hyperi_audit*`, `hyperi_syslog*`, `hyperi_compliance*` and `hyperi_cloud_*`, and the read positions in `audit.log` and `records.ndjson`. Those are the files `grep -lE 'audit.log|hyperi-tls' imfile-state:*` prints there. The directory is the one step 1 printed, or the one your rsyslog config sets. On SUSE look in `/` too.
 8. Check the host:
 
    ```sh

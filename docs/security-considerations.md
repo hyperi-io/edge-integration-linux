@@ -18,6 +18,8 @@ Lines a host relays from other addresses aren't checked, so their audit and TLS 
 
 A control character in a tag goes out as a space or as an escape such as `#012`, depending on the rsyslog version. On some versions a NUL ends the tag. rsyslog escapes a control character in the message as it arrives, unless the host's own config turns that off with `$EscapeControlCharactersOnReceive` or `parser.escapeControlCharactersOnReceive`. The role doesn't look for either. Leave both on, or a newline in a message can start a second line at the receiver.
 
+Azure's and Google's agents read the host's syslog themselves, so neither tag proves anything [there](transport.md#the-cloud-providers-own-log-service): a local user's line under `hyperi-auditd` arrives like any other. A local user can also take the agent's port while the agent is stopped, and read the audit records sent to it.
+
 ## The role adds rules, and its control lines govern the host
 
 The role writes `/etc/audit/rules.d/hyperi-audit.rules` and leaves the rest of `rules.d` alone, with one exception. It removes `-a task,never` from `audit.rules` on any distro, even if you added it, because no syscall rule fires while that is loaded. Reboot the host after that run. A deploy stops when another file has the line.

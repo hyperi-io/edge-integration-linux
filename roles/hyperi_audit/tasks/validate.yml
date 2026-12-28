@@ -69,19 +69,10 @@
 - name: Check the receiver address is a host name or IP address
   ansible.builtin.assert:
     that:
-      - item.value is match(hyperi_audit_hostname_re) or item.value is match(hyperi_audit_ipv6_re)
-    fail_msg: "{{ item.key }} must be a host name or IP address, with no port (got '{{ item.value }}')"
+      - hyperi_audit_receiver_address is match(hyperi_audit_hostname_re) or hyperi_audit_receiver_address is match(hyperi_audit_ipv6_re)
+    fail_msg: "hyperi_audit_receiver_address must be a host name or IP address, with no port (got '{{ hyperi_audit_receiver_address }}')"
     quiet: true
-  loop: >-
-    {{ {'hyperi_audit_receiver_address': hyperi_audit_receiver_address,
-        'hyperi_audit_cloudwatch_address': hyperi_audit_cloud.address | default('localhost')} | dict2items }}
-  loop_control:
-    label: "{{ item.key }}"
   when: hyperi_audit_forward | bool
-  vars:
-    # Host names and IPv4 have no colon, IPv6 has at least two, so host:port fails both.
-    hyperi_audit_hostname_re: '^(?=.{1,253}\Z)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?\Z'
-    hyperi_audit_ipv6_re: '^(?=.*:.*:)[0-9A-Fa-f:.]{2,45}\Z'
 
 - name: Check the per-user watch cap
   ansible.builtin.assert:
@@ -153,7 +144,11 @@
       - item.value | int <= 65535
     fail_msg: "{{ item.key }} must be a TCP port, 1-65535 (got '{{ item.value }}')"
     quiet: true
-  loop: "{{ {'hyperi_audit_port_audit': hyperi_audit_port_audit, 'hyperi_audit_port_syslog': hyperi_audit_port_syslog} | dict2items }}"
+  loop: >-
+    {{ {'hyperi_audit_port_audit': hyperi_audit_port_audit,
+        'hyperi_audit_port_syslog': hyperi_audit_port_syslog,
+        'the port of ' ~ hyperi_audit_cloud.name | default('no cloud log service'):
+          hyperi_audit_cloud.port | default(hyperi_audit_port_audit)} | dict2items }}
   loop_control:
     label: "{{ item.key }}"
 
@@ -233,7 +228,7 @@
       {{ hyperi_audit_tls_permitted_peer
          if hyperi_audit_tls_permitted_peer | length > 0
          else hyperi_audit_receiver_address
-              | regex_replace('^vpce-.*[.](syslog-logs[.][^.]+)[.]vpce[.]', '\1.') }}
+              | regex_replace('^vpce-.*[.](syslog-logs[.][^.]+)[.]vpce([.]amazonaws[.]com)$', '\1\2') }}
 
 - name: Log the deployment selection
   ansible.builtin.debug:
@@ -246,7 +241,8 @@
                    else 'off, as nothing would send its records' if hyperi_audit_compliance | bool else 'off' }}
   vars:
     hyperi_audit_sent_to: >-
-      {{ ['audit -> ' ~ hyperi_audit_receiver_address ~ ':' ~ hyperi_audit_port_audit]
+      {{ ([hyperi_audit_cloud_receiver.name] if hyperi_audit_cloud_receiver is defined else [])
+         + ['audit -> ' ~ hyperi_audit_receiver_address ~ ':' ~ hyperi_audit_port_audit]
          + (['syslog -> ' ~ hyperi_audit_receiver_address ~ ':' ~ hyperi_audit_port_syslog] if hyperi_audit_send_syslog | bool else [])
          + (['copy -> ' ~ hyperi_audit_cloud.name ~ ' at ' ~ hyperi_audit_cloud.address ~ ':' ~ hyperi_audit_cloud.port]
             if hyperi_audit_cloud | length > 0 else []) }}

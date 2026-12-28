@@ -31,7 +31,7 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and each bad input in `INVALID` fails with the right message. A host that reports RHEL 6 or a rebuild of it stops the run in its first task, and one with rsyslog below 7 before any config is written. |
 | `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, how the rules are fitted to the host's system calls and programs, which rules a host can't hold, and each key's name. It also runs the command that looks for the host's own work directory, and the one that looks for `$LocalHostIPIF` set too late. A key that logs needs a row in `shared/rules/labels/linux.json` and each audit key's row needs a rule. `.github/workflows/shared-files.yml` has to equal its pinned copy. |
 | `test_transports.py` | On Debian 13, Ubuntu 24.04, Rocky 9 and Leap 16.1: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. Amazon Linux 2023 and 2027 do the same for `syslog-tls` with the OpenSSL driver, and stop the run on `relp`. `relp` is also delivered through the receiver's `imrelp` listener. |
-| `test_cloud.py` | On one current distro, with each cloud service faked: Azure's and Google's agents get the audit stream, a CloudWatch Logs endpoint gets both, a copy goes out beside the receiver, and a host with none stops. |
+| `test_cloud.py` | On one current distro and Rocky 8, with each cloud service faked: the config names Azure's and Google's agents for the audit stream and a CloudWatch Logs endpoint for both, and a host with none stops. A copy is delivered to a stand-in agent beside the receiver. No line goes to a real service. |
 
 The harness doesn't cover these, and a passing run says nothing about them:
 
@@ -73,7 +73,7 @@ With the TLS check on, the deploy has to run the check and leave an hourly timer
 |---|---|
 | `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, every test file that starts no container, the hash of each file in `shared/`, and a load of the release tools (`.github/release/check.mjs`) |
 | `kernel` | `test_kernel.py` then `test_deploy.py` on GitHub-hosted Ubuntu runners (disposable VMs) |
-| `harness (forwarding)`, `(host)`, `(compliance)`, `(transports)`, `(profiles)` | `./run.sh -m 'not eol'` on that one file |
+| `harness (forwarding)`, `(host)`, `(compliance)`, `(transports)`, `(profiles)`, `(cloud)` | `./run.sh -m 'not eol'` on that one file |
 | `harness (current)` | That every `harness` job above passed, required |
 | `harness (eol)` | `./run.sh -m eol`, best-effort and allowed to fail |
 

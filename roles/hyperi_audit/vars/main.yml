@@ -82,6 +82,10 @@ hyperi_audit_service_config:
 
 hyperi_audit_stamp: /var/lib/hyperi_audit/applied.json
 
+# Host names and IPv4 have no colon, IPv6 has at least two, so host:port fails both.
+hyperi_audit_hostname_re: '^(?=.{1,253}\Z)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?\Z'
+hyperi_audit_ipv6_re: '^(?=.*:.*:)[0-9A-Fa-f:.]{2,45}\Z'
+
 # tasks/cloud.yml sets these two.
 hyperi_audit_cloud: {}
 hyperi_audit_send_syslog: true

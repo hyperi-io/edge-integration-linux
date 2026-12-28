@@ -7,9 +7,10 @@
 {% set relp = transport in ['relp', 'relp-tls'] %}
 {#
   Each stream gets a disk-assisted queue: records spool to rsyslog's work directory while the
-  receiver is unreachable, and survive an rsyslog restart.
+  receiver is unreachable, and survive an rsyslog restart. rsyslog waits 2 seconds a line on a
+  full one, so with a copy a full queue drops lines at once and the other destination goes on.
 #}
-{% macro queue(name) %}queue.type="LinkedList" queue.size="10000" queue.filename="{{ name }}" queue.maxDiskSpace="1g" queue.saveOnShutdown="on" action.resumeRetryCount="-1"{% endmacro %}
+{% macro queue(name) %}queue.type="LinkedList" queue.size="10000" queue.filename="{{ name }}" queue.maxDiskSpace="1g" queue.saveOnShutdown="on" action.resumeRetryCount="-1"{% if hyperi_audit_cloud | length > 0 %} queue.timeoutEnqueue="0"{% endif %}{% endmacro %}
 {% macro fwd(port, name, template='') -%}
 {% if relp -%}
 action(type="omrelp" target="{{ hyperi_audit_receiver_address }}" port="{{ port }}"

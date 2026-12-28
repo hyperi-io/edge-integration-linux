@@ -26,26 +26,22 @@
       address: 127.0.0.1
       port: "{{ (hyperi_audit_azure_ports + hyperi_audit_google_ports) | first }}"
       syslog: false
-  when: hyperi_audit_azure_ports | length + hyperi_audit_google_ports | length > 0
+  when:
+    - hyperi_audit_cloudwatch_address | length == 0
+    - hyperi_audit_azure_ports | length + hyperi_audit_google_ports | length > 0
   vars:
     hyperi_audit_azure_ports: "{{ hyperi_audit_azure.stdout_lines | default([]) }}"
-    hyperi_audit_google_config: "{{ hyperi_audit_google.stdout | default('', true) | from_yaml | default({}, true) }}"
-    hyperi_audit_google_receivers: "{{ (hyperi_audit_google_config.logging | default({}, true)).receivers | default({}, true) }}"
-    hyperi_audit_google_syslog: "{{ hyperi_audit_google_receivers.values() | selectattr('type', 'equalto', 'syslog') | list }}"
-    # tcp is the agent's default.
-    hyperi_audit_google_ports: >-
-      {{ (hyperi_audit_google_syslog | selectattr('transport_protocol', 'undefined') | list
-          + hyperi_audit_google_syslog | selectattr('transport_protocol', 'defined')
-            | selectattr('transport_protocol', 'equalto', 'tcp') | list)
-         | map(attribute='listen_port') | list }}
+    hyperi_audit_google_ports: "{{ hyperi_audit_google.stdout | default('', true) | from_yaml | hyperi_audit_ops_agent_ports }}"
 
-# CloudWatch Logs takes syslog on an interface endpoint in the site's own VPC, and the
-# endpoint's name has a random id in it.
-- name: Look up the CloudWatch Logs syslog endpoint in this VPC
+# CloudWatch Logs takes syslog on an interface endpoint in the site's own VPC. The name
+# below exists only in a VPC that has one with private DNS on.
+- name: Look for a CloudWatch Logs syslog endpoint in this VPC
   when:
     - hyperi_audit_cloud | length == 0
     - hyperi_audit_cloudwatch_address | length == 0
     - hyperi_audit_on_aws | bool
+  vars:
+    hyperi_audit_endpoint: syslog-logs.{{ hyperi_audit_region.content }}.amazonaws.com
   block:
     - name: Get a token for the instance metadata
       ansible.builtin.uri:
@@ -60,66 +56,43 @@
       check_mode: false
       no_log: true
 
-    - name: Read this host's network interface and region
+    - name: Read this host's region
       ansible.builtin.uri:
-        url: "{{ hyperi_audit_metadata_url }}/meta-data/{{ item }}"
+        url: "{{ hyperi_audit_metadata_url }}/meta-data/placement/region"
         headers:
           X-aws-ec2-metadata-token: "{{ hyperi_audit_metadata_token.content }}"
         return_content: true
         timeout: 5
         use_proxy: false
-      loop: [mac, placement/region]
-      register: hyperi_audit_metadata
+      register: hyperi_audit_region
       check_mode: false
       no_log: true
 
-    - name: Read the id of this host's VPC
-      ansible.builtin.uri:
-        url: "{{ hyperi_audit_metadata_url }}/meta-data/network/interfaces/macs/{{ hyperi_audit_metadata.results[0].content }}/vpc-id"
-        headers:
-          X-aws-ec2-metadata-token: "{{ hyperi_audit_metadata_token.content }}"
-        return_content: true
-        timeout: 5
-        use_proxy: false
-      register: hyperi_audit_vpc
-      check_mode: false
-      no_log: true
-
-    - name: Ask EC2 for the endpoint
+    - name: Look up the endpoint's name
       ansible.builtin.command:
-        argv:
-          - aws
-          - ec2
-          - describe-vpc-endpoints
-          - --region
-          - "{{ hyperi_audit_region }}"
-          - --filters
-          - "Name=service-name,Values=com.amazonaws.{{ hyperi_audit_region }}.syslog-logs"
-          - "Name=vpc-id,Values={{ hyperi_audit_vpc.content }}"
-          - Name=vpc-endpoint-state,Values=available
-          - --query
-          - VpcEndpoints[].DnsEntries[0].DnsName
-          - --output
-          - json
-      environment:
-        AWS_PAGER: ""
-      register: hyperi_audit_endpoints
+        # The last dot keeps the resolver off the host's search domains.
+        argv: [getent, ahosts, "{{ hyperi_audit_endpoint }}."]
       changed_when: false
       check_mode: false
-      vars:
-        hyperi_audit_region: "{{ hyperi_audit_metadata.results[1].content }}"
 
-    - name: Take the endpoint where the VPC has one
+    - name: Take the endpoint
       ansible.builtin.set_fact:
-        hyperi_audit_cloudwatch_address: "{{ (hyperi_audit_endpoints.stdout | from_json) | first }}"
-      when: hyperi_audit_endpoints.stdout | from_json | length == 1
+        hyperi_audit_cloudwatch_address: "{{ hyperi_audit_endpoint }}"
 
   rescue:
-    - name: Say what the lookup needs
+    - name: Say that there is no endpoint
       ansible.builtin.debug:
         msg: >-
-          Could not look up the CloudWatch Logs syslog endpoint. The lookup needs the aws
-          command on this host and permission to call ec2:DescribeVpcEndpoints.
+          Found no CloudWatch Logs syslog endpoint with private DNS in this host's VPC.
+          The step that failed: {{ ansible_failed_task.name }}
+
+- name: Check the CloudWatch Logs address
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_cloudwatch_address is match(hyperi_audit_hostname_re) or hyperi_audit_cloudwatch_address is match(hyperi_audit_ipv6_re)
+    fail_msg: "hyperi_audit_cloudwatch_address must be a host name or IP address, with no port (got '{{ hyperi_audit_cloudwatch_address }}')"
+    quiet: true
+  when: hyperi_audit_cloudwatch_address | length > 0
 
 - name: Send to CloudWatch Logs
   ansible.builtin.set_fact:
@@ -157,15 +130,19 @@
     hyperi_audit_port_audit: "{{ hyperi_audit_cloud.port }}"
     hyperi_audit_port_syslog: "{{ hyperi_audit_cloud.port }}"
     hyperi_audit_send_syslog: "{{ hyperi_audit_cloud.syslog | bool }}"
-    hyperi_audit_cloud_port: "{{ hyperi_audit_cloud.port }}"
+    hyperi_audit_cloud_receiver: "{{ hyperi_audit_cloud }}"
     hyperi_audit_cloud: {}
   when: hyperi_audit_receiver_address | length == 0 and hyperi_audit_cloud | length > 0
 
-- name: Stop where an extra variable holds another port
+- name: Stop where an extra variable holds another receiver or port
   ansible.builtin.assert:
     that:
-      - hyperi_audit_port_audit | string == hyperi_audit_cloud_port | string
-      - hyperi_audit_port_syslog | string == hyperi_audit_cloud_port | string
-    fail_msg: "the cloud log service listens on port {{ hyperi_audit_cloud_port }}: take hyperi_audit_port_audit and hyperi_audit_port_syslog out of -e"
+      - hyperi_audit_receiver_address == hyperi_audit_cloud_receiver.address
+      - hyperi_audit_port_audit | string == hyperi_audit_cloud_receiver.port | string
+      - hyperi_audit_port_syslog | string == hyperi_audit_cloud_receiver.port | string
+    fail_msg: >-
+      This host sends to {{ hyperi_audit_cloud_receiver.name }} at {{ hyperi_audit_cloud_receiver.address }}
+      port {{ hyperi_audit_cloud_receiver.port }}. Take hyperi_audit_receiver_address,
+      hyperi_audit_port_audit and hyperi_audit_port_syslog out of -e
     quiet: true
-  when: hyperi_audit_cloud_port is defined
+  when: hyperi_audit_cloud_receiver is defined

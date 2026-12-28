@@ -30,16 +30,16 @@ With no receiver set, the role sends to the cloud provider's log service where i
 | Cloud | What the role looks for | What it sends |
 |---|---|---|
 | AWS | A CloudWatch Logs syslog endpoint in the host's VPC ([setting one up](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_Syslog_Setup.html)) | Both streams, to port 1514, or 6514 with `syslog-tls` |
-| Azure | `/etc/rsyslog.d/10-azuremonitoragent-omfwd.conf`, which the Azure Monitor Agent writes once a [data collection rule](https://learn.microsoft.com/en-us/azure/azure-monitor/vm/data-collection-syslog) has syslog | The audit stream. Select facility `local0` in the rule |
-| Google Cloud | A TCP receiver of type `syslog` in the [Ops Agent's config](https://docs.cloud.google.com/logging/docs/agent/ops-agent/configuration) | The audit stream |
+| Azure | `/etc/rsyslog.d/10-azuremonitoragent-omfwd.conf`, which the Azure Monitor Agent writes once a [data collection rule](https://learn.microsoft.com/en-us/azure/azure-monitor/vm/data-collection-syslog) has syslog | The audit stream. Select facility `local0` in the rule with a minimum level of Notice or below. Azure [removes semicolons](https://learn.microsoft.com/en-us/azure/azure-monitor/vm/data-collection-syslog#semicolons-get-removed-from-syslog-messages) from each message |
+| Google Cloud | A TCP receiver of type `syslog` that a logging pipeline uses, in the [Ops Agent's config](https://docs.cloud.google.com/logging/docs/agent/ops-agent/configuration) | The audit stream |
 
-[TLS compliance](tls-compliance.md) records go wherever the audit stream goes. Azure's and Google's agents collect the host's other syslog themselves. The role talks to them on loopback and stops unless `hyperi_audit_transport` is `tcp`.
+[TLS compliance](tls-compliance.md) records go wherever the audit stream goes. Azure's and Google's agents collect the host's other syslog themselves. The role talks to them on loopback as plain TCP. With no receiver set it stops unless `hyperi_audit_transport` is `tcp`.
 
-An AWS endpoint's DNS name has a random id in it, so the role asks EC2 for it. That needs the `aws` command on the host and an instance role allowed to call `ec2:DescribeVpcEndpoints`. Without either, or where the VPC has more than one such endpoint, set `hyperi_audit_cloudwatch_address` to its DNS name. CloudTrail takes no syslog.
+On AWS the role looks up `syslog-logs.<region>.amazonaws.com`, which resolves only in a VPC whose endpoint has private DNS on. For an endpoint without it, or one in another VPC, set `hyperi_audit_cloudwatch_address` to the endpoint's own DNS name. CloudTrail takes no syslog.
 
-A copy always goes as plain TCP, whatever transport the receiver uses. On AWS it crosses the VPC unencrypted, so leave the copy off where the audit stream has to be encrypted.
+A copy always goes as plain TCP, whatever transport the receiver uses. On AWS it crosses the VPC unencrypted, so leave the copy off where the audit stream has to be encrypted. The copy has 1 GB queues of its own. When one side is down and its queue is full, that side loses new lines and the other still gets them.
 
-For TLS to CloudWatch Logs set `hyperi_audit_tls_mode` to `server` and `hyperi_audit_tls_ca_file` to the distro's CA bundle. The role then expects the service's name, `syslog-logs.<region>.amazonaws.com`, because rsyslog's GnuTLS driver doesn't match the wildcard that covers the endpoint.
+For TLS to CloudWatch Logs set `hyperi_audit_tls_mode` to `server` and `hyperi_audit_tls_ca_file` to the distro's CA bundle. The role expects the service's name in the certificate even where you gave the endpoint's own, because rsyslog's GnuTLS driver doesn't match the wildcard that covers it.
 
 Lines reached a real CloudWatch Logs endpoint from Amazon Linux 2023 with `tcp`, `syslog-tls` and a copy. The Azure and Google paths have run against stand-ins alone.
 

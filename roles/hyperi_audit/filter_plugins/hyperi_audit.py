@@ -1,4 +1,4 @@
-"""Fit a rendered audit ruleset to the host it will load on."""
+"""Fit an audit ruleset to its host, and find where the host takes syslog."""
 
 import json
 import re
@@ -11,6 +11,8 @@ _PATH_FIELD = re.compile(r"(?:^-w |-F (?:path|dir|exe)=)(\S+)")
 _KEY = re.compile(r"(\s-k |\s-F key=)(\S+)")
 # Copied from hyperi-agent, which decides the technique for each key.
 _LABELS = Path(__file__).resolve().parents[3] / "shared/rules/labels/linux.json"
+# A listener on one of these takes a connection to 127.0.0.1.
+_LOOPBACK_HOSTS = ("0.0.0.0", "127.0.0.1", "localhost", "::")
 
 
 def _rejoin(lines: Sequence[str], text: str) -> str:
@@ -212,6 +214,36 @@ def unloadable(text: str, present: Sequence[str], selinux: bool) -> list[str]:
     return out
 
 
+def ops_agent_ports(config: Mapping | None) -> list[int]:
+    """List the TCP ports a Google Cloud Ops Agent takes syslog on over loopback.
+
+    A receiver counts only where a logging pipeline names it.
+
+    Args:
+        config: The agent's parsed config.yaml, None for an empty one.
+
+    Returns:
+        The ports, in the config's order.
+    """
+    logging = (config or {}).get("logging") or {}
+    pipelines = (logging.get("service") or {}).get("pipelines") or {}
+    used = {
+        name
+        for pipeline in pipelines.values()
+        for name in (pipeline or {}).get("receivers") or []
+    }
+    ports = []
+    for name, settings in (logging.get("receivers") or {}).items():
+        receiver = settings or {}
+        takes_syslog = name in used and receiver.get("type") == "syslog"
+        tcp = receiver.get("transport_protocol", "tcp") == "tcp"
+        loopback = receiver.get("listen_host", "0.0.0.0") in _LOOPBACK_HOSTS
+        port = str(receiver.get("listen_port", ""))
+        if takes_syslog and tcp and loopback and port.isdecimal():
+            ports.append(int(port))
+    return ports
+
+
 class FilterModule:
     """Ansible filter plugin entry point."""
 
@@ -224,4 +256,5 @@ class FilterModule:
             "hyperi_audit_split_syscalls": split_syscalls,
             "hyperi_audit_rule_dirs": rule_dirs,
             "hyperi_audit_unloadable": unloadable,
+            "hyperi_audit_ops_agent_ports": ops_agent_ports,
         }

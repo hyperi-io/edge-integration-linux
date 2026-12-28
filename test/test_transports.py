@@ -110,7 +110,7 @@ def test_relp_stops_where_the_distro_has_no_module(
 _PEER_CASES = [(d, "", True) for d in _DISTROS + _OSSL if d["id"] != "ubuntu-24.04"] + [
     (d, "wrong.example", False)
     for d in _DISTROS + _OSSL
-    if d["id"] in ("debian-13", "amazonlinux-2023")
+    if d["id"] in ("debian-13", *_OSSL_IDS)
 ]
 
 
