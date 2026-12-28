@@ -31,7 +31,7 @@ TLS file paths must be absolute with no quotes or whitespace, because they land 
 
 ### ATT&CK labels
 
-A key names what a rule watches for, such as `root_tmp` for a program root ran from `/tmp`. With `hyperi_audit_attack_labels: true` it starts with the MITRE ATT&CK technique id where one maps: `T1059_root_tmp`. A key with two techniques has both ids, as in `T1040_T1049_sniff`.
+A key names what a rule watches for, such as `root_tmp` for a program root ran from `/tmp`. With `hyperi_audit_attack_labels: true` it starts with the MITRE ATT&CK technique id where one maps: `T1059_root_tmp`. A key with two techniques has both ids, as in `T1040_T1049_sniff`. An id says the event is relevant to a technique. It isn't a detection.
 
 - The ids come from [shared/rules/labels/linux.json](../shared/rules/labels/linux.json), the list hyperi-agent uses too. An id MITRE retires changes there. So a key's id can change with a release but the name after it doesn't.
 - `network_connect_4` and `susp_activity` never get an id, because SigmaHQ's rules match them whole.

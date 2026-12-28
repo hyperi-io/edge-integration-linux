@@ -5,4 +5,5 @@ exclude_paths:
   - test/collections/
   - .github/
   - .hyperi-ai/
+  # Shared data, whose defaults/ folder is no role's.
   - shared/
