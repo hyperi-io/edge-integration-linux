@@ -1,5 +1,5 @@
 # {{ ansible_managed }}
-# Forwards audit.log and local syslog to the receiver.
+# Forwards audit.log, and local syslog where the destination doesn't collect it itself.
 # Source: edge-integration-linux, roles/hyperi_audit. License: Apache-2.0.
 {% set transport = hyperi_audit_transport %}
 {% set mode = hyperi_audit_tls_mode %}

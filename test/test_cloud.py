@@ -23,7 +23,6 @@ _ON_AWS = NOT_SET | {
 }
 _TLS = {"hyperi_audit_transport": "syslog-tls", "hyperi_audit_tls_mode": "server"}
 
-# The listener appends each line it gets on 28330 to /tmp/agent.log.
 _AGENT = """import socketserver
 class Agent(socketserver.StreamRequestHandler):
     def handle(self):

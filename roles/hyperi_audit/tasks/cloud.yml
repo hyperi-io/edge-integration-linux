@@ -1,7 +1,7 @@
 ---
 # Looks for the cloud provider's own log service, and leaves hyperi_audit_cloud empty
 # where there is none. Azure's and Google's agents collect the host's syslog by
-# themselves, so they get the audit stream alone.
+# themselves, so the role doesn't send them that stream.
 
 - name: Read the port the Azure Monitor Agent takes syslog on
   ansible.builtin.command:
