@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.0](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.17...v4.1.0) (2026-12-28)
+
+### Features
+
+* **compliance:** report the TLS a host offers, off by default ([c63e36c](https://github.com/hyperi-io/edge-integration-linux/commit/c63e36c847a537e46b3765eb2923368b84f13eb8)), closes [#26](https://github.com/hyperi-io/edge-integration-linux/issues/26)
+
 ## [4.0.17](https://github.com/hyperi-io/edge-integration-linux/compare/v4.0.16...v4.0.17) (2026-12-27)
 
 ### Bug Fixes
