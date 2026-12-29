@@ -8,7 +8,9 @@ The role checks its inputs before it touches the host, so a bad value fails the 
 
 | Variable | Default | Accepts | Effect |
 |---|---|---|---|
-| `hyperi_audit_receiver_address` | the value of `collector_address`, else empty | host name or IP address | The receiver for both streams. Required while `hyperi_audit_forward` is true. A value that is empty, or holds anything but letters, digits, `.`, `:` and `-`, fails the run. |
+| `hyperi_audit_receiver_address` | the value of `collector_address`, else empty | host name or IP address | The receiver for both streams. With forwarding on, empty sends to a [cloud log service](transport.md#cloud-log-services) or fails the run where the host has none. A value that holds anything but letters, digits, `.`, `:` and `-` fails the run. |
+| `hyperi_audit_cloud_copy` | `false` | `true`, `false` | With forwarding on and a receiver set, `true` also sends to the host's [cloud log service](transport.md#cloud-log-services) and fails the run where it has none. |
+| `hyperi_audit_cloudwatch_address` | empty | host name or IP address | The CloudWatch Logs syslog endpoint, used ahead of any agent on the host. Empty looks it up on AWS where the role needs a [cloud log service](transport.md#cloud-log-services) and the host has no agent. |
 | `hyperi_audit_forward` | `true` | `true`, `false` | `false` keeps auditd and its ruleset, removes the rsyslog forwarder and needs no receiver. If the forwarder set rsyslog's work directory ([transport](transport.md)), that setting goes too. Set your own first if other inputs use it. Use `false` on hosts where [hyperi-agent](https://github.com/hyperi-io/hyperi-agent) reads `audit.log` and the system log and ships them, so each record reaches the receiver once. |
 | `hyperi_audit_level` | `medium` | `low`, `medium`, `high` | Ruleset depth. Levels are cumulative: `medium` is `low` plus more, `high` is `medium` plus more. |
 | `hyperi_audit_use_cases` | `[]` | a list of `webserver`, `edge`, `container-host` | Overlays applied on top of the level. See [Overlays](#overlays). |
@@ -19,10 +21,10 @@ The role checks its inputs before it touches the host, so a bad value fails the 
 | `hyperi_audit_tls_ca_file` | empty | absolute path on the endpoint | CA that signed the receiver's certificate. Required for `server` and `mutual`. |
 | `hyperi_audit_tls_client_cert` | empty | absolute path on the endpoint | The endpoint's certificate. Required for `mutual`. |
 | `hyperi_audit_tls_client_key` | empty | absolute path on the endpoint | The endpoint's private key. Required for `mutual`. |
-| `hyperi_audit_tls_permitted_peer` | empty | a certificate name, no spaces or quotes | The name the receiver's certificate must carry under `server` and `mutual`. Empty means the receiver address. Required when the receiver address is an IP. |
+| `hyperi_audit_tls_permitted_peer` | empty | a certificate name, no spaces or quotes | The name the receiver's certificate must carry under `server` and `mutual`. Empty means the receiver address, or the service's name for a CloudWatch Logs `vpce-` name. Required when the receiver address is an IP. |
 | `hyperi_audit_attack_labels` | `false` | `true`, `false` | `true` starts an audit key with its MITRE ATT&CK technique id, where one maps ([ATT&CK labels](#attck-labels)). |
-| `hyperi_audit_port_audit` | `12201` | 1 to 65535 | Receiver port for the audit stream. |
-| `hyperi_audit_port_syslog` | `12205` | 1 to 65535 | Receiver port for the syslog stream. |
+| `hyperi_audit_port_audit` | `12201` | 1 to 65535 | Your receiver's port for the audit stream. A [cloud log service](transport.md#cloud-log-services) has its own. |
+| `hyperi_audit_port_syslog` | `12205` | 1 to 65535 | Your receiver's port for the syslog stream. |
 | `hyperi_audit_compliance` | `false` | `true`, `false` | `true` installs an hourly check that reports what TLS the host's own libraries offer ([TLS compliance reports](tls-compliance.md)). Also audits changes to the check's four folders, under the key `logging` (`T1685_logging` with labels on). Setting this or `hyperi_audit_forward` to `false` removes the check. Its account and records stay ([uninstall](uninstall.md)). |
 | `hyperi_audit_compliance_profile` | `cnsa2` | `cnsa2`, `cnsa2-strict` or a mapping | The profile the check judges against. |
 | `hyperi_audit_start_services` | `true` | boolean | `false` writes the config and leaves services alone, `hyperi-tls.timer` included. The container harness uses it, because its containers run no init. |

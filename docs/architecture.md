@@ -41,7 +41,7 @@ flowchart LR
 
 ## How data flows
 
-Audit records and syslog leave the host through one rsyslog, on two receiver ports. The steps match Figure 1.
+With your own receiver, audit records and syslog leave the host through one rsyslog on two receiver ports. The steps match Figure 1. A [cloud log service](transport.md#cloud-log-services) can take their place or get a copy.
 
 1. Kernel audit matches each syscall and file access against the loaded ruleset and hands matching records to auditd.
 2. auditd writes them to `/var/log/audit/audit.log`, named with the host name.
@@ -101,7 +101,7 @@ What changes from host to host:
 
 ## Design considerations
 
-- Both streams are plaintext by default, and `syslog-tls` or `relp-tls` encrypts them. [Security considerations](security-considerations.md) covers what the role changes on the host.
+- Both streams are plaintext by default, and `syslog-tls` or `relp-tls` encrypts what goes to the receiver. A [cloud copy](transport.md#cloud-log-services) is always plain TCP. [Security considerations](security-considerations.md) covers what the role changes on the host.
 - The disk-assisted queues hold records through a receiver outage. `--backlog_wait_time 0` trades lost events for a host that never stalls on a full kernel backlog.
 - The role fingerprints each service's config, `auditd.conf` and `rules.d` for auditd and `rsyslog.conf`, `rsyslog.d` and the SELinux policy source for rsyslog. It restarts a service when its fingerprint differs from the one in `/var/lib/hyperi_audit/applied.json`, and writes that file only after the restart and rule load succeed. A run that fails part-way is finished by the next one. It then logs how many of the merged rules the kernel holds.
 - Every rule costs each syscall it can match, so the ruleset uses the cheapest form each watch allows ([the cost of a rule](rulesets.md#the-cost-of-a-rule)).

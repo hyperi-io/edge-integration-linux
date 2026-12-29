@@ -30,7 +30,8 @@ One rsyslog receiver container runs for the whole session and listens on TCP 122
 | `test_tls_judge.py`, `test_tls_check.py` | The TLS judge and reader as plain functions, with no container. `.gitattributes` must not keep a file the role installs for them out of the release's tarball. |
 | `test_profiles.py` | On one current distro: each level and overlay deploys the keys it should and none it should not, `collector_address` still names the receiver, and each bad input in `INVALID` fails with the right message. A host that reports RHEL 6 or a rebuild of it stops the run in its first task, and one with rsyslog below 7 before any config is written. |
 | `test_filters.py` | The role's filter plugins as plain functions, with no container: which directories the path rules need, how the rules are fitted to the host's system calls and programs, which rules a host can't hold, and each key's name. It also runs the command that looks for the host's own work directory, and the one that looks for `$LocalHostIPIF` set too late. A key that logs needs a row in `shared/rules/labels/linux.json` and each audit key's row needs a rule. `.github/workflows/shared-files.yml` has to equal its pinned copy. |
-| `test_transports.py` | On Debian 13, Ubuntu 24.04, Rocky 9 and Leap 16.1: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. Amazon Linux 2027 does the same for `syslog-tls` with the OpenSSL driver, and stops the run on `relp`. `relp` is also delivered through the receiver's `imrelp` listener. |
+| `test_transports.py` | On Debian 13, Ubuntu 24.04, Rocky 9 and Leap 16.1: each of `relp`, `relp-tls` and `syslog-tls` installs its package and passes `rsyslogd -N1`. Amazon Linux 2023 and 2027 do the same for `syslog-tls` with the OpenSSL driver, and stop the run on `relp`. `relp` is also delivered through the receiver's `imrelp` listener. |
+| `test_cloud.py` | On one current distro, with each cloud service faked: the config names Azure's and Google's agents for the audit stream and a CloudWatch Logs endpoint for both, and a host with none stops. A copy is delivered to a stand-in agent beside the receiver. Rocky 8 (with the pinned Ansible) and Amazon Linux 2023 find the endpoint and Google's agent, and get a copy beside a TLS receiver. No line goes to a real service. |
 
 The harness doesn't cover these, and a passing run says nothing about them:
 
@@ -39,7 +40,7 @@ The harness doesn't cover these, and a passing run says nothing about them:
 - auditd never starts, so nothing here shows auditd accepts the `auditd.conf` the role wrote. `test_deploy.py` starts it with that file on Ubuntu alone.
 - No container enforces SELinux. The policy module is built and loaded on Rocky 9, Amazon Linux 2027 and Leap 16.1, and nothing here shows rsyslog reads the audit log under it.
 - `anon` and `relp-tls` stop at config validity, and no test runs `mutual`. `syslog-tls` in `server` mode is delivered. `rsyslogd -N1` fails a test on an error, and its warnings pass.
-- Only the distros in the `test_transports.py` row get a TLS or RELP module. On the others a wrong module name would pass.
+- Only the distros in the `test_transports.py` and `test_cloud.py` rows get a TLS or RELP module. On the others a wrong module name would pass.
 - On EL journald takes local logs. One test runs it, on Rocky 9, and the other tag checks there go through a socket the test adds. No line is sent over `::1`.
 
 `matrix.yml` lists each distro. `family` (`el`, `deb` or `suse`) picks the bake Dockerfile in `images/`. `eol` marks the best-effort bucket, which converges with the pinned Ansible from [deploying to legacy targets](../docs/deploying-to-legacy-targets.md). `optional` puts a release in the same job with the current Ansible, and `legacy` gives a supported one the pinned Ansible. `python` points Ansible at another interpreter. Set `HYPERCI_DOCKERHUB_MIRROR` to pull Docker Hub images through a mirror.
@@ -70,9 +71,9 @@ With the TLS check on, the deploy has to run the check and leave an hourly timer
 
 | Job | Runs |
 |---|---|
-| `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, every test file that starts no container, the hash of each file in `shared/`, and a load of the release tools (`.github/release/check.mjs`) |
+| `lint` | `ansible-lint` (production profile), `ruff`, `ty`, `shellcheck`, `hadolint`, `actionlint`, every test file that starts no container, the hash of each file `shared/pin.json` lists, a check that `scripts/regenerate-shared.sh` changes nothing, and a load of the release tools (`.github/release/check.mjs`) |
 | `kernel` | `test_kernel.py` then `test_deploy.py` on GitHub-hosted Ubuntu runners (disposable VMs) |
-| `harness (forwarding)`, `(host)`, `(compliance)`, `(transports)`, `(profiles)` | `./run.sh -m 'not eol'` on that one file |
+| `harness (forwarding)`, `(host)`, `(compliance)`, `(transports)`, `(profiles)`, `(cloud)` | `./run.sh -m 'not eol'` on that one file |
 | `harness (current)` | That every `harness` job above passed, required |
 | `harness (eol)` | `./run.sh -m eol`, best-effort and allowed to fail |
 

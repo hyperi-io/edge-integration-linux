@@ -17,6 +17,8 @@ The check loads the OS's own OpenSSL (1.1, 3 or 4) and GnuTLS, starts a client s
 
 It doesn't look at services. An nginx or PostgreSQL with TLS settings of its own can offer more or less than these defaults. Where TLS 1.3 is turned off, the hello names the highest version alone. Unless OpenSSL's `MinProtocol` is that same version, a profile that allows it gets status 0 (unknown) for `tls.versions` in place of a pass (1). With TLS 1.3 alone, OpenSSL still lists RSA PKCS#1 signatures for certificates. The report leaves them out, as TLS 1.3 never signs a handshake with them.
 
+To check the settings of nginx, Apache and PostgreSQL use [hyperi-agent](https://github.com/hyperi-io/hyperi-agent).
+
 A host with two OpenSSLs reports the worse result of the two for each check. openSUSE Leap 15.6 ships OpenSSL 1.1.1 and 3 together.
 
 ## When records go
@@ -27,7 +29,7 @@ A host with two OpenSSLs reports the worse result of the two for each check. ope
 | One for each check on each library | At boot, after a deploy that changes the check, when its result or what it found changes, and once a day |
 | Product: name, version and web page of this integration | With each full set |
 
-They leave on the syslog port, over the transport you chose, tagged `hyperi-tls`. Each body is one JSON object. Summaries and checks are OCSF Compliance Findings ([schema](../shared/compliance/schema/record.schema.json)), where `compliance.status_id` holds the result: 1 pass, 2 warning, 3 fail, 0 unknown, 99 nothing to check. A check that was there before and has gone is a 99 with `compliance.status_code` set to `removed`. The product record is an OCSF Application Lifecycle event ([schema](../shared/compliance/schema/product.schema.json)).
+Tagged `hyperi-tls`, they go to your receiver's syslog port over the transport you chose, and to any [cloud log service](transport.md#cloud-log-services) that gets the audit stream. Each body is one JSON object. Summaries and checks are OCSF Compliance Findings ([schema](../shared/compliance/schema/record.schema.json)), where `compliance.status_id` holds the result: 1 pass, 2 warning, 3 fail, 0 unknown, 99 nothing to check. A check that was there before and has gone is a 99 with `compliance.status_code` set to `removed`. The product record is an OCSF Application Lifecycle event ([schema](../shared/compliance/schema/product.schema.json)).
 
 A deploy that installs or changes the check also runs it. To run it yourself and see the summary:
 
@@ -77,7 +79,7 @@ The distro's daily logrotate run moves the records file aside at 1 MiB and keeps
 
 ## Trusting the records
 
-Any local user can write a syslog line under any tag. The forwarder doesn't send a line logged on the host under the tag `hyperi-tls`, so a line of the host's own that arrives under that tag came from the records file. [Forged log lines](security-considerations.md#forged-log-lines) says how the forwarder tells a local line, what a relay passes on and which rsyslog setting it rests on. Accept these records only from hosts you turned the check on for.
+Any local user can write a syslog line under any tag. The forwarder doesn't send a line logged on the host under the tag `hyperi-tls`, so a line of the host's own that arrives under that tag came from the records file. That doesn't hold in Azure's or Google's log service, whose agent reads the host's syslog itself. [Forged log lines](security-considerations.md#forged-log-lines) says how the forwarder tells a local line, what a relay passes on and which rsyslog setting it rests on. Accept these records only from hosts you turned the check on for.
 
 A local user can also open their own connection to the receiver and send any line they like. `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual` closes that where every listener on the receiver rejects a client without a certificate and ordinary users can't read the key ([transport](transport.md)). A root user on the host can still write what they like. Audit rules on `/usr/lib/hyperi-tls`, `/etc/hyperi-tls`, `/var/lib/hyperi-tls` and `/var/log/hyperi-tls` record a change to the check's own files, and not a line sent straight to the receiver. In the last two they skip what the check's own runs write.
 

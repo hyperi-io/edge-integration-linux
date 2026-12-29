@@ -31,6 +31,17 @@
     fail_msg: "hyperi_audit_forward must be true or false (got '{{ hyperi_audit_forward }}')"
     quiet: true
 
+- name: Check the cloud copy switch
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_cloud_copy | string | lower in ['true', 'false']
+    fail_msg: "hyperi_audit_cloud_copy must be true or false (got '{{ hyperi_audit_cloud_copy }}')"
+    quiet: true
+
+- name: Find the cloud provider's log service
+  ansible.builtin.include_tasks: cloud.yml
+  when: hyperi_audit_forward | bool and (hyperi_audit_receiver_address | length == 0 or hyperi_audit_cloud_copy | bool)
+
 - name: Check the TLS check's settings
   ansible.builtin.assert:
     that:
@@ -49,7 +60,9 @@
   ansible.builtin.assert:
     that:
       - hyperi_audit_receiver_address | length > 0
-    fail_msg: "receiver address is not set: set hyperi_audit_receiver_address"
+    fail_msg: >-
+      receiver address is not set: set hyperi_audit_receiver_address, or give this host a
+      cloud log service to send to. {{ hyperi_audit_cloud_help }}
     quiet: true
   when: hyperi_audit_forward | bool
 
@@ -60,10 +73,6 @@
     fail_msg: "hyperi_audit_receiver_address must be a host name or IP address, with no port (got '{{ hyperi_audit_receiver_address }}')"
     quiet: true
   when: hyperi_audit_forward | bool
-  vars:
-    # Host names and IPv4 have no colon, IPv6 has at least two, so host:port fails both.
-    hyperi_audit_hostname_re: '^(?=.{1,253}\Z)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?\Z'
-    hyperi_audit_ipv6_re: '^(?=.*:.*:)[0-9A-Fa-f:.]{2,45}\Z'
 
 - name: Check the per-user watch cap
   ansible.builtin.assert:
@@ -135,7 +144,11 @@
       - item.value | int <= 65535
     fail_msg: "{{ item.key }} must be a TCP port, 1-65535 (got '{{ item.value }}')"
     quiet: true
-  loop: "{{ {'hyperi_audit_port_audit': hyperi_audit_port_audit, 'hyperi_audit_port_syslog': hyperi_audit_port_syslog} | dict2items }}"
+  loop: >-
+    {{ {'hyperi_audit_port_audit': hyperi_audit_port_audit,
+        'hyperi_audit_port_syslog': hyperi_audit_port_syslog}
+       | combine({'the port of ' ~ hyperi_audit_cloud.name: hyperi_audit_cloud.port}
+                 if hyperi_audit_cloud | length > 0 else {}) | dict2items }}
   loop_control:
     label: "{{ item.key }}"
 
@@ -207,12 +220,15 @@
           when the receiver address is an IP: name the receiver certificate's subject
         quiet: true
 
+# A CloudWatch Logs endpoint's certificate has the service's name and a wildcard, and
+# rsyslog's GnuTLS driver doesn't match a wildcard in a certificate.
 - name: Name the receiver certificate the TLS check expects
   ansible.builtin.set_fact:
     hyperi_audit_tls_peer: >-
       {{ hyperi_audit_tls_permitted_peer
          if hyperi_audit_tls_permitted_peer | length > 0
-         else hyperi_audit_receiver_address }}
+         else hyperi_audit_receiver_address
+              | regex_replace('^vpce-.*[.](syslog-logs[.][^.]+)[.]vpce([.]amazonaws[.]com)$', '\1\2') }}
 
 - name: Log the deployment selection
   ansible.builtin.debug:
@@ -220,10 +236,16 @@
       {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_major_version'] }}:
       level {{ hyperi_audit_effective_level }}, overlays {{ hyperi_audit_effective_use_cases }},
       {% if hyperi_audit_forward | bool %}transport {{ hyperi_audit_transport }}{% if hyperi_audit_transport in ['syslog-tls', 'relp-tls'] %}
-      ({{ hyperi_audit_tls_mode }}){% endif %}, audit -> {{ hyperi_audit_receiver_address }}:{{ hyperi_audit_port_audit }},
-      syslog -> {{ hyperi_audit_receiver_address }}:{{ hyperi_audit_port_syslog }}{% else %}forwarding off{% endif %},
+      ({{ hyperi_audit_tls_mode }}){% endif %}, {{ hyperi_audit_sent_to | join(', ') }}{% else %}forwarding off{% endif %},
       TLS check {{ 'on' if hyperi_audit_compliance_on | bool
                    else 'off, as nothing would send its records' if hyperi_audit_compliance | bool else 'off' }}
+  vars:
+    hyperi_audit_sent_to: >-
+      {{ ([hyperi_audit_cloud_receiver.name] if hyperi_audit_cloud_receiver is defined else [])
+         + ['audit -> ' ~ hyperi_audit_receiver_address ~ ':' ~ hyperi_audit_port_audit]
+         + (['syslog -> ' ~ hyperi_audit_receiver_address ~ ':' ~ hyperi_audit_port_syslog] if hyperi_audit_send_syslog | bool else [])
+         + (['copy -> ' ~ hyperi_audit_cloud.name ~ ' at ' ~ hyperi_audit_cloud.address ~ ':' ~ hyperi_audit_cloud.port]
+            if hyperi_audit_cloud | length > 0 else []) }}
 
 # With -a task,never loaded the kernel audits no syscall, so every rule loads and none
 # fires. This role takes it out of the distro's audit.rules. In a site's file it's the

@@ -1,9 +1,11 @@
-"""Fit a rendered audit ruleset to the host it will load on."""
+"""Fit an audit ruleset to its host, and find where the host takes syslog."""
 
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
+
+import yaml
 
 _SYSCALL = re.compile(r" -S (\S+)")
 _EXEC_PATH = re.compile(r"(-w |-F path=)(\S+)")
@@ -11,6 +13,8 @@ _PATH_FIELD = re.compile(r"(?:^-w |-F (?:path|dir|exe)=)(\S+)")
 _KEY = re.compile(r"(\s-k |\s-F key=)(\S+)")
 # Copied from hyperi-agent, which decides the technique for each key.
 _LABELS = Path(__file__).resolve().parents[3] / "shared/rules/labels/linux.json"
+# A listener on one of these takes a connection to 127.0.0.1.
+_LOOPBACK_HOSTS = (None, "0.0.0.0", "127.0.0.1", "localhost", "::")  # noqa: S104 - compared, never bound
 
 
 def _rejoin(lines: Sequence[str], text: str) -> str:
@@ -212,6 +216,44 @@ def unloadable(text: str, present: Sequence[str], selinux: bool) -> list[str]:
     return out
 
 
+def _mapping(node: Mapping, key: str) -> Mapping:
+    """Return the mapping under a key, or an empty one where it holds something else."""
+    value = node.get(key)
+    return value if isinstance(value, Mapping) else {}
+
+
+def ops_agent_ports(text: str) -> list[int]:
+    """List the TCP ports a Google Cloud Ops Agent takes syslog on over loopback.
+
+    A receiver counts only where a logging pipeline names it.
+
+    Args:
+        text: The agent's config.yaml.
+
+    Returns:
+        The ports, in the config's order. None for a config the agent can't load.
+    """
+    try:
+        config = {"config": yaml.safe_load(text)}
+    except yaml.YAMLError:
+        return []
+    logging = _mapping(_mapping(config, "config"), "logging")
+    pipelines = _mapping(_mapping(logging, "service"), "pipelines")
+    named = [_mapping(pipelines, key).get("receivers") for key in pipelines]
+    used = [name for names in named if isinstance(names, list) for name in names]
+    ports = []
+    receivers = _mapping(logging, "receivers")
+    for name in receivers:
+        receiver = _mapping(receivers, name)
+        takes_syslog = name in used and receiver.get("type") == "syslog"
+        tcp = receiver.get("transport_protocol", "tcp") == "tcp"
+        loopback = receiver.get("listen_host") in _LOOPBACK_HOSTS
+        port = str(receiver.get("listen_port", ""))
+        if takes_syslog and tcp and loopback and port.isdecimal():
+            ports.append(int(port))
+    return ports
+
+
 class FilterModule:
     """Ansible filter plugin entry point."""
 
@@ -224,4 +266,5 @@ class FilterModule:
             "hyperi_audit_split_syscalls": split_syscalls,
             "hyperi_audit_rule_dirs": rule_dirs,
             "hyperi_audit_unloadable": unloadable,
+            "hyperi_audit_ops_agent_ports": ops_agent_ports,
         }

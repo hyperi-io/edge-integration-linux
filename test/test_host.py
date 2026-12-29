@@ -77,7 +77,11 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
             allowed = rf"allow syslogd_t auditd_log_t \({kind} \([^)]*\bread\b"
             assert re.search(allowed, cil), cil
         assert "watch" not in cil
-        known = unknown | {"hyperi_audit_selinux_watch": {"stat": {"exists": True}}}
+        known = unknown | {
+            "hyperi_audit_selinux_watch": {"stat": {"exists": True}},
+            "hyperi_audit_cloud_copy": True,
+            "hyperi_audit_cloudwatch_address": "127.0.0.1",
+        }
         harness.converge(distro, known)
         assert harness.exec_in(name, show).stdout.count("watch") == 2
         harness.converge(distro, known, dry_run=True)
@@ -91,7 +95,7 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
         assert devel.returncode != 0
         listed = "semanage port -l | sed -n 's/^syslogd_port_t *tcp *//p'"
         ports = harness.exec_in(name, listed).stdout.strip().split(", ")
-        assert {"12201", "12205"} <= set(ports)
+        assert {"1514", "12201", "12205"} <= set(ports)
         kept = harness.exec_in(name, "stat -c '%u %a' /var/lib/rsyslog").stdout
         assert kept == "65534 750\n"
     finally:

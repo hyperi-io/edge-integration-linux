@@ -41,7 +41,7 @@ jobs:
         run: >-
           uv run --locked --group lint pytest --tb=short
           --ignore=test_forwarding.py --ignore=test_host.py --ignore=test_compliance.py
-          --ignore=test_transports.py --ignore=test_profiles.py
+          --ignore=test_transports.py --ignore=test_profiles.py --ignore=test_cloud.py
       # shared-files.yml compares the pin with hyperi-agent too, but a merge doesn't wait for it.
       - name: Files copied from hyperi-agent match their pin
         run: uv run shared/scripts/shared_files.py check shared/pin.json
@@ -108,7 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [forwarding, host, compliance, transports, profiles]
+        part: [forwarding, host, compliance, transports, profiles, cloud]
     env:
       SELECT: not eol
       TESTS: test_${{ matrix.part }}.py

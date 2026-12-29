@@ -14,7 +14,9 @@
   changed_when: true
   # ansible-lint templates this without the role defaults and warns that unique
   # fell back to Ansible's own filter. A run has the defaults, so it never does.
-  loop: "{{ [hyperi_audit_port_audit, hyperi_audit_port_syslog] | unique }}"
+  loop: >-
+    {{ [hyperi_audit_port_audit, hyperi_audit_port_syslog,
+        hyperi_audit_cloud.port | default(hyperi_audit_port_audit)] | map('string') | unique }}
   when: hyperi_audit_seports.stdout is not search('(?m)^\\S+\\s+tcp\\s+(.*[ ,])?' ~ item ~ '(,|$)')
 
 - name: Check whether the audit log read policy is loaded

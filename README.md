@@ -47,7 +47,7 @@ Most deployments set two or three of these. Every variable is in [docs/configura
 
 | Variable | Default | Sets |
 |---|---|---|
-| `hyperi_audit_receiver_address` | none, required | The receiver's host name or IP. |
+| `hyperi_audit_receiver_address` | none | The receiver's host name or IP. With forwarding on, empty sends to a [cloud log service](docs/transport.md#cloud-log-services) where the host has one, else the run stops. |
 | `hyperi_audit_level` | `medium` | `low`, `medium` or `high`. |
 | `hyperi_audit_use_cases` | `[]` | Overlays: `webserver`, `edge`, `container-host`. |
 | `hyperi_audit_transport` | `tcp` | `tcp`, `syslog-tls`, `relp` or `relp-tls`. |
