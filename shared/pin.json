@@ -1,7 +1,7 @@
 {
   "from": "hyperi-io/hyperi-agent",
-  "version": "v0.5.2",
-  "commit": "a5509f198169ae0d417ec04b97e495d0df325a55",
+  "version": "v0.6.2",
+  "commit": "eb7ae7f8a0e55845dcafc2518051dc43523eec93",
   "hold": [],
   "folders": [
     "compliance/cases",
@@ -11,7 +11,7 @@
   "files": {
     "attack/LICENSE-MITRE.txt": "738144f7fb054722a4ef9d3367c51710341dc12fc574c6ac3a41daaaecd8bf5e",
     "attack/attack.json": "c7aaae914187e6ad4c6047cb302121e50d93b2eefd159824545f12018ace1701",
-    "compliance/README.md": "a34adfc825f9c2e900cdd98f85e52ef466e7cdc099edbe0c7e0ed5d11ae2f2c0",
+    "compliance/README.md": "f316bb1233e434a4f5e08f19d26f9f9acaba849e5a1f9540525293a21eccf95b",
     "compliance/cases/all-quotes.json": "1c5c6f0431d720c0e5aab6d65cfe75de50f5bc7c42b45288969fc19cf55a4917",
     "compliance/cases/allowed-until.json": "107dff6996086521eda0cbfe236df2cf148e42ce4b60560254cee1815ed0ca64",
     "compliance/cases/axis-not-set.json": "4a9f4c6c7dc29a7a682d544f94a1bf3166810af327cd1d97f1e6a72931193083",
