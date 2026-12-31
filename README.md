@@ -8,6 +8,10 @@ Linux endpoint audit for EdgeStream Hub and Syslog destinations.
 > 2. Platform-native, opinionated and automated: the platform's own logging, configured and deployed by us. Sysmon and the Windows audit policy (edge-integration-windows), auditd and rsyslog (edge-integration-linux), Endpoint Security and the unified log (edge-integration-macos).
 > 3. An agent, for what neither reaches: hosts outside a domain, log files, and channels WEF cannot carry, such as DNS server analytic logging. Ours is hyperi-agent. Third-party agents a site already runs, such as Elastic Beats, are taken natively too.
 
+> **Why we build it this way:** "If you want people to do the right thing, make that the easy option"
+>
+> The best setup is the one you get for free by default. Name a receiver and you get the medium audit rules, from the distro's own packages, added beside whatever the host already has. Encryption is the one step left to you, as it needs a certificate from your site.
+
 [![CI](https://github.com/hyperi-io/edge-integration-linux/actions/workflows/test-harness.yml/badge.svg)](https://github.com/hyperi-io/edge-integration-linux/actions/workflows/test-harness.yml) [![Licence](https://img.shields.io/github/license/hyperi-io/edge-integration-linux)](https://github.com/hyperi-io/edge-integration-linux/blob/main/LICENSE)
 
 ## What it does
