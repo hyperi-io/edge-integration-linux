@@ -11,7 +11,7 @@ What each audit ruleset costs a working server, and how many events auditd can t
 | Clock cycles | Check a rule on a call | Log an event | Checks one event pays for |
 | --- | ---: | ---: | ---: |
 | debian-13 | 11 | 156,249 | 13,748 |
-| rocky-9 | 12 | 259,672 | 21,130 |
+| rocky-9 | 10 | 510,049 | 50,985 |
 
 <!-- /bench -->
 
@@ -98,9 +98,9 @@ Kernel 5.14 pays more for each rule than 6.12 does, so the 1 KB nginx job has hi
 
 | Level | Rules checked on every call | Job nearest its cap | CPU added | Cap |
 | --- | ---: | --- | ---: | ---: |
-| low | 57 | nginx, a 1 KB file | +37% | 40% |
-| medium | 71 | nginx, a 1 KB file | +48% | 55% |
-| high | 94 | nginx, a 1 KB file | +65% | 70% |
+| low | 57 | nginx, a 1 KB file | +39% | 40% |
+| medium | 71 | nginx, a 1 KB file | +50% | 55% |
+| high | 94 | nginx, a 1 KB file | +67% | 70% |
 
 The caps here for nginx, a 1 KB file: 40% for `low`, 55% for `medium`, 70% for `high`.
 
@@ -108,7 +108,7 @@ The caps here for nginx, a 1 KB file: 40% for `low`, 55% for `medium`, 70% for `
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/audit-cost-rocky-9-dark.svg">
-  <img alt="Grid of workloads against rulesets on Rocky 9, each cell how many times the CPU of no rules. The six server jobs stay under twice it, and high takes over five times on the job of 2,000 files" src="img/audit-cost-rocky-9-light.svg">
+  <img alt="Grid of workloads against rulesets on Rocky 9, each cell how many times the CPU of no rules. The six server jobs stay under twice it, and high takes over nine times on the job of 2,000 files" src="img/audit-cost-rocky-9-light.svg">
 </picture>
 
 CPU for each request or job, against no rules:
@@ -117,13 +117,13 @@ CPU for each request or job, against no rules:
 
 | Workload | stig | low | medium | high | two runs with no rules |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| nginx, a 1 KB file | +20% | +37% | +48% | +65% | 4% |
-| nginx, proxying each request | +7% | +17% | +21% | +30% | 1% |
-| PostgreSQL, one-row reads | +3% | +7% | +8% | +12% | 1% |
-| PostgreSQL, writes | +4% | +9% | +9% | +15% | 3% |
-| Valkey, GETs on 200 connections | +6% | +17% | +20% | +31% | 3% |
-| make, 150 C files | +4% | +6% | +9% | +18% | 1% |
-| unpack, chmod and delete 2,000 files | +353% | +14% | +14% | +431% | 2% |
+| nginx, a 1 KB file | +21% | +39% | +50% | +67% | 2% |
+| nginx, proxying each request | +6% | +16% | +20% | +29% | 3% |
+| PostgreSQL, one-row reads | +6% | +7% | +9% | +12% | 3% |
+| PostgreSQL, writes | +4% | +8% | +7% | +10% | 2% |
+| Valkey, GETs on 200 connections | +6% | +16% | +22% | +32% | 1% |
+| make, 150 C files | +6% | +6% | +9% | +22% | 3% |
+| unpack, chmod and delete 2,000 files | +601% | +14% | +16% | +817% | 1% |
 
 <!-- /bench -->
 
@@ -133,12 +133,12 @@ One system call, or the few it takes to open and close a file, make a connection
 
 | Clock cycles a call | no rules | stig | low | medium | high |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `getppid`, the cheapest call there is | 306 | 559 | 701 | 931 | 1,461 |
-| write 64 bytes | 1,351 | 1,616 | 1,998 | 2,240 | 2,578 |
-| open and close a file | 3,065 | 4,532 | 5,570 | 6,223 | 6,973 |
-| stat a file | 1,400 | 2,344 | 3,004 | 3,301 | 3,525 |
-| TCP connect, accept and close | 46,850 | 49,600 | 53,270 | 55,500 | 79,520 |
-| start a program | 1,062,000 | 1,082,000 | 1,154,000 | 1,209,000 | 1,539,000 |
+| `getppid`, the cheapest call there is | 320 | 566 | 776 | 989 | 1,260 |
+| write 64 bytes | 1,347 | 1,627 | 1,945 | 2,201 | 2,462 |
+| open and close a file | 3,046 | 4,543 | 5,597 | 6,164 | 6,383 |
+| stat a file | 1,411 | 2,345 | 2,982 | 3,277 | 3,272 |
+| TCP connect, accept and close | 48,035 | 49,920 | 52,544 | 54,931 | 102,499 |
+| start a program | 1,083,390 | 1,088,280 | 1,139,280 | 1,200,960 | 2,786,570 |
 
 <!-- /bench -->
 
@@ -151,7 +151,7 @@ Events from one login session that unpacks, changes and deletes 2,000 files thre
 | stig | 12,334 | 0 |
 | low | 27 | 0 |
 | medium | 29 | 0 |
-| high | 18,634 | 0 |
+| high | 18,636 | 0 |
 
 <!-- /bench -->
 
