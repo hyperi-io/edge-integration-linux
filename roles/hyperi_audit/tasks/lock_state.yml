@@ -1,0 +1,15 @@
+---
+# auditctl -s prints "enabled=2" (audit 2.x) or "enabled 2" (3.x and later) on a
+# locked kernel. Without audit netlink, as in a container, it fails or blocks, so
+# it runs under a timeout and anything but success reads as unlocked.
+- name: Check whether the kernel audit config is locked
+  ansible.builtin.command:
+    argv: [timeout, "10", auditctl, -s]
+  register: hyperi_audit_status
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Record the lock state
+  ansible.builtin.set_fact:
+    hyperi_audit_immutable: "{{ hyperi_audit_status.rc == 0 and hyperi_audit_status.stdout is search('enabled[ =]2') }}"

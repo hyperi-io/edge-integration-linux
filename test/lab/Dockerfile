@@ -2,5 +2,5 @@ FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f0
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates curl cloud-image-utils openssh-client qemu-system-x86 qemu-utils \
+        ca-certificates curl cloud-image-utils iproute2 openssh-client qemu-system-x86 qemu-utils \
     && rm -rf /var/lib/apt/lists/*

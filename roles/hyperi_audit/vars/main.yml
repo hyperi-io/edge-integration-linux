@@ -1,10 +1,98 @@
 ---
+# Lightest first: the highest one named wins.
+hyperi_audit_levels: [low, medium, high]
+hyperi_audit_wanted: "{{ hyperi_audit_services | hyperi_audit_services_wanted(hyperi_audit_profiles) }}"
+
+# Files in a home folder that hold a login. A program in own reads its file unlogged where
+# each of its runs logs, and never with build. aws and gcloud run on Python and npm on
+# Node, so theirs can't be told apart.
+hyperi_audit_login_files:
+  - {path: .aws/credentials}
+  - {path: .kube/config}
+  - {path: .docker/config.json, own: [/usr/bin/docker]}
+  - {path: .config/gcloud/application_default_credentials.json}
+  - {path: .config/gh/hosts.yml}
+
+# What the developer and build overlays add to them.
+hyperi_audit_developer_login_files:
+  - {path: .ssh/id_rsa, own: &ssh_tools [/usr/bin/ssh, /usr/bin/ssh-add, /usr/bin/ssh-keygen]}
+  - {path: .ssh/id_ecdsa, own: *ssh_tools}
+  - {path: .ssh/id_ed25519, own: *ssh_tools}
+  - {path: .ssh/id_ecdsa_sk, own: *ssh_tools}
+  - {path: .ssh/id_ed25519_sk, own: *ssh_tools}
+  - path: .git-credentials
+    own: &git_store
+      - /usr/lib/git-core/git-credential-store
+      - /usr/libexec/git-core/git-credential-store
+  - {path: .config/git/credentials, own: *git_store}
+  - {path: .npmrc}
+  - {path: .pypirc}
+  - {path: .cargo/credentials.toml}
+  - {path: .m2/settings.xml}
+  - {path: .gradle/gradle.properties}
+  - {path: .nuget/NuGet/NuGet.Config}
+  - {path: .config/gcloud/credentials.db}
+  - {path: .azure/msal_token_cache.json}
+  - {path: .vault-token, own: [/usr/bin/vault, /usr/local/bin/vault, /usr/bin/bao, /usr/local/bin/bao]}
+  - {path: .terraform.d/credentials.tfrc.json}
+  - {path: .claude/.credentials.json}
+  - {path: .codex/auth.json}
+  - {path: .copilot/config.json}
+  - {path: .pgpass}
+  - {path: .databrickscfg}
+  - {path: .gemini/oauth_creds.json}
+  - {path: .config/containers/auth.json, own: [/usr/bin/podman]}
+  - {path: .config/glab-cli/config.yml, own: [/usr/bin/glab]}
+  - {path: .config/composer/auth.json}
+  - {path: .gem/credentials}
+  - {path: .cache/huggingface/token}
+  - {path: .netrc}
+  - {path: .bash_history, own: [/usr/bin/bash]}
+  - {path: .zsh_history, own: [/usr/bin/zsh]}
+
+# Files that tell an editor or an AI agent to run something. ~/.claude.json has MCP
+# servers too, and Claude Code rewrites it all day.
+hyperi_audit_developer_autorun_files:
+  - .claude/settings.json
+  - .claude/settings.local.json
+  - .claude/CLAUDE.md
+  - .codex/config.toml
+  - .codex/AGENTS.md
+  - .gemini/settings.json
+  - .gemini/GEMINI.md
+  - .copilot/mcp-config.json
+  - .cursor/mcp.json
+  - .codeium/windsurf/mcp_config.json
+  - .kiro/settings/mcp.json
+  - .config/Code/User/settings.json
+  - .config/Code/User/tasks.json
+  - .config/Code/User/mcp.json
+  - .config/git/config
+  - .gitconfig
+  - .ssh/config
+
+# Each VS Code family editor lists what is installed in one file.
+hyperi_audit_developer_extension_files:
+  - .vscode/extensions/extensions.json
+  - .vscode-server/extensions/extensions.json
+  - .cursor/extensions/extensions.json
+  - .cursor-server/extensions/extensions.json
+  - .windsurf/extensions/extensions.json
+  - .local/share/code-server/extensions/extensions.json
+
+hyperi_audit_home_dirs: >-
+  {{ (['.ssh', '.config', '.config/systemd', '.config/systemd/user']
+      + (hyperi_audit_login_files + hyperi_audit_developer_login_files) | map(attribute='path') | map('dirname') | list
+      + (hyperi_audit_developer_autorun_files + hyperi_audit_developer_extension_files) | map('dirname') | list)
+     | reject('equalto', '') | unique | list }}
+
 # Every directory hyperi-audit.rules.j2 watches. The role checks which exist
-# here: those get a cheap syscall-scoped rule, the rest a path watch.
+# here: those get a syscall-scoped rule, the rest a path watch.
 hyperi_audit_watch_dirs:
   - /var/log/audit
   - /etc/audit
   - /etc/audisp
+  - /etc/audisp/plugins.d
   - /etc/modprobe.d
   - /etc/sysctl.d
   - /etc/cron.d
@@ -16,7 +104,6 @@ hyperi_audit_watch_dirs:
   - /var/spool/at
   - /etc/init.d
   - /etc/init
-  - /etc/systemd/system
   - /usr/lib/systemd/system
   - /etc/systemd
   - /usr/lib/systemd
@@ -33,11 +120,14 @@ hyperi_audit_watch_dirs:
   - /root/.ssh
   - /etc/sysconfig/network-scripts
   - /etc/network
+  - /etc/network/if-up.d
   - /etc/NetworkManager
+  - /etc/NetworkManager/dispatcher.d
   - /etc/rsyslog.d
   - /etc/selinux
   - /etc/apparmor
   - /etc/apparmor.d
+  - /etc/apparmor.d/disable
   - /etc/postfix
   - /etc/exim4
   - /etc/docker
@@ -51,22 +141,29 @@ hyperi_audit_watch_dirs:
   - /usr/lib/x86_64-linux-gnu/security
   - /usr/lib/aarch64-linux-gnu/security
   - /usr/lib/security
-  - /etc/systemd/system-generators
   - /usr/local/lib/systemd/system-generators
   - /usr/local/lib/systemd
   - /boot
   - /usr/lib/udev/rules.d
   - /run/udev/rules.d
   - /etc/polkit-1
+  - /etc/polkit-1/rules.d
   - /etc/krb5.conf.d
   - /etc/sssd
+  - /etc/sssd/conf.d
   - /etc/iptables
   - /etc/syslog-ng
   - /var/www
   - /srv/www
   - /srv/http
   - /usr/share/nginx/html
-
+  - /var/lib/systemd/linger
+  - /root/.config/systemd
+  - /root/.aws
+  - /root/.kube
+  - /root/.docker
+  - /root/.config/gcloud
+  - /root/.config/gh
 
 # ausyscall table names per host architecture: b64 is the native ABI, b32 the
 # 32-bit compat ABI the tripwire rules watch.
@@ -77,10 +174,37 @@ hyperi_audit_syscall_tables:
 # The config each service reads at start, and the SELinux policy rsyslog starts
 # under. A change since the last applied fingerprint restarts it.
 hyperi_audit_service_config:
-  auditd: [/etc/audit/auditd.conf, /etc/audit/rules.d]
+  auditd: [/etc/audit/auditd.conf, /etc/audit/rules.d, /etc/audit/audit.rules]
   rsyslog: [/etc/rsyslog.conf, /etc/rsyslog.d, "{{ hyperi_audit_selinux_source }}"]
 
+# A shell pattern for a path no rule can hold, or that would end a line early.
+hyperi_audit_odd_path: "*[!A-Za-z0-9_./@:+,~%=-]*"
+
+hyperi_audit_selinux_enabled: "{{ ((ansible_facts['selinux'] | default({})).status | default('disabled')) == 'enabled' }}"
+
 hyperi_audit_stamp: /var/lib/hyperi_audit/applied.json
+
+# What auditd.conf had before the role.
+hyperi_audit_record: /var/lib/hyperi_audit/before.json
+hyperi_audit_removing: /var/lib/hyperi_audit/had-forwarder
+
+# These mark the role's edits to audit.rules and rsyslog.conf, for a removal to undo.
+hyperi_audit_off_mark: "# hyperi_audit: "
+hyperi_audit_block_mark: "# {mark} hyperi_audit"
+
+# log_group: Debian rsyslog runs as a member of adm and must read audit.log.
+# ENRICHED needs audit 2.8. incremental_async needs 2.6. priority_boost 4 is the
+# auditd default, 2 keeps the low level lighter.
+hyperi_audit_auditd_conf:
+  name_format: hostname
+  priority_boost: "{{ '2' if hyperi_audit_effective_level == 'low' else '4' }}"
+  log_group: "{{ 'adm' if ansible_facts['os_family'] == 'Debian' else 'root' }}"
+  log_format: "{{ 'ENRICHED' if hyperi_audit_auditd_version is version('2.8', '>=') else 'RAW' }}"
+  max_log_file_action: ROTATE
+  max_log_file: "100"
+  num_logs: "5"
+  flush: "{{ 'incremental_async' if hyperi_audit_auditd_version is version('2.6', '>=') else 'incremental' }}"
+  freq: "200"
 
 # Host names and IPv4 have no colon, IPv6 has at least two, so host:port fails both.
 hyperi_audit_hostname_re: '^(?=.{1,253}\Z)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?\Z'

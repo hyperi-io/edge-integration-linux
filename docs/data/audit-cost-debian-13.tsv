@@ -1,0 +1,30 @@
+# source: test/lab/bench_docs.py
+subject	ruleset	value
+nginx, a 1 KB file	stig	1.09
+nginx, a 1 KB file	low	1.17
+nginx, a 1 KB file	medium	1.24
+nginx, a 1 KB file	high	1.34
+nginx, proxying each request	stig	1.09
+nginx, proxying each request	low	1.17
+nginx, proxying each request	medium	1.28
+nginx, proxying each request	high	1.32
+PostgreSQL, one-row reads	stig	1.03
+PostgreSQL, one-row reads	low	1.08
+PostgreSQL, one-row reads	medium	1.10
+PostgreSQL, one-row reads	high	1.13
+PostgreSQL, writes	stig	1.12
+PostgreSQL, writes	low	1.11
+PostgreSQL, writes	medium	1.11
+PostgreSQL, writes	high	1.11
+Valkey, GETs on 200 connections	stig	1.03
+Valkey, GETs on 200 connections	low	1.19
+Valkey, GETs on 200 connections	medium	1.21
+Valkey, GETs on 200 connections	high	1.32
+make, 150 C files	stig	1.05
+make, 150 C files	low	1.08
+make, 150 C files	medium	1.11
+make, 150 C files	high	1.21
+unpack, chmod and delete 2,000 files	stig	2.46
+unpack, chmod and delete 2,000 files	low	1.11
+unpack, chmod and delete 2,000 files	medium	1.16
+unpack, chmod and delete 2,000 files	high	4.39

@@ -1,12 +1,13 @@
 {
   "from": "hyperi-io/hyperi-agent",
-  "version": "v0.6.2",
-  "commit": "eb7ae7f8a0e55845dcafc2518051dc43523eec93",
+  "version": "v0.6.4+9",
+  "commit": "d779ddf7c542f3d4c6e38f1a0228392759a31edb",
   "hold": [],
   "folders": [
     "compliance/cases",
     "compliance/config-cases",
-    "compliance/examples"
+    "compliance/examples",
+    "rules/profiles"
   ],
   "files": {
     "attack/LICENSE-MITRE.txt": "738144f7fb054722a4ef9d3367c51710341dc12fc574c6ac3a41daaaecd8bf5e",
@@ -349,11 +350,16 @@
     "compliance/services/nginx.yaml": "3f24e7203f82223f78d28707de018a415af6b4e45c6d2fcffd63ec3d4eb58ff0",
     "compliance/services/postgresql.yaml": "515b4ba6c23009a679c427433e615c18e1403e3804e63369d0daa0858fbd20ff",
     "rules/fields.json": "a0f58e64887b92ce1430719c5658a791960efafaa1e78433302a5878f9207581",
-    "rules/labels/linux.json": "e93e2003b6b6ab4f84f43902c00c5f37d7a785e5158b7ab235bc9bb1c581fa74",
-    "rules/schema.json": "9dc77bac439009e51b7b2b59a14f5308408e4464ee0abd696803f3fa20ee8864",
+    "rules/labels/linux.json": "9343bda9a085a122fb5f4c6bc0ca00174271534ba0e2e58c8a8d4f835ae09102",
+    "rules/profiles/goals.json": "cd2105cf2f9f46b4bcc7e56be98e72588e2123b2566631c73013a746e1779118",
+    "rules/profiles/labels.json": "6b184f97d1d1f640745348c30bfe3ac9efaf765316d092d2d0b3712724ba0805",
+    "rules/profiles/schema.json": "c932d34f397f83b9540a68f6b278185ad9856067775bc094ed58a0aae18651ed",
+    "rules/profiles/services.json": "9b0eb83fd4693763d91b4331d0f20b29f77e4e8a835269f12ea8510c8c0757cb",
+    "rules/profiles/standards.json": "fc9b5410ec22ef1698ea1860797696f8e23e4dad72725083c09c60104ba437c9",
+    "rules/schema.json": "39d4f1712a010312eb876404a23f43b3d3bcc86b63722c26cee500d665e46702",
     "rules/workflow/shared-files.yml": "270cbcef953e911c5f3b09fba5d9f064203df9f29ac7ff1e9836d12a7451e526",
-    "scripts/rules.py": "7de400cd5b0936fb5d98bc9753a5b7271d82e5c2300d54e1bee927c6c8c43f51",
-    "scripts/shared_files.py": "c1d51f5a9efaff4b45556dc2a4f1049d2059ea24fda30cb1536772cb7f3b8f55",
-    "scripts/web.py": "a4e5d96843d70da2293f1ba9df3b900efdc865fed965460b986f66deb87e6503"
+    "scripts/rules.py": "822cd4b61580148966597f3ec271ca783c66daebd441449b66f6705156e08725",
+    "scripts/shared_files.py": "e469ecfe0fe15190c6db23b52d062e901a0e501f7470b609d58002d7d4bf359b",
+    "scripts/web.py": "0e700dc16d4ef51fb39d875d949eb929de6201d84a9b7fd7c35072944ecae491"
   }
 }

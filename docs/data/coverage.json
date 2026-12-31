@@ -1,0 +1,630 @@
+{
+  "format": 1,
+  "about": "Which audit keys show each goal in shared/rules/profiles/goals.json. That file has the profiles that show it. records are auditd's and PAM's own, with no rule. syslog is the system log the forwarder sends. not has the service overlays that lack it. by has the keys of a profile that shows a goal by fewer than all of them.",
+  "goals": {
+    "signed-in": {
+      "records": [
+        "USER_LOGIN",
+        "USER_START"
+      ],
+      "syslog": true
+    },
+    "sign-in-failed": {
+      "records": [
+        "USER_AUTH",
+        "USER_LOGIN"
+      ],
+      "syslog": true
+    },
+    "account-changed": {
+      "keys": [
+        "account_tools",
+        "localuser",
+        "shadow_write",
+        "passwd"
+      ]
+    },
+    "admin-group-changed": {
+      "keys": [
+        "localgroup",
+        "account_tools"
+      ]
+    },
+    "sudo-rule-added": {
+      "keys": [
+        "sudoers"
+      ]
+    },
+    "ssh-key-added": {
+      "keys": [
+        "ssh_keys",
+        "root_ssh"
+      ]
+    },
+    "sign-in-method-changed": {
+      "keys": [
+        "pam",
+        "sshd",
+        "authconfig"
+      ]
+    },
+    "password-store-read": {
+      "keys": [
+        "shadow"
+      ]
+    },
+    "admin-commands": {
+      "keys": [
+        "admin_exec",
+        "root_exec"
+      ]
+    },
+    "person-commands": {
+      "keys": [
+        "session_exec"
+      ]
+    },
+    "service-starts-shell": {
+      "keys": [
+        "service_shell"
+      ],
+      "note": "not a service that runs as root"
+    },
+    "service-runs-program": {
+      "keys": [
+        "service_exec"
+      ],
+      "note": "webshell in the web overlay. The others left out start programs all day, or have no account of their own",
+      "not": [
+        "automation",
+        "backup",
+        "build",
+        "container",
+        "hypervisor",
+        "jump",
+        "mail",
+        "web"
+      ]
+    },
+    "program-run-from-temp": {
+      "keys": [
+        "root_tmp",
+        "root_vartmp",
+        "root_devshm",
+        "devshm_exec"
+      ],
+      "note": "by root, and by anyone from /dev/shm. Every account's from /tmp at high, as tmp_exec"
+    },
+    "system-lookalike-run": {
+      "keys": [
+        "session_exec"
+      ],
+      "note": "the path is in the event, and the receiver compares it"
+    },
+    "tunnel-run": {
+      "keys": [
+        "tunnel",
+        "ssh"
+      ]
+    },
+    "bash-connects-out": {
+      "keys": [
+        "shell_connect"
+      ]
+    },
+    "person-connects-out": {
+      "keys": [
+        "connect4",
+        "connect6",
+        "shell_connect"
+      ],
+      "by": {
+        "connections": [
+          "connect4",
+          "connect6"
+        ]
+      }
+    },
+    "every-connection-out": {
+      "keys": [
+        "connect4",
+        "connect6"
+      ],
+      "note": "From medium up, bash's own log as shell_connect"
+    },
+    "startup-entry-added": {
+      "keys": [
+        "systemd",
+        "cron",
+        "at",
+        "init",
+        "rclocal",
+        "autostart",
+        "udev"
+      ],
+      "note": "a home's folders as they were when the rules loaded"
+    },
+    "shell-startup-changed": {
+      "keys": [
+        "shellprofile",
+        "rootbash"
+      ],
+      "note": "the host's and root's. Each person's at high and developer"
+    },
+    "person-shell-startup-changed": {
+      "keys": [
+        "shellprofile"
+      ]
+    },
+    "package-hook-changed": {
+      "keys": [
+        "etc_write"
+      ]
+    },
+    "preload-changed": {
+      "keys": [
+        "ldpreload"
+      ]
+    },
+    "kernel-module-loaded": {
+      "keys": [
+        "mod"
+      ]
+    },
+    "kernel-program-loaded": {
+      "keys": [
+        "ebpf"
+      ]
+    },
+    "system-config-changed": {
+      "keys": [
+        "etc_write"
+      ]
+    },
+    "ssh-program-replaced": {
+      "keys": [
+        "ssh_binary"
+      ]
+    },
+    "hosts-file-changed": {
+      "keys": [
+        "hosts"
+      ]
+    },
+    "trust-store-changed": {
+      "keys": [
+        "etc_write"
+      ],
+      "note": "/etc/ssl/certs and /etc/pki"
+    },
+    "setuid-bit-set": {
+      "keys": [
+        "setuid_set"
+      ]
+    },
+    "file-history": {
+      "keys": [
+        "filedel",
+        "perm_mod"
+      ],
+      "note": "dates and what root deletes are at high alone, as time and filedel_root"
+    },
+    "home-mass-deleted": {
+      "keys": [
+        "session_exec",
+        "filedel"
+      ],
+      "by": {
+        "developer": [
+          "session_exec"
+        ],
+        "jump": [
+          "session_exec"
+        ],
+        "compliance": [
+          "filedel"
+        ]
+      }
+    },
+    "audit-rules-changed": {
+      "keys": [
+        "auditconfig",
+        "audittools"
+      ],
+      "records": [
+        "CONFIG_CHANGE"
+      ]
+    },
+    "logs-cleared": {
+      "keys": [
+        "login",
+        "auditlog"
+      ],
+      "note": "not the systemd journal"
+    },
+    "protection-turned-off": {
+      "keys": [
+        "selinux",
+        "apparmor",
+        "systemd"
+      ]
+    },
+    "clock-changed": {
+      "keys": [
+        "clock"
+      ]
+    },
+    "sensor-stopped": {
+      "keys": [
+        "systemd"
+      ],
+      "records": [
+        "DAEMON_END"
+      ]
+    },
+    "setuid-program-run": {
+      "keys": [
+        "setuid_exec",
+        "sudo",
+        "su",
+        "passwd"
+      ]
+    },
+    "process-memory-written": {
+      "keys": [
+        "ptrace",
+        "process_vm_write"
+      ]
+    },
+    "process-memory-read": {
+      "keys": [
+        "process_vm_read"
+      ]
+    },
+    "user-namespace-made": {
+      "keys": [
+        "namespace"
+      ],
+      "note": "not one made with clone3, whose flags a rule can't read"
+    },
+    "raw-packet-socket": {
+      "keys": [
+        "raw_socket"
+      ]
+    },
+    "io-uring-ring-made": {
+      "keys": [
+        "io_uring"
+      ]
+    },
+    "memory-only-program": {
+      "keys": [
+        "memfd"
+      ]
+    },
+    "kernel-crypto-socket": {
+      "keys": [
+        "af_alg"
+      ]
+    },
+    "kernel-tls-set-up": {
+      "keys": [
+        "ktls"
+      ],
+      "note": "The nginx service is left out, as it uses it"
+    },
+    "kernel-setting-changed": {
+      "keys": [
+        "sysctl_config"
+      ]
+    },
+    "32-bit-program-changes-etc": {
+      "keys": [
+        "etc_write"
+      ]
+    },
+    "disk-device-made": {
+      "keys": [
+        "specialfiles"
+      ],
+      "note": "made, not opened"
+    },
+    "container-escape-step": {
+      "keys": [
+        "container_escape"
+      ],
+      "note": "needs AppArmor or SELinux. Not from a privileged container on AppArmor, which looks the same as the host"
+    },
+    "container-socket-used": {
+      "keys": [
+        "docker_sock",
+        "runtime_sock"
+      ]
+    },
+    "container-runtime-changed": {
+      "keys": [
+        "runtime_binary",
+        "docker_config",
+        "etc_write"
+      ]
+    },
+    "privileged-container-started": {
+      "keys": [
+        "specialfiles"
+      ],
+      "note": "by the device it makes for each of the host's disks"
+    },
+    "cluster-config-changed": {
+      "keys": [
+        "service_config"
+      ]
+    },
+    "container-tool-run": {
+      "keys": [
+        "docker",
+        "podman",
+        "runc",
+        "crun",
+        "ctr",
+        "crictl"
+      ]
+    },
+    "cloud-login-read": {
+      "keys": [
+        "cred_read"
+      ]
+    },
+    "login-file-copied": {
+      "keys": [
+        "session_exec"
+      ],
+      "note": "the read logs as cred_read too, where the file is one the profile watches"
+    },
+    "service-config-changed": {
+      "keys": [
+        "service_config"
+      ],
+      "not": [
+        "jump"
+      ]
+    },
+    "service-program-replaced": {
+      "keys": [
+        "service_binary"
+      ],
+      "not": [
+        "jump"
+      ]
+    },
+    "service-admin-tool-run": {
+      "keys": [
+        "service_tool"
+      ],
+      "not": [
+        "build",
+        "jump"
+      ]
+    },
+    "service-secret-read": {
+      "keys": [
+        "service_secret"
+      ]
+    },
+    "guest-stopped-or-unprotected": {
+      "keys": [
+        "service_tool"
+      ]
+    },
+    "database-runs-commands": {
+      "keys": [
+        "service_exec"
+      ],
+      "note": "the command it runs, not the setting. Not Oracle's, nor PostgreSQL's where it archives with a command of its own"
+    },
+    "credential-stores-read-together": {
+      "keys": [
+        "cred_read"
+      ],
+      "note": "The files in hyperi_audit_login_files and hyperi_audit_developer_login_files, where their folder was there when the rules loaded. An ssh key whose name isn't one of the five standard ones isn't seen"
+    },
+    "home-searched-for-secrets": {
+      "keys": [
+        "session_exec"
+      ]
+    },
+    "package-install-starts-program": {
+      "keys": [
+        "session_exec"
+      ],
+      "note": "A command another rule names logs under that key, such as curl. The parent is a process number, to join on"
+    },
+    "fetched-runtime-run": {
+      "keys": [
+        "session_exec"
+      ]
+    },
+    "agent-run-approvals-off": {
+      "keys": [
+        "session_exec"
+      ],
+      "note": "By its arguments"
+    },
+    "autorun-config-written": {
+      "keys": [
+        "autorun"
+      ],
+      "note": "Files in a home folder, not in a project. ~/.claude.json is left out, as Claude Code rewrites it all day"
+    },
+    "editor-or-agent-starts-downloader": {
+      "keys": [
+        "curl",
+        "wget",
+        "session_exec"
+      ],
+      "note": "A command another rule names logs under that key, such as curl. The parent is a process number, to join on"
+    },
+    "editor-extension-changed": {
+      "keys": [
+        "extension"
+      ],
+      "note": "When and by what, not which extension"
+    },
+    "dev-server-starts-shell": {
+      "keys": [
+        "session_exec"
+      ],
+      "note": "A command another rule names logs under that key, such as curl. The parent is a process number, to join on"
+    },
+    "token-asked-of-a-tool": {
+      "keys": [
+        "session_exec"
+      ]
+    },
+    "git-history-rewritten": {
+      "keys": [
+        "session_exec"
+      ]
+    },
+    "runner-registered": {
+      "keys": [
+        "session_exec"
+      ]
+    },
+    "standard-named-rules": {
+      "keys": [
+        "privileged",
+        "denied",
+        "perm_mod",
+        "filedel"
+      ]
+    },
+    "remote-support-tool-run": {
+      "keys": [
+        "rat"
+      ],
+      "note": "rat has TeamViewer, rdesktop and xfreerdp. Others show as a command at high, developer and jump",
+      "by": {
+        "developer": [
+          "session_exec"
+        ],
+        "jump": [
+          "session_exec"
+        ]
+      }
+    },
+    "sync-tool-run": {
+      "keys": [
+        "session_exec"
+      ]
+    },
+    "backups-deleted": {
+      "keys": [
+        "session_exec"
+      ],
+      "note": "by a person's command"
+    },
+    "software-installed": {
+      "keys": [
+        "pkg"
+      ],
+      "note": "by anyone, with a package manager"
+    },
+    "firewall-turned-off": {
+      "keys": [
+        "firewall"
+      ]
+    },
+    "firewall-rule-added": {
+      "keys": [
+        "firewall"
+      ]
+    },
+    "signed-in-over-network": {
+      "records": [
+        "USER_LOGIN"
+      ],
+      "syslog": true
+    },
+    "ssh-tunnel-run": {
+      "keys": [
+        "ssh"
+      ],
+      "note": "each run of ssh, with its arguments"
+    },
+    "git-hook-added": {
+      "keys": [
+        "session_exec"
+      ]
+    },
+    "git-hooks-folder-set": {
+      "keys": [
+        "session_exec",
+        "autorun"
+      ],
+      "note": "core.hooksPath set by command or in the person's git config",
+      "by": {
+        "high": [
+          "session_exec"
+        ],
+        "jump": [
+          "session_exec"
+        ],
+        "build": [
+          "autorun"
+        ]
+      }
+    },
+    "downloaded-script-run": {
+      "keys": [
+        "session_exec"
+      ]
+    },
+    "vpn-signed-in": {
+      "syslog": true,
+      "note": "from the VPN's own log. No audit rule can see it"
+    },
+    "tls-settings-checked": {
+      "differs": "turned on by `hyperi_audit_compliance`, with forwarding on, and not by a profile"
+    },
+    "host-started-or-stopped": {
+      "records": [
+        "SYSTEM_BOOT",
+        "SYSTEM_SHUTDOWN",
+        "DAEMON_START",
+        "DAEMON_END"
+      ],
+      "syslog": true
+    },
+    "host-looked-over": {
+      "keys": [
+        "recon_user",
+        "recon_host",
+        "recon_network",
+        "recon_scan",
+        "recon_security",
+        "recon_shares"
+      ],
+      "by": {
+        "developer": [
+          "session_exec"
+        ],
+        "jump": [
+          "session_exec"
+        ]
+      }
+    },
+    "files-packed": {
+      "keys": [
+        "archive"
+      ],
+      "by": {
+        "developer": [
+          "session_exec"
+        ],
+        "jump": [
+          "session_exec"
+        ]
+      }
+    }
+  }
+}

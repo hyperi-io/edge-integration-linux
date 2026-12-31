@@ -22,13 +22,13 @@ Azure's and Google's agents read the host's syslog themselves, so neither tag pr
 
 ## The role adds rules, and its control lines govern the host
 
-The role writes `/etc/audit/rules.d/hyperi-audit.rules` and leaves the rest of `rules.d` alone, with one exception. It removes `-a task,never` from `audit.rules` on any distro, even if you added it, because no syscall rule fires while that is loaded. Reboot the host after that run. A deploy stops when another file has the line.
+The role writes `/etc/audit/rules.d/hyperi-audit.rules` and leaves the rest of `rules.d` alone, with one exception. It comments out `-a task,never` in `audit.rules` on any distro, even if you added it, because no syscall rule fires while that is loaded. Reboot the host where the role asks you to. A deploy stops when another file has the line.
 
 `augenrules` merges them all and keeps the last `-b`, `-f`, `--backlog_wait_time` and `-e` it reads, which are the role's, because its file sorts after `audit.rules` and every `NN-*.rules`. Those settings then apply to the whole merged ruleset:
 
 - `-e 2` locks every rule on the host until reboot, the distro's included. Any tool that changes audit rules at run time fails from then on.
-- `--backlog_wait_time 0` drops records when the kernel backlog is full, rather than stalling every syscall. A flood of events can push records out, and `auditctl -s` counts them under `lost`.
-- `-f 1` logs an audit failure to the kernel log and carries on. The host never panics over audit.
+- `--backlog_wait_time 0` drops records when the kernel backlog is full, rather than stalling every syscall. A flood of events can push records out, and `auditctl -s` counts them under `lost`. A stalled auditd loses records it [doesn't count](#boot-with-audit1).
+- `-f 1` logs an audit failure to the kernel log and carries on, so the host doesn't panic over audit. A file that sorts after the role's can set it back to 2.
 - Loading the merged set flushes the kernel first, so rules added by hand with `auditctl` and never written to `rules.d` are gone.
 
 The first matching rule in load order decides an event, and the distro's files load before the role's. A broad `never` rule in one of them silences the matching HyperI rules ([rulesets](rulesets.md)).
@@ -37,23 +37,36 @@ From the second run on, the kernel is locked by the first run's `-e 2`. The role
 
 While auditd restarts, the kernel holds records in its backlog, and a busy host can overflow it and lose some. The role restarts only when the config changed or the host is out of step with it, so a repeat run with nothing to change leaves the services running.
 
+## Boot with audit=1
+
+Put `audit=1` on the kernel's boot line. Without it a host loses nearly every event it is holding when auditd stops reading for about 2 seconds, and `lost` stays at 0 ([the figures](performance.md#when-auditd-stalls)). Anything that ran before auditd started isn't audited either. The DISA STIGs ask for it as well.
+
+The role says so on each run where it's missing, and doesn't change the boot line. On RHEL and its rebuilds:
+
+```sh
+grubby --update-kernel=ALL --args=audit=1
+```
+
+On Debian and Ubuntu, add it to `GRUB_CMDLINE_LINUX` in `/etc/default/grub` and run `update-grub`. On other distros add it the way your boot loader's docs say. Then reboot, and look for it in `/proc/cmdline`.
+
 ## What else the role changes, and what it needs from you
 
 | Change | What to know |
 |---|---|
 | Upgrades `rsyslog`, its TLS or RELP module and the audit package to the distro's latest release on every run | A run is a package upgrade for those. |
-| Edits nine values in `/etc/audit/auditd.conf` in place | No backup is kept. Capture the stock file first if you may want it back. |
+| Edits nine values in `/etc/audit/auditd.conf` in place | The first run records the lines the host had in `/var/lib/hyperi_audit/before.json`, for a removal to put back. A host an earlier release deployed has no record ([uninstall](uninstall.md)). |
 | Sets `log_group = adm` on Debian and Ubuntu | Every member of `adm` can read `audit.log`. Elsewhere it stays `root`. |
 | Writes the rules file `0640` and the rsyslog drop-in `0644`, both owned by root | The drop-in names the receiver and the certificate paths, never key material. |
 | Sets rsyslog's work directory to `/var/lib/rsyslog` where the host sets none | Your own queues and `imfile` inputs use it too. It holds unsent audit records. The role creates it `0700` for root and leaves the owner and mode of one that exists. Check who can read yours. |
 | Runs `/usr/sbin/rsyslog-service-prepare` on SUSE where rsyslog hasn't started since the last boot | The rsyslog package's own script. It makes a file SUSE's `rsyslog.conf` includes. |
 | Loads the SELinux module `rsyslog_read_audit_logs` | It lets `syslogd_t` read the audit log, watch it for new lines and open and search any `var_t` directory. |
 | Runs `restorecon -R` on `/var/lib/rsyslog` on SELinux hosts where the role set it as the work directory | A label set there with `chcon` goes. One set with `semanage fcontext` stays. |
+| Orders the service that loads the rules after `apparmor.service`, and has `systemd-tmpfiles` make the socket folder of each container runtime it finds | A rule that names a label or a folder the kernel hasn't got yet is rejected at boot. |
 | Adds a drop-in to `audit-rules.service` where audit 4 has it | It skips the rule load once `-e 2` has locked the kernel. Without it a restart of auditd on SUSE 16 fails and leaves auditd stopped. |
 | Lifts `RefuseManualStop` for the auditd restart | Through a drop-in under `/run`, removed when the restart ends and gone at reboot. The packaged unit file is not edited. |
 | Installs a program, a systemd timer, logrotate and tmpfiles entries and a `hyperi-tls` account and group, where `hyperi_audit_compliance` and `hyperi_audit_forward` are both `true` | On Ubuntu `syslog` joins the group. The program runs as a locked account with no network and no capabilities. Root alone can write the program ([what runs on the host](tls-compliance.md#what-runs-on-the-host)). |
 
-No task undoes a deploy. [Uninstall](uninstall.md) says what to remove by hand. The TLS check is the exception: a run with `hyperi_audit_compliance: false` removes its program, units and config. Its account, group and records stay, and so do the packages.
+`hyperi_audit_state: absent` takes the role's files away and puts back the settings it recorded. The packages and the SELinux port labels stay, and a locked kernel keeps the rules until a reboot ([uninstall](uninstall.md)). Turning the TLS check off removes its program, units and settings, and leaves its account and records.
 
 Use SSH keys for the connection, and keep any `become` password in an `ansible-vault` file or type it at `-K`. Never write `ansible_password` in plain text in an inventory, and keep SSH host key checking on.
 

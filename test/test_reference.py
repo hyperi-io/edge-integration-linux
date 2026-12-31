@@ -1,20 +1,25 @@
-"""The committed reference rulesets in rules/: current, and each level a superset.
+"""The committed reference rulesets in rules/ and the pages made with them are current.
 
-Each heavier level must hold every rule of the lighter one, so a rule added to
-low reaches medium and high mechanically. SUPERSEDED names the few lower-level
-rules a heavier level replaces with a broader one.
+test_combinations.py checks that a heavier level logs all a lighter one does.
 """
 
 import hashlib
 import re
+import sys
 from pathlib import Path
 
 import pytest
 
 import harness
+import ruleset
+
+sys.path.insert(0, str(harness.HERE.parent / "scripts"))
+
+import render_docs
+import render_services
 
 RULES = harness.HERE.parent / "rules"
-PROFILES = ("low", "medium", "high", "internet")
+PROFILES = ("low", "medium", "high")
 # The same files with ATT&CK ids in their keys.
 LABELLED = "attack-labels/"
 ATTACK_ID = re.compile(r"T\d{4}(?:\.\d{3})?_")
@@ -23,33 +28,6 @@ SIGMA = {
     "network_connect_4": "connect4",
     "susp_activity": "base64 curl ftp nc ncat rat recon_network recon_scan scp sftp "
     "sniff socat ssh wget",
-}
-
-
-def _systemd_dir(path: str) -> str:
-    return f"-a always,exit -F arch=b64 -F perm=wa -F dir={path} -k systemd"
-
-
-def _ptrace(a0: str = "") -> str:
-    request = f" -F a0={a0}" if a0 else ""
-    return f"-a always,exit -F arch=b64 -S ptrace{request} -k ptrace"
-
-
-# lighter-level rule -> the heavier-level rule that covers it (None: dropped).
-SUPERSEDED = {
-    # low drops CWD records to save volume. medium and up keep them.
-    "-a always,exclude -F msgtype=CWD": None,
-    # low watches the unit and generator dirs, medium their parents.
-    _systemd_dir("/etc/systemd/system"): _systemd_dir("/etc/systemd"),
-    _systemd_dir("/etc/systemd/system-generators"): _systemd_dir("/etc/systemd"),
-    _systemd_dir("/usr/lib/systemd/system"): _systemd_dir("/usr/lib/systemd"),
-    _systemd_dir("/usr/local/lib/systemd/system-generators"): _systemd_dir(
-        "/usr/local/lib/systemd"
-    ),
-    # low logs the three ptrace write requests, medium every ptrace.
-    _ptrace("0x4"): _ptrace(),
-    _ptrace("0x5"): _ptrace(),
-    _ptrace("0x6"): _ptrace(),
 }
 
 
@@ -73,6 +51,40 @@ def keys_of(rule: str) -> list[str]:
     return re.findall(r"(?:-k |-F key=)(\S+)", rule)
 
 
+def test_the_services_and_the_coverage_page_are_current() -> None:
+    fix = "run scripts/regenerate-shared.sh"
+    services = render_services.OUT.read_text(encoding="utf-8")
+    assert render_services.render() == services, fix
+    page = render_docs.PAGE.read_text(encoding="utf-8")
+    assert render_docs.coverage_page() == page, fix
+    configuration = render_docs.CONFIGURATION.read_text(encoding="utf-8")
+    assert render_docs.overlay_table() in configuration, fix
+
+
+def test_a_renamed_field_in_the_shared_list_stops_the_render() -> None:
+    row = {"id": "x", "overlays": [], "on": {"linux": {"starts_if": {}}}}
+    with pytest.raises(ValueError, match="starts_if"):
+        render_services.service(row)
+
+
+@pytest.mark.parametrize(
+    ("exceptions", "said"),
+    [
+        ({"ngnix": {"set": {}}}, "ngnix"),
+        ({"nginx": {"set": {"acounts": []}}}, "acounts"),
+        ({"nginx": {"set": {}, "wyh": ""}}, "wyh"),
+    ],
+)
+def test_a_misspelled_exception_stops_the_render(exceptions: dict, said: str) -> None:
+    with pytest.raises(ValueError, match=said):
+        render_services.services(render_services.read("services"), exceptions)
+
+
+def test_an_exception_for_no_overlay_stops_the_render() -> None:
+    with pytest.raises(ValueError, match="tls-chek"):
+        render_services.overlays(render_services.read("labels"), {"tls-chek": ""})
+
+
 def test_reference_files_are_current(tmp_path: Path) -> None:
     harness.run(
         [
@@ -84,51 +96,35 @@ def test_reference_files_are_current(tmp_path: Path) -> None:
         cwd=harness.HERE,
         env=harness.ansible_env(),
     )
-    stale = [
-        file_name(p, folder)
-        for p in PROFILES
-        for folder in ("", LABELLED)
-        if (tmp_path / file_name(p, folder)).read_text(encoding="utf-8")
-        != committed(p, folder)
-    ]
+    made, kept = (
+        {str(x.relative_to(top)): x.read_text(encoding="utf-8") for x in found}
+        for top, found in ((x, x.rglob("*.rules")) for x in (tmp_path, RULES))
+    )
+    names = made.keys() | kept.keys()
+    stale = sorted(x for x in names if made.get(x) != kept.get(x))
     assert not stale, (
         f"rules/ is stale for {stale}: run "
         "`cd test && uv run ansible-playbook render_reference.yml` and commit"
     )
 
 
-@pytest.mark.parametrize(
-    ("lighter", "heavier"), [("low", "medium"), ("medium", "high")]
-)
-def test_heavier_level_holds_the_lighter_one(lighter: str, heavier: str) -> None:
-    heavy = set(rule_lines(committed(heavier)))
-    missing = []
-    for line in rule_lines(committed(lighter)):
-        if line in heavy or not line.startswith(("-a ", "-w ")):
-            continue
-        if line in SUPERSEDED and (
-            SUPERSEDED[line] is None or SUPERSEDED[line] in heavy
-        ):
-            continue
-        missing.append(line)
-    assert not missing, f"{heavier} lacks these {lighter} rules:\n" + "\n".join(missing)
-
-
-def test_internet_is_medium_with_its_overlays() -> None:
-    internet = set(rule_lines(committed("internet")))
-    dropped = [
-        x
-        for x in rule_lines(committed("medium"))
-        if x not in internet and "-S connect" not in x
-    ]
-    assert not dropped, "internet lacks medium rules:\n" + "\n".join(dropped)
+@pytest.mark.parametrize("profile", PROFILES)
+def test_the_render_without_ansible_is_the_same(profile: str) -> None:
+    names = (harness.HERE / "portable-syscalls.txt").read_text(encoding="utf-8")
+    portable = [x for x in names.splitlines() if not x.startswith("#")]
+    text = ruleset.filters.split_syscalls(
+        ruleset.render([profile], lsm="both"), portable
+    )
+    assert rule_lines(text) == rule_lines(committed(profile))
 
 
 def test_every_rule_is_keyed() -> None:
     for profile in PROFILES:
         for line in rule_lines(committed(profile)):
-            if line.startswith("-a always,exclude"):
-                assert " -k " not in line, f"{profile}: exclude with a key: {line}"
+            if line.startswith(("-a always,exclude", "-a never,user")):
+                assert " -k " not in line, (
+                    f"{profile}: auditctl rejects the key: {line}"
+                )
             elif line.startswith(("-a ", "-w ")):
                 assert " -k " in line or "key=" in line, f"{profile}: no key: {line}"
 

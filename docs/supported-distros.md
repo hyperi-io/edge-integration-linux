@@ -2,7 +2,7 @@
 
 The role supports current Linux releases and end-of-life ones back to RHEL and CentOS 7. Unpatched, long-lived hosts are the ones that most need auditing, so reaching them is deliberate.
 
-[`test/matrix.yml`](../test/matrix.yml) is the source of truth and names each test image. This table is its prose view. The harness uses no image that needs a subscription. Rocky, Alma and Oracle Linux stand in for RHEL. SLES is tested on SUSE's free base images, which come under SUSE's own licence and are never part of a release.
+[`test/matrix.yml`](https://github.com/hyperi-io/edge-integration-linux/blob/main/test/matrix.yml) is the source of truth and names each test image. This table is its prose view. The harness uses no image that needs a subscription. Rocky, Alma and Oracle Linux stand in for RHEL. SLES is tested on SUSE's free base images, which come under SUSE's own licence and are never part of a release.
 
 | Release | Bucket | Notes |
 |---|---|---|
@@ -27,7 +27,7 @@ The end-of-life bucket is best effort. Its hosts ship a `python3` older than cur
 Gaps in the matrix, which are not statements of non-support:
 
 - RHEL and Ubuntu Pro images are never used.
-- The harness runs no kernel. Rule loading and detections are tested on Ubuntu in CI, and rule order on Debian 13, Ubuntu 24.04 and Rocky 9 in the lab ([test/README.md](../test/README.md)).
+- The harness runs no kernel. Rule loading and detections are tested on Ubuntu in CI, and rule order on Debian 13, Ubuntu 24.04 and Rocky 9 in the lab ([test/README.md](https://github.com/hyperi-io/edge-integration-linux/blob/main/test/README.md)).
 
 Where an old release needs an old tool, such as `ansible==5.10` on the control node for el7, the pin stays. Current `ansible-core` can't reach that release, so dropping the pin breaks every host on it. Moving the support floor is a separate decision, and it doesn't license upgrading the pins of a release still in range.
 

@@ -28,16 +28,18 @@ One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and
 | `site.yml` | The play: every host in the inventory gets the role. |
 | `roles/hyperi_audit/defaults/main.yml` | Every public variable and its default. |
 | `roles/hyperi_audit/vars/main.yml` | The directories the ruleset watches. |
-| `roles/hyperi_audit/tasks/main.yml` | Task order: `validate`, `install`, `compliance` or `compliance_off`, `rsyslog`, `auditd`, `selinux`, `services`, which includes `restart`. |
+| `roles/hyperi_audit/tasks/main.yml` | Runs `deploy.yml`, or `remove.yml` where `hyperi_audit_state` is `absent`. |
+| `roles/hyperi_audit/tasks/deploy.yml` | Task order: `validate`, `install`, `record`, `compliance` or `compliance_off`, `rsyslog`, `auditd`, `selinux`, `merge`, `services`, which includes `restart`. |
 | `roles/hyperi_audit/templates/hyperi-audit.rules.j2` | The ruleset. Its header explains lineage, layers, cost and order. |
 | `roles/hyperi_audit/templates/99-hyperi-rsyslog.j2` | The forwarder. |
 | `roles/hyperi_audit/templates/rsyslog_read_audit_logs.te.j2` | The SELinux policy that lets rsyslog read the audit log. |
 | `roles/hyperi_audit/files/hyperi_tls/` | The TLS check that runs on the host: a reader and a judge, standard library alone, for python3 3.6 and later. |
-| `shared/` | Files copied from hyperi-agent and never edited here. `compliance/` has the TLS profiles, schemas and cases. `rules/labels/` has the ATT&CK techniques for each audit key. `pin.json` has each file's hash. `shared-files.yml` opens a pull request for a new release. |
+| `shared/` | Files copied from hyperi-agent and never edited here. `compliance/` has the TLS profiles, schemas and cases. `rules/labels/` has the ATT&CK techniques for each audit key, and `rules/profiles/` the levels, overlays, services and what each should see. `pin.json` has each file's hash. `shared-files.yml` opens a pull request for a new release. |
 | `environments/example` | The inventory template. |
-| `test/` | The Docker harness, the kernel tests and `render.yml` ([test/README.md](test/README.md)). |
+| `test/` | The Docker harness, the kernel tests and `render.yml` ([test/README.md](https://github.com/hyperi-io/edge-integration-linux/blob/main/test/README.md)). |
 | `test/lab/` | Throwaway VMs with a kernel of their own, the syscall benchmark and the rule-order probes. |
-| `scripts/regenerate-shared.sh` | Writes `rules/` again from the template and `shared/`. |
+| `scripts/regenerate-shared.sh` | Writes `rules/`, the role's service list, `docs/coverage.md` and the overlay table in `docs/configuration.md`. It reads the template, `shared/`, `scripts/profile-exceptions.yml`, `scripts/coverage-intro.md` and `docs/data/coverage.json`. |
+| `scripts/profile-exceptions.yml` | Where this role differs from the shared profile lists, and why. |
 | `build-tarball.sh` | Builds `edge-integration-linux-<git describe>.tar.gz` from `HEAD`. `.gitattributes` keeps development files out of it. |
 | `.github/workflows/test-harness.yml` | CI: the lint, kernel and harness jobs. |
 
@@ -48,13 +50,13 @@ Lint, the same tools as CI's lint job, from the repo root:
 ```sh
 (cd test && uv sync --locked --group lint)
 test/.venv/bin/ansible-lint
-(cd test && .venv/bin/ruff format --check . ../roles/hyperi_audit)
-(cd test && .venv/bin/ruff check . ../roles/hyperi_audit)
-(cd test && .venv/bin/ty check . ../roles/hyperi_audit)
-(cd test && uv run --locked --group lint pytest test_reference.py test_filters.py test_tls_judge.py test_tls_check.py)
+(cd test && .venv/bin/ruff format --check . ../roles/hyperi_audit ../scripts)
+(cd test && .venv/bin/ruff check . ../roles/hyperi_audit ../scripts)
+(cd test && .venv/bin/ty check . ../roles/hyperi_audit ../scripts)
+(cd test && uv run --locked --group lint pytest --ignore=test_forwarding.py --ignore=test_host.py --ignore=test_compliance.py --ignore=test_transports.py --ignore=test_profiles.py --ignore=test_cloud.py)
 uv run shared/scripts/shared_files.py check shared/pin.json
 test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh
-test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile
+test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile test/lab/Dockerfile*
 test/.venv/bin/actionlint
 ```
 
@@ -70,7 +72,7 @@ A passing harness says the config is written and forwards. It never loads a rule
 cd test && env HYPERI_AUDIT_KERNEL_TESTS=1 uv run --locked pytest -m kernel test_kernel.py
 ```
 
-CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on your machine, `cd test && ansible-playbook -i localhost, render.yml -K -e '{"out": "/tmp/medium.rules", "level": "medium"}'`.
+CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on your machine, `cd test && ansible-playbook -i localhost, render.yml -K -e '{"rulesets": [{"out": "/tmp/medium.rules", "profiles": ["medium"], "containers": false, "labels": false}], "lsm": "apparmor"}'`. Set `lsm` to `selinux` where SELinux is on. Without it the rules that go by a container's label are left out.
 
 ### What tends to bite
 

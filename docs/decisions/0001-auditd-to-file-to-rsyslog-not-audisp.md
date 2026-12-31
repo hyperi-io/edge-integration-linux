@@ -104,5 +104,5 @@ Bad, and we accept it:
   SELinux boundary this decision produces.
 - [`../supported-distros.md`](../supported-distros.md) -- the distro range that
   drives it.
-- [`../../test/README.md`](../../test/README.md) -- what the harness proves about
+- [`test/README.md`](https://github.com/hyperi-io/edge-integration-linux/blob/main/test/README.md) -- what the harness proves about
   the forwarding path, and what it cannot.

@@ -24,7 +24,7 @@ count() {
         tail -n 200 /var/log/audit/audit.log 2> /dev/null | grep -q "${marker}" && break
         sleep 0.1
     done
-    ausearch -if /var/log/audit/audit.log -k "$1" --raw 2> /dev/null | grep -c "exe=\"$2\"" || true
+    ausearch --input-logs -k "$1" --raw 2> /dev/null | grep -c "exe=\"$2\"" || true
 }
 
 # Exit 126 or 127 means the command never ran. false exits 1 by design.
@@ -48,7 +48,7 @@ printf '%s' "${LOGIN_UID}" > /proc/self/loginuid 2> /dev/null || true
 
 # Private copies of the tools the probes run, so exe= and path= name plain files
 # whatever coreutils the host ships. A multicall build picks its tool by name.
-P="$(mktemp -d /usr/local/lib/hprobe.XXXXXX)"
+P="$(mktemp -d /usr/local/lib/hprobe.XXXXXX)" || exit 1
 for t in true false cat head touch; do
     cp "$(readlink -f "$(type -P "${t}")")" "${P}/${t}"
 done
@@ -109,8 +109,8 @@ report E5 "path never (exe=cat) then -w shadow -p r: cat? head?" "cat=$(count E5
 
 # E6: a session exclude (auid!=unset) must not hide a daemon (auid unset).
 load <<EOF
--a always,exit -F arch=b64 -S execve -F euid=65534 -k E6_daemon_${RUN}
 -a never,exit -F arch=b64 -S execve -F auid!=unset -F auid>=1000 -F path=${P}/true -F perm=x -k E6_never_${RUN}
+-a always,exit -F arch=b64 -S execve -F euid=$(id -u nobody) -k E6_daemon_${RUN}
 EOF
 as_daemon "${P}/true"
 report E6 "session exclude vs daemon exec (auid unset)" "daemon_true=$(count E6_daemon_${RUN} "${P}/true")"
@@ -119,8 +119,9 @@ report E6 "session exclude vs daemon exec (auid unset)" "daemon_true=$(count E6_
 load <<EOF
 -w /etc/cron.d/ -p wa -k E7_dir_${RUN}
 EOF
-"${P}/cat" /etc/cron.d/* > /dev/null 2>&1 || true
-"${P}/touch" /etc/cron.d/e7probe && rm -f /etc/cron.d/e7probe
+"${P}/touch" /etc/cron.d/hyperi-e7
+"${P}/cat" /etc/cron.d/hyperi-e7 || echo "E7 could not read its file" >&2
+rm -f /etc/cron.d/hyperi-e7
 report E7 "dir watch -p wa: read events, write events" "read=$(count E7_dir_${RUN} "${P}/cat") touch=$(count E7_dir_${RUN} "${P}/touch")"
 
 auditctl -D > /dev/null

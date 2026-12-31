@@ -1,6 +1,6 @@
 # 2. One layered ruleset template, cheap directory watches, added beside the distro's rules
 
-Status: accepted.
+Status: accepted. [ADR 0005](0005-profiles-only-add.md) replaced the settings and overlays in point 1, and [ADR 0003](0003-remove-the-rule-that-stops-syscall-auditing.md) changed point 3.
 
 The role shipped four static rules files, one per profile: `low`, `medium`, `high` and `internet`. Most rules sat in all four, so a fix meant four edits, and `internet` was a copy of `medium` with no `high` equivalent. Deploying one renamed the distro's rules aside and flushed the kernel, so a host lost any compliance or local rules it had.
 
@@ -16,7 +16,7 @@ Consequences, good:
 
 - A rule changes in one place, and any level combines with any overlay, `high` with `edge` included.
 - The host keeps the rules it had. Compliance rules sit beside ours.
-- The `dir=` form costs about a quarter of a `-w` watch. Cost per `getppid` call fell from 737 to 551 ns at `medium` on Debian 13 (kernel 6.12), and from 745 to 596 ns on Rocky 9 (kernel 5.14), by `test/lab/bench.sh`.
+- The `dir=` form costs about a quarter of a `-w` watch. Cost per `getppid` call fell from 737 to 551 ns at `medium` on Debian 13 (kernel 6.12), and from 745 to 596 ns on Rocky 9 (kernel 5.14), by `test/lab/bench.sh`, since replaced by `bench.py`.
 
 Bad, and we accept it:
 

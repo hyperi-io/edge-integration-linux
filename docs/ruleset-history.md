@@ -1,5 +1,7 @@
 # Ruleset history
 
+<!-- doc-age: history -->
+
 How the audit ruleset in `roles/hyperi_audit/templates/hyperi-audit.rules.j2` came to be. The template keeps a short changelog in its header, and [ruleset design notes](ruleset-design-notes.md) has the reasons behind individual rules.
 
 The ruleset is forked from Florian Roth's (Neo23x0) "Best Practice Auditd Configuration" (https://github.com/Neo23x0/auditd, Apache-2.0), then merged in turn with the public baselines: Neo23x0 (Florian Roth) -> ACSC (ASD) OpenSCAP -> NIST -> DISA STIG -> alphagov/GDS -> US DoD -> SigmaHQ. Each merge took the DELTA the newer source had that we did not, and replaced our line where the newer source did it better. Roughly every second merge was followed by a performance review, because breadth accrues and CPU does not.
@@ -11,6 +13,16 @@ Newest first. Before v4.0 each profile (LOW, MEDIUM, HIGH, INTERNET) was its own
 
 | Version | Date | Change |
 |---|---|---|
+| v4.2 | 2026-12-31 | Reviewed against the attacks and standards of 2025 and 2026, and benched on servers under load ([how the levels were chosen](how-levels-were-chosen.md)). `medium` lost its per-file history and connections to `high`, and got the commands people run through sudo and su. |
+| | | A file watch costs nothing on a call that names no file, not the 2 ns we thought, so the ones held back moved to `low`. One `-F dir=/etc` rule replaced about 30, and sees the folders none of them named. |
+| | | Connections went to `high` because at about 30K connects a second the old `medium` overflowed the backlog and lost over 100K events. With the old `edge` overlay it lost none. |
+| | | A site gives one list, `hyperi_audit_profiles`, and an overlay only ever adds. The edge overlay went, as it only took connections out. There are 17 overlays for services, then `developer`, `compliance` and `connections`. |
+| | | Keys that changed: `/etc/fstab` changes log as `mount`, where they were `recon_shares`. `pidfd_getfd` logs as `process_vm_read`, where it was `pidfd`. The host's clock being set logs as `clock`, and `time` is a file's dates alone. `setid` and `socket` are gone. A file changed in place under `/etc` logs as `etc_write`, but for files a rule names and the audit, systemd, `sshd_config.d`, `pam.d` and `sudoers.d` folders. |
+| | | Fixed: connects that don't block, packet sockets that aren't SOCK_RAW and the call `adjtimex` really makes were never logged. sudo, su, passwd and pkexec logged as `setuid_exec`. A rule naming a program the host lacks didn't load on kernel 5.14, and the cron mute never loaded on SELinux. |
+| | | HIGH and compliance: `-b 65536` (was 16384). One person unpacking and deleting 2,000 files three times lost up to 9% of the events on Debian 13 and 34 to 46% on Rocky 9, and loses none now. |
+| | | HIGH: the ten common commands it left out since v2.9 are logged, and root logins' too. |
+| | | Files that make something run are watched in more places: plugins of auditd, polkit's rules, sssd's drop-ins, the network's `if-up.d` and `dispatcher.d`, and AppArmor profiles turned off. k3s's socket is one of the runtimes'. |
+| | | The checks we ran by hand on VMs while we worked, up to DFE suite 2.1, are a bench now ([performance](performance.md)). |
 | v4.1.1 | 2026-12-28 | Labels are off unless a site sets `hyperi_audit_attack_labels: true`. A host that kept its ids with the variable unset loses them. The ids come from the list hyperi-agent uses, which renames some labelled keys: `T1059.006_perl` is `T1059_perl`. A rule with two techniques has one key with both ids. |
 | v4.0.9 | 2026-12-26 | Keys have no ATT&CK id unless `hyperi_audit_attack_labels` is on. A host that has ids keeps them. |
 | v4.0 | 2026-11-19 | One layered template replaces the four profile files: low is the base, medium adds to low, high adds to medium. INTERNET became the edge overlay, beside the webserver and container-host overlays. |

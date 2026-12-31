@@ -2,9 +2,10 @@
 
 QEMU runs inside a container on that host with /dev/kvm passed through. Each VM
 is reached through an ssh ProxyJump to the host, because the VM's ssh port is
-published on the host's loopback only. Set AUDITLAB_JUMP (user@host) and
-AUDITLAB_CACHE (an absolute path on that host). AUDITLAB_DOCKER_CONTEXT names the
-docker context, and docker picks the daemon itself when it is unset.
+published on the host's loopback only. Set AUDITLAB_CACHE (an absolute path on that
+host) and AUDITLAB_JUMP (user@host), or leave the jump unset when this machine is
+that host. AUDITLAB_DOCKER_CONTEXT names the docker context, and docker picks the
+daemon itself when it is unset.
 """
 
 import argparse
@@ -32,6 +33,10 @@ KEY_DIR = Path(__file__).parent / ".keys"
 KEY = KEY_DIR / "id_ed25519"
 KNOWN_HOSTS = KEY_DIR / "known_hosts"
 READY_TIMEOUT = 300
+# The bench NIC joins the VM to its container with no NAT between them.
+BENCH_HOST_IP = "10.99.0.1"
+BENCH_VM_IP = "10.99.0.2"
+BENCH_MAC = "52:54:00:99:00:02"
 
 
 @dataclass(frozen=True)
@@ -57,11 +62,23 @@ DISTROS: dict[str, Distro] = {
         "sha256sum",
         2202,
     ),
+    "ubuntu-26.04": Distro(
+        "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img",
+        "https://cloud-images.ubuntu.com/resolute/current/SHA256SUMS",
+        "sha256sum",
+        2207,
+    ),
     "rocky-9": Distro(
         "https://dl.rockylinux.org/pub/rocky/9/images/x86_64/Rocky-9-GenericCloud-Base.latest.x86_64.qcow2",
         "https://dl.rockylinux.org/pub/rocky/9/images/x86_64/Rocky-9-GenericCloud-Base.latest.x86_64.qcow2.CHECKSUM",
         "sha256sum",
         2203,
+    ),
+    "rocky-8": Distro(
+        "https://dl.rockylinux.org/pub/rocky/8/images/x86_64/Rocky-8-GenericCloud-Base.latest.x86_64.qcow2",
+        "https://dl.rockylinux.org/pub/rocky/8/images/x86_64/Rocky-8-GenericCloud-Base.latest.x86_64.qcow2.CHECKSUM",
+        "sha256sum",
+        2208,
     ),
     "opensuse-leap-16.1": Distro(
         "https://download.opensuse.org/distribution/leap/16.1/appliances/Leap-16.1-Minimal-VM.x86_64-Cloud.qcow2",
@@ -129,7 +146,7 @@ def ssh_opts(port: int) -> list[str]:
     """Return the ssh options that reach a VM through the jump host."""
     return [
         "-i", str(KEY),
-        "-J", JUMP,
+        *(["-J", JUMP] if JUMP else []),
         "-p", str(port),
         "-o", "IdentitiesOnly=yes",
         "-o", "StrictHostKeyChecking=accept-new",
@@ -170,6 +187,27 @@ def ensure_key() -> str:
     return KEY.with_suffix(".pub").read_text(encoding="utf-8").strip()
 
 
+def bench_nic() -> tuple[list[str], list[str], list[str]]:
+    """Return the docker options, command wrapper and QEMU options for the bench NIC."""
+    docker_opts = [
+        "--cap-add", "NET_ADMIN",
+        "--device", "/dev/net/tun",
+        "--device", "/dev/vhost-net",
+    ]  # fmt: skip
+    setup = (
+        "ip tuntap add dev bench0 mode tap"
+        f" && ip addr add {BENCH_HOST_IP}/24 dev bench0"
+        " && ip link set bench0 up"
+        ' && exec "$@"'
+    )
+    qemu_opts = [
+        "-name", "bench,debug-threads=on",
+        "-netdev", "tap,id=n1,ifname=bench0,script=no,downscript=no,vhost=on",
+        "-device", f"virtio-net-pci,netdev=n1,mac={BENCH_MAC}",
+    ]  # fmt: skip
+    return docker_opts, ["/bin/sh", "-c", setup, "sh"], qemu_opts
+
+
 def user_data(pubkey: str) -> str:
     """Return cloud-init user-data for the `lab` user."""
     return (
@@ -192,7 +230,7 @@ def lookup(name: str) -> Distro:
 
 
 def build_image() -> None:
-    """Build the qemu container image on the remote daemon."""
+    """Build the qemu container image."""
     docker("build", "-t", IMAGE, str(Path(__file__).parent))
 
 
@@ -216,7 +254,7 @@ def cmd_up(args: argparse.Namespace) -> int:
     name, cname = args.distro, container(args.distro)
     pub = ensure_key()
     docker("rm", "-f", cname, check=False)
-    build_and_tag()
+    build_image()
     fetch_env = {
         "URL": d.url, "SUMS_URL": d.sums_url, "ALGO": d.algo, "NAME": name,
         "USER_DATA": user_data(pub), "STAMP": str(int(time.time())),
@@ -240,11 +278,12 @@ def cmd_up(args: argparse.Namespace) -> int:
         sys.exit(f"image prep failed:\n{r.stdout}{r.stderr}")
     vm = f"/cache/vm/{name}"
     forget_host_key(d.port)
+    nic_docker, wrapper, nic_qemu = bench_nic() if args.bench else ([], [], [])
     docker(
         "run", "-d", "--name", cname, "--label", "auditlab=1",
-        "--device", "/dev/kvm", "-v", f"{CACHE}:/cache",
+        "--device", "/dev/kvm", *nic_docker, "-v", f"{CACHE}:/cache",
         "-p", f"127.0.0.1:{d.port}:2222",
-        IMAGE,
+        IMAGE, *wrapper,
         "qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-machine", "q35",
         "-smp", str(args.cpus), "-m", str(args.mem), "-nographic",
         "-drive", f"file={vm}/disk.qcow2,if=virtio,format=qcow2",
@@ -252,25 +291,19 @@ def cmd_up(args: argparse.Namespace) -> int:
         "-netdev", "user,id=n0,hostfwd=tcp::2222-:22" + "".join(
             f",hostfwd=tcp::{p}-:{p}" for p in args.forward
         ),
-        "-device", "virtio-net-pci,netdev=n0",
+        "-device", "virtio-net-pci,netdev=n0", *nic_qemu,
         "-serial", f"file:{vm}/console.log",
     )  # fmt: skip
     deadline = time.monotonic() + READY_TIMEOUT
     while time.monotonic() < deadline:
         if run_ssh(name, ["true"], capture=True).returncode == 0:
-            print(f"{name} up: ssh -F <(test/lab/lab.py ssh-config {name}) {name}")
+            config = f"python3 test/lab/lab.py ssh-config {name}"
+            print(f"{name} up: ssh -F <({config}) {name}")
             print(f"or: lab.py run {name} -- <cmd>")
             return 0
         time.sleep(5)
     log = docker("logs", "--tail", "30", cname, check=False)
     sys.exit(f"{name} not reachable in {READY_TIMEOUT}s\n{log.stdout}{log.stderr}")
-
-
-def build_and_tag() -> str:
-    """Return the image tag, building it first when absent."""
-    if docker("image", "inspect", IMAGE, check=False).returncode:
-        build_image()
-    return IMAGE
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -281,6 +314,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 def cmd_ssh_config(args: argparse.Namespace) -> int:
     """Print an ssh config Host block for the VM."""
     d = lookup(args.distro)
+    jump = f"  ProxyJump {JUMP}\n" if JUMP else ""
     print(
         f"Host {args.distro}\n"
         "  HostName 127.0.0.1\n"
@@ -288,7 +322,7 @@ def cmd_ssh_config(args: argparse.Namespace) -> int:
         "  User lab\n"
         f"  IdentityFile {KEY.resolve()}\n"
         "  IdentitiesOnly yes\n"
-        f"  ProxyJump {JUMP}\n"
+        f"{jump}"
         "  StrictHostKeyChecking accept-new\n"
         f"  UserKnownHostsFile {KNOWN_HOSTS.resolve()}\n"
         "  LogLevel ERROR"
@@ -301,7 +335,7 @@ def cmd_down(args: argparse.Namespace) -> int:
     names = list(DISTROS) if args.all else [args.distro]
     for n in names:
         forget_host_key(DISTROS[n].port)
-        docker("rm", "-f", container(n), check=False)
+        docker("rm", "-f", container(n), f"auditlab-load-{n}", check=False)
         docker(
             "run", "--rm", "-v", f"{CACHE}:/cache", "--entrypoint", "/bin/rm", IMAGE,
             "-rf", f"/cache/vm/{n}",
@@ -311,9 +345,7 @@ def cmd_down(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    """Parse arguments and dispatch."""
-    for name in ("AUDITLAB_JUMP", "AUDITLAB_CACHE"):
-        _setting(name)
+    _setting("AUDITLAB_CACHE")
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="sub", required=True)
     up = sub.add_parser("up", help="boot a VM")
@@ -325,6 +357,9 @@ def main() -> int:
         "--forward", type=int, action="append", default=[],
         help="guest TCP port to expose on the VM container (repeatable)",
     )  # fmt: skip
+    up.add_argument(
+        "--bench", action="store_true", help="add the NIC bench.py sends its load over"
+    )
     up.set_defaults(fn=cmd_up)
     rn = sub.add_parser("run", help="run a command in a VM")
     rn.add_argument("distro")

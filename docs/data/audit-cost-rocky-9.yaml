@@ -1,0 +1,10 @@
+kind: heat
+data: audit-cost-rocky-9.tsv
+title: "Rocky 9: the CPU each ruleset adds to a server's work"
+subtitle: Times the CPU of the same work with audit on and no rules. 1x is no cost.
+conclusion: The heaviest ruleset takes {max:.1f} times the CPU on the workload it hits hardest.
+across: ruleset
+better: lower
+sort: file
+format: ".2f"
+stops: [[1.0, wash], [2.5, warm-high]]

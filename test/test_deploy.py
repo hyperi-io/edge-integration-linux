@@ -7,6 +7,8 @@ The tests run in order, each on the host the one before left.
 
 import json
 import os
+import pwd
+import re
 import socket
 import socketserver
 import struct
@@ -30,6 +32,12 @@ STAMP = "/var/lib/hyperi_audit/applied.json"
 RECORDS = "/var/log/hyperi-tls/records.ndjson"
 CHECK = "hyperi-tls.service"
 TIMER = "hyperi-tls.timer"
+# The host's own files that the role edits.
+EDITED = (
+    "/etc/audit/auditd.conf",
+    "/etc/rsyslog.conf",
+    "/etc/audit/rules.d/audit.rules",
+)
 # What the unit takes away from the check, as systemd says it.
 SANDBOX = {
     "User": "hyperi-tls",
@@ -63,16 +71,23 @@ def scan() -> None:
 
 
 def deploy(
+    state: str = "present",
     compliance: bool = True,
     dry_run: bool = False,
     profile: str = "cnsa2",
     check: bool = True,
+    forward: bool = True,
+    restart: bool = True,
 ) -> str:
     """Apply site.yml to this host, services included, and return the play's output."""
     variables = {
+        "hyperi_audit_state": state,
         "hyperi_audit_receiver_address": "127.0.0.1",
+        "hyperi_audit_profiles": ["postgresql", "web", "medium"],
         "hyperi_audit_compliance": compliance,
         "hyperi_audit_compliance_profile": profile,
+        "hyperi_audit_forward": forward,
+        "hyperi_audit_start_services": restart,
     }
     return harness.run(
         [
@@ -125,6 +140,12 @@ def received() -> Iterator[list[str]]:
         server.shutdown()
 
 
+@pytest.fixture(scope="module")
+def originals() -> dict[str, str]:
+    """Return the host's own config files as they were before the first deploy."""
+    return {path: sudo("cat", path) for path in EDITED}
+
+
 def wait_for(lines: list[str], text: str, timeout: int = 60) -> str:
     """Return the first line with text in it, once it has arrived."""
     deadline = time.monotonic() + timeout
@@ -146,7 +167,36 @@ def log_natively(tag: str, message: str) -> None:
         journal.sendto(entry, "/run/systemd/journal/socket")
 
 
-def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) -> None:
+def test_a_removal_takes_the_rules_out_of_an_open_kernel(
+    originals: dict[str, str],
+) -> None:
+    rules = "/etc/audit/rules.d"
+    # A site's own rules with no -D, which fail when they load twice.
+    sudo("sed", "-i", "/^-D/d", f"{rules}/audit.rules")
+    for name, path in (("hyperi-audit", "/etc/hyperi-old"), ("site", "/etc/site")):
+        rule = f"-w {path} -p wa -k {name}"
+        sudo("sh", "-c", f"echo '{rule}' > {rules}/{name}.rules")
+    sudo("auditctl", "-D")
+    sudo("augenrules", "--load")
+    assert "/etc/hyperi-old" in sudo("auditctl", "-l")
+    before = pid("rsyslog")
+    deploy(state="absent")
+    held = sudo("auditctl", "-l")
+    assert "/etc/site" in held
+    assert "/etc/hyperi-old" not in held
+    assert "hyperi" not in sudo("cat", "/etc/audit/audit.rules")
+    assert pid("auditd") != "0"
+    assert pid("rsyslog") == before, "it had no forwarder to take out"
+    sudo("rm", f"{rules}/site.rules")
+    stock = originals[EDITED[2]]
+    sudo("python3", "-c", f"open({EDITED[2]!r}, 'w').write({stock!r})")
+    sudo("auditctl", "-D")
+    sudo("augenrules", "--load")
+
+
+def test_first_deploy_locks_the_rules_and_restarts_rsyslog(
+    received: list[str], originals: dict[str, str]
+) -> None:
     assert "enabled 2" not in sudo("auditctl", "-s"), "the kernel is already locked"
     # Some distros ship this. With it loaded no syscall is audited.
     sudo("sh", "-c", "echo '-a task,never' >> /etc/audit/rules.d/audit.rules")
@@ -165,6 +215,18 @@ def test_first_deploy_locks_the_rules_and_restarts_rsyslog(received: list[str]) 
     assert "WARNING: Kernel holds" not in said
     rules = sudo("auditctl", "-l")
     assert "key=root_tmp" in rules
+    # nginx and PostgreSQL are on this host, with accounts of their own.
+    for user, key in (("www-data", "webshell"), ("postgres", "service_exec")):
+        uid = pwd.getpwnam(user).pw_uid
+        assert f"-S execve,execveat -F euid={uid} -F key={key}" in rules
+    for path, key in (
+        ("/etc/nginx/conf.d", "service_config"),
+        ("/usr/sbin/nginx", "service_binary"),
+        ("/etc/postgresql", "service_config"),
+        ("/var/lib/postgresql", "service_secret"),
+    ):
+        rule = rf"{path}(/\S*)?( -[Fp] [^\n]*)? (-F key=|-k ){key}"
+        assert re.search(rule, rules), path
     for top in ("/usr/lib", "/etc", "/var/lib", "/var/log"):
         assert f"dir={top}/hyperi-tls" in rules
     assert "never,task" not in rules
@@ -196,7 +258,11 @@ def test_the_check_refuses_a_folder_another_account_can_write(
 ) -> None:
     sudo("chmod", "o+w", "/usr/lib/hyperi-tls")
     start = ["sudo", "systemctl", "start", CHECK]
-    assert harness.run(start, timeout=120, check=False).returncode != 0
+    try:
+        assert harness.run(start, timeout=120, check=False).returncode != 0
+    finally:
+        sudo("chmod", "go-w", "/usr/lib/hyperi-tls")
+        sudo("systemctl", "reset-failed", CHECK, check=False)
     sudo("journalctl", "--sync")
     why = (
         "/usr/lib/hyperi-tls can be changed by an account that is not an administrator"
@@ -205,8 +271,6 @@ def test_the_check_refuses_a_folder_another_account_can_write(
         "journalctl", "-t", "hyperi-compliance", "-o", "cat", "--no-pager"
     )
     assert " hyperi-tls: {" in wait_for(received, f"nothing was checked, as {why}")
-    sudo("chmod", "go-w", "/usr/lib/hyperi-tls")
-    sudo("systemctl", "reset-failed", CHECK)
 
 
 def test_the_check_runs_in_its_sandbox_and_its_records_arrive(
@@ -297,8 +361,8 @@ def test_rotation_loses_no_record(received: list[str]) -> None:
     wait_for(received, summary)
     wait_for(received, '{"pad":2000,')
     # sudo logs the command above, which has the text of a record in it.
-    pads = [line for line in received if ' hyperi-tls: {"pad":' in line]
-    assert len(pads) == 2000
+    found = (re.search(r' hyperi-tls: {"pad":(\d+)', line) for line in received)
+    assert sorted(int(x[1]) for x in found if x) == list(range(1, 2001))
 
 
 def test_lost_records_come_back_at_boot(received: list[str]) -> None:
@@ -341,7 +405,7 @@ def test_changes_apply_on_a_locked_kernel() -> None:
     # As after a reboot: the kernel holds the rules without that one.
     sudo("rm", "/var/run/hyperi-audit-reboot")
     assert "Reboot this host" not in deploy()
-    assert "-a task,never" not in sudo("cat", stock)
+    assert "\n-a task,never" not in sudo("cat", stock)
 
 
 def test_a_deploy_with_another_profile_runs_the_check(received: list[str]) -> None:
@@ -382,4 +446,51 @@ def test_a_site_file_that_turns_auditing_off_stops_the_deploy() -> None:
     assert "failed=1" in said
     assert "changed=0" in said
     assert "freq = 100" in sudo("cat", "/etc/audit/auditd.conf")
-    assert "-a task,never" in sudo("cat", f"{rules}/audit.rules")
+    assert "\n-a task,never" in sudo("cat", f"{rules}/audit.rules")
+
+
+def test_a_removal_leaves_the_host_as_it_was(originals: dict[str, str]) -> None:
+    rules = "/etc/audit/rules.d"
+    sudo("rm", "-r", f"{rules}/00-site.rules", f"{rules}/old", "/etc/audit/site.txt")
+    deploy()
+    # rsyslog sends on, as nothing restarts it once the forwarder's file has gone.
+    deploy(forward=False, restart=False)
+    before = pid("rsyslog"), pid("auditd")
+    said = " ".join(deploy(state="absent").split())
+    assert "Reboot this host. Its kernel is locked" in said
+    # Nothing ever listened on the audit port.
+    assert "The receiver never took the records in" in said
+    after = pid("rsyslog"), pid("auditd")
+    assert "0" not in after
+    assert after[0] != before[0], "rsyslog did not restart"
+    assert after[1] != before[1], "auditd did not restart"
+    # Three of the tests above each added that line.
+    stock = originals[EDITED[2]] + "-a task,never\n" * 3
+    assert [sudo("cat", path) for path in EDITED] == [
+        originals[EDITED[0]],
+        originals[EDITED[1]],
+        stock,
+    ]
+    places = ("/etc", "/usr/lib", "/var/lib", "/var/log", "/run")
+    named = ("-name", "*hyperi[-_]*", "-not", "-path", "/var/lib/rsyslog/*")
+    # On a locked kernel auditd can't start again without the first, so the next boot
+    # deletes both.
+    waits = [
+        "/etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf",
+        "/etc/tmpfiles.d/hyperi-audit-removed.conf",
+    ]
+    unit = os.path.exists("/usr/lib/systemd/system/audit-rules.service")
+    left = sudo("find", *places, *named).splitlines()
+    assert sorted(left) == (waits if unit else [])
+    assert "changed=0" in deploy(state="absent")
+    # Some releases of augenrules write nothing while the kernel is locked. The next
+    # boot runs it on an open one, which this stub of auditctl stands in for.
+    name, step = ("audit-rules", "ExecStart") if unit else ("auditd", "ExecStartPost")
+    runs = sudo("systemctl", "show", "-p", step, "--value", name)
+    assert re.search(r"argv\[\]=\S*/augenrules --load ;", runs), runs
+    stub = "echo 'echo enabled 1' > $d/auditctl; chmod +x $d/auditctl"
+    merge = f"{stub}; PATH=$d:$PATH augenrules"
+    sudo("sh", "-ec", f"d=$(mktemp -d); trap 'rm -r $d' EXIT; {merge}")
+    merged = sudo("cat", "/etc/audit/audit.rules")
+    assert "root_tmp" not in merged
+    assert "\n-a task,never" in merged, "the host's own rules went too"

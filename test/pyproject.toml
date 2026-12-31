@@ -25,6 +25,8 @@ package = false
 
 [tool.ruff]
 target-version = "py314"
+# The lab VMs' own Python runs these.
+per-file-target-version = { "lab/bench_vm.py" = "py39", "lab/stall.py" = "py39", "lab/everyday.py" = "py313" }
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "S", "D", "PT", "SIM", "RUF"]
@@ -51,4 +53,4 @@ markers = [
 ]
 
 [tool.ty.environment]
-extra-paths = ["../roles/hyperi_audit/files/hyperi_tls"]
+extra-paths = ["../roles/hyperi_audit/files/hyperi_tls", "../roles/hyperi_audit/filter_plugins", "../scripts", "lab"]

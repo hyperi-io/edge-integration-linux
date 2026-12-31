@@ -16,3 +16,9 @@ It includes and adapts third-party detection content:
 
 Lineage and attribution are recorded in the "# LINEAGE." header of the
 ruleset template. Retain these notices in redistributed copies.
+
+Third-party components
+
+mitre-attack, LicenseRef-MITRE-ATTACK
+  Files: shared/attack
+  Licence: LICENSES/mitre-attack-LicenseRef-MITRE-ATTACK.txt

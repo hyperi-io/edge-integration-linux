@@ -6,16 +6,20 @@ with HYPERI_AUDIT_KERNEL_TESTS=1: the kernel job in CI, or a lab VM.
 
 import json
 import os
+import pwd
 import re
+import shlex
 import subprocess
 import tempfile
 import time
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 import harness
+import ruleset
 
 pytestmark = [
     pytest.mark.kernel,
@@ -25,100 +29,256 @@ pytestmark = [
     ),
 ]
 
+LEVELS = ("low", "medium", "high")
+OVERLAYS: list[str] = ruleset.variables()["hyperi_audit_overlays"]
 COMBOS = [
-    ("low", []),
-    ("medium", []),
-    ("high", []),
-    ("medium", ["edge"]),
-    ("medium", ["webserver"]),
-    ("high", ["webserver", "edge", "container-host"]),
+    *([level] for level in LEVELS),
+    *(["low", x] for x in OVERLAYS),
+    ["high", *OVERLAYS],
 ]
+# What each trigger runs under: a level, or every profile at once.
+FIRED = {**{level: [level] for level in LEVELS}, "everything": ["high", *OVERLAYS]}
 
 LOGIN_UID = os.getuid()
 LOGIN_USER = os.environ.get("USER", "runner")
+SELINUX = Path("/sys/fs/selinux/enforce").exists()
+
+# Each has a rule only where its folder is there when the ruleset is rendered.
+SETUP = (
+    "mkdir -p ~/.kube ~/.ssh ~/.claude ~/.vscode-server/extensions; "
+    "mkdir -p ~/.config/systemd/user; touch ~/.kube/config ~/.npmrc; "
+    "test -e ~/.ssh/id_ecdsa || ssh-keygen -q -t ecdsa -N '' -f ~/.ssh/id_ecdsa"
+)
+# The role makes these at boot, as a rule on a socket needs its folder.
+RUNTIME_DIRS = ("/run/containerd", "/run/crio", "/run/podman")
 
 CONNECT = (
     "python3 -c 'import socket; s = socket.socket(); "
     's.bind(("127.0.0.1", 0)); s.listen(); '
     "socket.create_connection(s.getsockname())'"
 )
+UNIX_CONNECT = (
+    'sudo python3 -c \'import os, socket; p = "/run/podman/podman.sock"; '
+    "there = os.path.exists(p); s = socket.socket(socket.AF_UNIX); "
+    "there or (s.bind(p), s.listen()); "
+    "socket.socket(socket.AF_UNIX).connect(p); there or os.remove(p)'"
+)
+NGINX = "/usr/sbin/nginx"
+POSTGRES = "/var/lib/pgsql" if SELINUX else "/var/lib/postgresql"
+PTRACE = "python3 -c 'import ctypes; ctypes.CDLL(None).ptrace({}, 0, 0, 0)'"
+ULP = 'socket.socket().setsockopt(6, 31, b"tls")'
+CONFINED = (
+    "printf 'profile hyperi-probe flags=(complain) {{}}' > /run/hyperi-probe; "
+    "apparmor_parser -r /run/hyperi-probe; "
+    "aa-exec -p hyperi-probe -- {}; apparmor_parser -R /run/hyperi-probe; "
+    "rm /run/hyperi-probe"
+)
 
-# key, levels it fires at, levels it stays silent at, and the trigger run as
-# the login user with a login uid set.
+
+def account(*names: str) -> str:
+    """Return the first of these accounts the host has."""
+    have = {entry.pw_name for entry in pwd.getpwall()}
+    return next((name for name in names if name in have), names[0])
+
+
+def probe_file(path: str) -> str:
+    """Return a script that writes a file as root, and removes it if it was new."""
+    new = f"touch {path}; rm {path}"
+    return f"sudo sh -c 'if test -e {path}; then touch {path}; else {new}; fi'"
+
+
+@dataclass(frozen=True, slots=True)
+class Detection:
+    """A trigger and the levels whose rules catch it.
+
+    Attributes:
+        key: The key that has to log it.
+        levels: The levels it logs at, and everything for all profiles at once. It has
+            to stay silent at the rest.
+        script: What to run.
+        login: The login id it runs with, or None for a service.
+        user: The account it runs as.
+        needs: A path without which the host can't run the trigger.
+    """
+
+    key: str
+    levels: str
+    script: str
+    login: int | None = LOGIN_UID
+    user: str = LOGIN_USER
+    needs: str = "/"
+
+
+ALL = "low medium high everything"
+FROM_MEDIUM = "medium high everything"
+HIGH = "high everything"
 DETECTIONS = [
-    (
+    Detection("systemd", ALL, probe_file("/etc/systemd/system/hyperi-probe.service")),
+    Detection(
         "systemd",
-        "low medium high",
-        "",
-        "sudo touch /etc/systemd/system/hyperi-probe.service",
+        ALL,
+        "cd ~/.config/systemd/user; touch probe.service; rm probe.service",
     ),
-    ("cron", "low medium high", "", "sudo touch /etc/cron.d/hyperi-probe"),
-    ("rclocal", "low medium high", "", "sudo touch /etc/rc.local"),
-    ("shadow", "low medium high", "", "sudo head -c1 /etc/shadow"),
-    (
+    Detection(
+        "specialfiles",
+        ALL,
+        "mknod /tmp/hyperi-probe-disk b 7 0; rm /tmp/hyperi-probe-disk",
+        login=None,
+        user="root",
+    ),
+    Detection("cron", ALL, probe_file("/etc/cron.d/hyperi-probe")),
+    Detection("rclocal", ALL, probe_file("/etc/rc.local")),
+    Detection("pam", ALL, probe_file("/etc/pam.d/hyperi-probe")),
+    Detection("etc_write", ALL, probe_file("/etc/hyperi-probe")),
+    Detection("shadow", ALL, "sudo head -c1 /etc/shadow"),
+    Detection(
         "devshm_exec",
-        "low medium high",
-        "",
+        ALL,
         "cp /usr/bin/true /dev/shm/hp; /dev/shm/hp; rm -f /dev/shm/hp",
     ),
-    (
-        "time",
-        "medium high",
-        "low",
-        "touch -d 2001-01-01 /tmp/hyperi-probe-time",
+    Detection(
+        "clock",
+        ALL,
+        "sudo python3 -c 'import time; "
+        "time.clock_settime(time.CLOCK_REALTIME, time.time())'",
     ),
-    (
-        "ptrace",
-        "medium high",
-        "low",
-        "python3 -c 'import ctypes; ctypes.CDLL(None).ptrace(0, 0, 0, 0)'",
+    Detection("time", HIGH, "touch -d 2001-01-01 /tmp/hyperi-probe-time"),
+    # ATTACH is one of the five requests that change another process, TRACEME isn't.
+    Detection("ptrace", ALL, PTRACE.format(16)),
+    Detection("ptrace", "", PTRACE.format(0)),
+    Detection("connect4", HIGH, CONNECT),
+    Detection(
+        "shell_connect", FROM_MEDIUM, "bash -c 'exec 3<>/dev/tcp/127.0.0.1/22' || true"
     ),
-    ("connect4", "medium high", "low", CONNECT),
-    (
-        "socket",
-        "high",
-        "low medium",
-        "python3 -c 'import socket; socket.socket()'",
+    Detection("runtime_sock", ALL, UNIX_CONNECT),
+    # The kernel makes these entries again once it has dropped them from its cache.
+    Detection(
+        "sysctl_config",
+        ALL,
+        "sudo sh -c 'echo 2 > /proc/sys/vm/drop_caches; "
+        "cat /proc/sys/kernel/sysrq | tee /proc/sys/kernel/sysrq'",
     ),
-    ("priv_ctx_exec", "high", "low medium", "sudo /usr/bin/id"),
-    (
+    Detection("runtime_binary", ALL, probe_file("/usr/bin/crun")),
+    Detection("ssh_binary", ALL, "sudo touch /usr/bin/ssh-keygen"),
+    Detection("cred_read", ALL, "head -c1 ~/.kube/config"),
+    Detection(
+        "tunnel",
+        ALL,
+        "sudo cp /usr/bin/true /usr/local/bin/chisel; chisel; "
+        "sudo rm /usr/local/bin/chisel",
+    ),
+    Detection("ktls", ALL, f"python3 -c 'import socket; {ULP}'"),
+    Detection("sudo", ALL, "sudo true"),
+    # A setuid program no watch names, and passwd, whose watch has to keep its key.
+    Detection(
+        "setuid_exec",
+        ALL,
+        "sudo install -m 4755 /usr/bin/true /usr/bin/hyperi-probe; "
+        "hyperi-probe; sudo rm /usr/bin/hyperi-probe",
+    ),
+    Detection("passwd", ALL, "passwd --help"),
+    Detection("admin_exec", FROM_MEDIUM, "sudo /usr/bin/true"),
+    Detection("root_exec", FROM_MEDIUM, "/usr/bin/true", login=0, user="root"),
+    # A system account's login id, as a login by root or a person has a narrower rule.
+    Detection("priv_ctx_exec", HIGH, "/usr/bin/true", login=1, user="root"),
+    Detection("service_shell", ALL, "bash -c true", login=None, user="nobody"),
+    Detection("service_shell", "", "bash -c true", login=None, user="root"),
+    Detection(
+        "container_escape",
+        ALL,
+        CONFINED.format("unshare --mount true"),
+        login=None,
+        user="root",
+        needs="/usr/bin/aa-exec",
+    ),
+    Detection(
         "setuid_set",
-        "low medium high",
-        "",
+        ALL,
         "python3 -c 'import os, tempfile; f = tempfile.mkstemp()[1]; "
         "os.chmod(f, 0o4755); os.remove(f)'",
     ),
-    (
+    Detection(
         "mount",
-        "low medium high",
-        "",
+        ALL,
         'd=$(mktemp -d); sudo mount -t tmpfs hp "$d"; sudo umount "$d"; rmdir "$d"',
     ),
-    (
-        "pam",
-        "low medium high",
-        "",
-        "sudo touch /etc/pam.d/hyperi-probe; sudo rm -f /etc/pam.d/hyperi-probe",
+    Detection("namespace", ALL, "unshare --user true"),
+    Detection("namespace", FROM_MEDIUM, "sudo nsenter -t 1 -m true"),
+    Detection("chroot", FROM_MEDIUM, "sudo chroot / /usr/bin/true"),
+    Detection("boot", FROM_MEDIUM, probe_file("/boot/hyperi-probe")),
+    Detection("sysctl_exec", FROM_MEDIUM, "sudo sysctl -n kernel.ostype"),
+    Detection("ssh_keys", ALL, "touch ~/.ssh/authorized_keys"),
+    Detection("shellprofile", HIGH, "touch ~/.profile"),
+    Detection("perm_mod", HIGH, "touch /tmp/hp-mode; chmod 600 /tmp/hp-mode"),
+    Detection("filedel", HIGH, "touch /tmp/hp-gone; rm /tmp/hp-gone"),
+    Detection(
+        "power_abuse",
+        HIGH,
+        "sudo install -d -o nobody /home/hyperi-probe; sudo ls /home/hyperi-probe; "
+        "sudo rmdir /home/hyperi-probe",
     ),
-    ("chroot", "medium high", "low", "sudo chroot / /usr/bin/true"),
-    ("namespace", "medium high", "low", "sudo unshare --mount /usr/bin/true"),
-    (
-        "boot",
-        "medium high",
-        "low",
-        "sudo touch /boot/hyperi-probe; sudo rm -f /boot/hyperi-probe",
-    ),
-    ("sysctl_exec", "medium high", "low", "sudo sysctl -n kernel.ostype"),
-    ("shellprofile", "high", "low medium", "touch ~/.profile"),
-    (
-        "ssh_keys",
-        "medium high",
-        "low",
-        "mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys",
+    Detection("denied", HIGH, "cat /etc/sudoers"),
+    Detection("denied", HIGH, "touch /etc/services", needs="/etc/services"),
+    Detection(
+        "setid_fail",
+        HIGH,
+        "python3 -c 'import ctypes; ctypes.CDLL(None).setuid(0)'",
     ),
     # python3 is a symlink on every target, so this proves the role resolved it.
-    ("python", "high", "low medium", "python3 -c 0"),
-    ("session_exec", "high", "low medium", "/usr/bin/basename x"),
+    Detection("python", HIGH, "python3 -c 0"),
+    Detection("session_exec", HIGH, "/usr/bin/basename x"),
+    # The overlays, against the services a host has.
+    Detection(
+        "webshell",
+        "everything",
+        "id",
+        login=None,
+        user=account("www-data", "nginx"),
+        needs=NGINX,
+    ),
+    Detection(
+        "service_exec",
+        "everything",
+        "id",
+        login=None,
+        user="postgres",
+        needs=POSTGRES,
+    ),
+    Detection(
+        "service_config",
+        "everything",
+        probe_file("/etc/nginx/conf.d/hyperi-probe"),
+        needs="/etc/nginx/conf.d",
+    ),
+    Detection(
+        "service_binary", "everything", "sudo touch /usr/sbin/nginx", needs=NGINX
+    ),
+    Detection("service_tool", "everything", "sudo nginx -v", needs=NGINX),
+    Detection(
+        "service_secret",
+        "everything",
+        "sudo head -c1 /etc/ssh/ssh_host_ed25519_key",
+        needs="/etc/ssh/ssh_host_ed25519_key",
+    ),
+    Detection("privileged", "everything", "chfn --help", needs="/usr/bin/chfn"),
+    Detection("cred_read", "everything", "head -c1 ~/.npmrc"),
+    # A build runner is a service, so its jobs have no login id.
+    Detection("cred_read", "everything", "head -c1 ~/.npmrc", login=None),
+    Detection("cred_read", "everything", "head -c1 ~/.ssh/id_ecdsa"),
+    Detection("cred_read", "everything", "ssh-keygen -y -f ~/.ssh/id_ecdsa"),
+    Detection("autorun", "everything", "touch ~/.claude/settings.json"),
+    Detection(
+        "extension", "everything", "touch ~/.vscode-server/extensions/extensions.json"
+    ),
+    Detection("connect4", "everything", CONNECT, login=None, user="nobody"),
+    Detection(
+        "container_exec",
+        "everything",
+        CONFINED.format("true"),
+        login=None,
+        user="root",
+        needs="/usr/bin/aa-exec",
+    ),
 ]
 
 PATH_FIELD = re.compile(r"(?:^-w |-F (?:path|dir|exe)=)(\S+)")
@@ -129,15 +289,27 @@ def sudo(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return harness.run(["sudo", *args], check=check, timeout=120)
 
 
-def render(
-    level: str, use_cases: list[str], out: Path, *, labels: bool = False
-) -> None:
-    """Render the ruleset for one level and overlay set."""
+def render(folder: Path) -> None:
+    """Render every ruleset the tests load, in one run of Ansible.
+
+    The combinations have the longer keys, and the ones that triggers run under the
+    plain. More than two profiles at once have containers on too.
+    """
+    named = {
+        **{"-".join(x): (x, True) for x in COMBOS},
+        **{f"det-{name}": (profiles, False) for name, profiles in FIRED.items()},
+    }
     variables = {
-        "out": str(out),
-        "level": level,
-        "use_cases": use_cases,
-        "labels": labels,
+        "rulesets": [
+            {
+                "out": str(folder / f"{name}.rules"),
+                "profiles": profiles,
+                "containers": len(profiles) > 2,
+                "labels": labels,
+            }
+            for name, (profiles, labels) in named.items()
+        ],
+        "lsm": "selinux" if SELINUX else "apparmor",
     }
     harness.run(
         [
@@ -152,23 +324,20 @@ def render(
     )
 
 
-def rules(path: Path) -> list[str]:
-    """Return the rule lines of a rendered ruleset."""
-    text = path.read_text(encoding="utf-8")
-    return [x for x in text.splitlines() if x.startswith(("-a ", "-w "))]
-
-
 def explained(rule: str, error: str) -> bool:
     """Return True when this host lacks what the rule refers to.
 
-    Expected on some distros: a watch whose directory is missing here, or an
-    SELinux field without SELinux. The role drops syscall names this auditctl
-    does not know, so an unknown one is a failure.
+    Expected on some distros: a watch whose directory is missing here, an SELinux
+    field without SELinux, or an AppArmor profile that isn't loaded. The role drops
+    syscall names this auditctl does not know, so an unknown one is a failure.
     """
-    if "subj_type=" in rule and not Path("/sys/fs/selinux").exists():
-        return True
     if "Syscall name unknown" in error:
         return False
+    if "subj_type=" in rule and not SELINUX:
+        return True
+    if role := re.search(r"subj_role=(\S+)", rule):
+        loaded = "/sys/kernel/security/apparmor/profiles"
+        return sudo("grep", "-qw", role[1], loaded, check=False).returncode != 0
     m = PATH_FIELD.search(rule)
     if not m:
         return False
@@ -176,80 +345,86 @@ def explained(rule: str, error: str) -> bool:
     return not (target if "-F dir=" in rule else target.parent).exists()
 
 
-def load_unlocked(path: Path) -> None:
-    """Load a ruleset without its final -e 2, so later tests can reload."""
-    unlocked = path.with_suffix(".unlocked")
-    lines = path.read_text(encoding="utf-8").splitlines()
-    unlocked.write_text(
-        "\n".join(x for x in lines if x != "-e 2") + "\n", encoding="utf-8"
-    )
+def load_unlocked(path: Path) -> str:
+    """Load a ruleset without its final -e 2, and return what auditctl said."""
+    # Its line numbers have to stay the file's own.
+    text = path.read_text(encoding="utf-8")
     sudo("auditctl", "-D")
-    sudo("auditctl", "-R", str(unlocked), check=False)
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".rules", encoding="utf-8"
+    ) as unlocked:
+        unlocked.write(text.replace("\n-e 2", "\n## -e 2"))
+        unlocked.flush()
+        done = sudo("auditctl", "-R", unlocked.name, check=False)
+    return done.stdout + done.stderr
 
 
 @pytest.fixture(scope="module")
 def workdir() -> Iterator[Path]:
-    """A scratch directory, and a clean kernel ruleset afterwards."""
+    """A scratch directory with the rulesets, and a clean kernel ruleset afterwards."""
+    harness.run(["sh", "-c", SETUP])
+    sudo("mkdir", "-p", *RUNTIME_DIRS)
     with tempfile.TemporaryDirectory(prefix="hyperi-kernel-") as d:
+        render(Path(d))
         yield Path(d)
     sudo("auditctl", "-D", check=False)
 
 
-@pytest.mark.parametrize(
-    ("level", "use_cases"),
-    COMBOS,
-    ids=[f"{lv}-{'+'.join(uc) or 'none'}" for lv, uc in COMBOS],
-)
-def test_every_rule_loads(level: str, use_cases: list[str], workdir: Path) -> None:
-    path = workdir / f"{level}-{'-'.join(use_cases)}.rules"
-    # The longer keys. test_reference_file_loads and test_detection load the plain.
-    render(level, use_cases, path, labels=True)
-    assert "-k T1059_" in path.read_text(encoding="utf-8")
+def rejected(path: Path) -> list[str]:
+    """Load a ruleset and return each rule the kernel turned down, with why.
+
+    With -i in the file auditctl carries on past an error, and names the line.
+    """
     sudo("auditctl", "-D")
-    unexplained = []
-    for rule in rules(path):
-        result = sudo("auditctl", *rule.split(), check=False)
-        if result.returncode != 0 and not explained(rule, result.stderr):
-            unexplained.append(f"{rule}\n    {result.stderr.strip()}")
+    lines = path.read_text(encoding="utf-8").splitlines()
+    said = load_unlocked(path)
+    held = sudo("auditctl", "-l").stdout.splitlines()
     sudo("auditctl", "-D")
-    assert not unexplained, "rules the kernel rejected:\n" + "\n".join(unexplained)
+    out, before = [], ""
+    for line in said.splitlines():
+        if found := re.search(r"error in line (\d+)", line):
+            out.append(f"{lines[int(found[1]) - 1]}\n    {before}")
+        else:
+            before = line.strip()
+    asked = sum(line.startswith(("-a ", "-w ")) for line in lines)
+    loaded = sum(line.startswith(("-a ", "-w ")) for line in held)
+    assert loaded >= asked - len(out), f"{loaded} of {asked} loaded: {said}"
+    return out
 
 
-@pytest.mark.parametrize("profile", ["low", "medium", "high", "internet"])
+@pytest.mark.parametrize("profiles", COMBOS, ids="+".join)
+def test_every_rule_loads(profiles: list[str], workdir: Path) -> None:
+    path = workdir / f"{'-'.join(profiles)}.rules"
+    assert re.search(r"-k T\d{4}", path.read_text(encoding="utf-8"))
+    bad = [x for x in rejected(path) if not explained(*x.split("\n", 1))]
+    assert not bad, "rules the kernel rejected:\n" + "\n".join(bad)
+
+
+@pytest.mark.parametrize("profile", LEVELS)
 def test_reference_file_loads(profile: str) -> None:
     """Check a rules/ file loads standalone.
 
     A syscall some host lacks has a line of its own, so only a one-syscall line
-    may fail on an unknown name. A merged line holds only portable names.
+    may fail on an unknown name. A merged line holds only portable names. Kernels
+    such as Rocky 9's turn down a mute for a program the host doesn't have, which
+    costs no detection.
     """
     path = harness.HERE.parent / "rules" / f"hyperi-audit-{profile}.rules"
-    sudo("auditctl", "-D")
-    unexplained = []
-    for rule in rules(path):
-        result = sudo("auditctl", *rule.split(), check=False)
-        unknown_syscall = (
-            "Syscall name unknown" in result.stderr and rule.count(" -S ") == 1
-        )
-        if result.returncode != 0 and not (
-            unknown_syscall or explained(rule, result.stderr)
-        ):
-            unexplained.append(f"{rule}\n    {result.stderr.strip()}")
-    sudo("auditctl", "-D")
-    assert not unexplained, "rules the kernel rejected:\n" + "\n".join(unexplained)
+    bad = []
+    for entry in rejected(path):
+        rule, why = entry.split("\n", 1)
+        lone = "Syscall name unknown" in why and rule.count(" -S ") == 1
+        program = re.search(r"-F exe=(\S+)", rule)
+        mute = rule.startswith("-a never") and program and not Path(program[1]).exists()
+        if not lone and not mute and not explained(rule, why):
+            bad.append(entry)
+    assert not bad, "rules the kernel rejected:\n" + "\n".join(bad)
 
 
-def events(key: str) -> int:
-    """Return how many events the audit log holds for a key."""
-    # -w matches the whole key, as "socket" is part of "raw_socket".
-    out = sudo("ausearch", "--input-logs", "-w", "-k", key, "--raw", check=False).stdout
-    return sum(1 for line in out.splitlines() if line.startswith("type=SYSCALL"))
-
-
-def lost() -> int:
-    """Return how many events the kernel has dropped since boot."""
-    out = sudo("auditctl", "-s", check=False).stdout
-    m = re.search(r"^lost (\d+)", out, re.MULTILINE)
-    return int(m.group(1)) if m else 0
+def audit_log() -> list[str]:
+    """Return the audit log's lines, the rotated files first."""
+    out = sudo("sh", "-c", "ls -tr /var/log/audit/audit.log* | xargs cat").stdout
+    return out.splitlines()
 
 
 def settle() -> None:
@@ -270,44 +445,136 @@ def settle() -> None:
     pytest.fail("none of three markers reached the audit log in 30 s")
 
 
-def fires(key: str, script: str) -> tuple[bool, int]:
-    """Run a trigger as the login user.
+def lost() -> int:
+    """Return how many events the kernel has dropped since boot."""
+    out = sudo("auditctl", "-s", check=False).stdout
+    m = re.search(r"^lost (\d+)", out, re.MULTILINE)
+    return int(m.group(1)) if m else 0
 
-    Returns:
-        Whether the key logged it, and how many events the kernel dropped.
+
+def keys(line: str) -> set[str]:
+    """Return the keys in a record. Two come as hex, with a 0x01 between them."""
+    if m := re.search(r'\bkey="([^"]+)"', line):
+        return {m[1]}
+    if m := re.search(r"\bkey=([0-9A-F]{2,})\b", line):
+        return set(bytes.fromhex(m[1]).decode().split("\x01"))
+    return set()
+
+
+def trigger(detection: Detection, marker: str) -> str:
+    """Run a trigger with the login id and account it names, and return its output.
+
+    A unit starts with no login id, and the kernel lets one be set just once. The
+    markers come from the unit, as a sudo of our own would log rules too.
     """
-    before, dropped = events(key), lost()
-    # Setting /proc/self/loginuid gives the trigger an auid, as a login would.
-    wrapped = (
-        f"echo {LOGIN_UID} > /proc/self/loginuid 2>/dev/null; "
-        f"exec sudo -u {LOGIN_USER} sh -c {json.dumps(script)}"
+    login = ""
+    if detection.login is not None:
+        login = f"echo {detection.login} > /proc/self/loginuid; "
+    # runuser, as sudo from root would log rules of its own.
+    quoted = shlex.quote(detection.script)
+    script = (
+        f"auditctl -m {marker}_from; "
+        f"( {login}exec runuser -u {detection.user} -- sh -c {quoted} ); "
+        f"auditctl -m {marker}_to"
     )
-    sudo("sh", "-c", wrapped, check=False)
-    settle()
-    return events(key) > before, lost() - dropped
+    home = f"HOME={Path.home() if detection.user == LOGIN_USER else '/'}"
+    unit = ("systemd-run", "--quiet", "--wait", "--pipe", "--collect", "-E", home)
+    ran = sudo(*unit, "sh", "-c", script, check=False)
+    return ran.stdout + ran.stderr
 
 
-@pytest.mark.parametrize("level", ["low", "medium", "high"])
-@pytest.mark.parametrize(
-    ("key", "on", "off", "script"), DETECTIONS, ids=[d[0] for d in DETECTIONS]
-)
-def test_detection(
-    level: str, key: str, on: str, off: str, script: str, workdir: Path
-) -> None:
-    path = workdir / f"det-{level}.rules"
-    if not path.exists():
-        render(level, [], path)
+@dataclass(frozen=True, slots=True)
+class Fired:
+    """What each trigger logged under one ruleset.
+
+    Attributes:
+        name: A level, or everything for all profiles at once.
+        logged: The keys logged between a trigger's two markers, where both arrived.
+        said: What each trigger printed.
+        held: The rules the kernel held.
+        dropped: How many events the kernel lost during the run.
+    """
+
+    name: str
+    logged: dict[Detection, set[str]]
+    said: dict[Detection, str]
+    held: list[str]
+    dropped: int
+
+
+def fire_all(name: str) -> Fired:
+    """Fire every trigger this host can run, and again where its markers were dropped.
+
+    A kernel booted without audit=1 empties its queue, uncounted, when auditd stops
+    reading for half a second.
+    """
+    held = sudo("auditctl", "-l", check=False).stdout.splitlines()
+    before = lost()
+    said, logged = {}, {}
+    for _ in range(3):
+        run = f"hyperi_mark_{time.monotonic_ns()}"
+        for i, detection in enumerate(DETECTIONS):
+            if detection not in logged and Path(detection.needs).exists():
+                said[detection] = trigger(detection, f"{run}_{i}")
+        settle()
+        logged |= read_marked(run)
+        if logged.keys() == said.keys():
+            break
+    return Fired(name, logged, said, held, lost() - before)
+
+
+def read_marked(run: str) -> dict[Detection, set[str]]:
+    """Return the keys logged between each trigger's two markers.
+
+    The kernel numbers an event as it happens. Another process can add a key between
+    two markers.
+    """
+    serials, seen = {}, {}
+    for line in audit_log():
+        serial = re.search(r"msg=audit\([\d.]+:(\d+)\)", line)
+        if not serial:
+            continue
+        if found := re.search(rf"{run}_(\d+_(?:from|to))\b", line):
+            # The numbers start again at boot, so an older boot's go.
+            if not serials:
+                seen.clear()
+            serials[found[1]] = int(serial[1])
+        elif re.match(r"(?:node=\S+ )?type=SYSCALL ", line):
+            seen[int(serial[1])] = keys(line)
+    logged = {}
+    for i, detection in enumerate(DETECTIONS):
+        if {f"{i}_from", f"{i}_to"} <= serials.keys():
+            own = range(serials[f"{i}_from"], serials[f"{i}_to"])
+            logged[detection] = set().union(*(seen.get(n, set()) for n in own))
+    return logged
+
+
+@pytest.fixture(scope="module", params=FIRED)
+def fired(request: pytest.FixtureRequest, workdir: Path) -> Fired:
+    """Every trigger, run under a level or under every profile at once."""
+    path = workdir / f"det-{request.param}.rules"
     load_unlocked(path)
-    result, dropped = fires(key, script)
-    if level in on.split():
-        loaded = sudo("auditctl", "-l", check=False).stdout
-        named = re.compile(rf"(?:-k |key=){re.escape(key)}(?=\s|$)")
-        mine = [line for line in loaded.splitlines() if named.search(line)]
-        assert result, (
-            f"{key} did not fire at {level}, {dropped} events lost. Loaded: {mine}"
+    return fire_all(request.param)
+
+
+@pytest.mark.parametrize("detection", DETECTIONS, ids=lambda d: d.key)
+def test_detection(detection: Detection, fired: Fired) -> None:
+    if detection not in fired.said:
+        # CI installs everything a trigger needs.
+        (pytest.fail if os.environ.get("CI") else pytest.skip)(f"no {detection.needs}")
+    print(fired.said[detection])
+    marks = f"no markers in the log, {fired.dropped} events lost in the run"
+    assert detection in fired.logged, marks
+    logged = fired.logged[detection]
+    if fired.name in detection.levels.split():
+        named = re.compile(rf"(?:-k |key=){re.escape(detection.key)}(?=\s|$)")
+        assert detection.key in logged, (
+            f"{detection.key} did not fire at {fired.name}, it logged {logged}. "
+            f"{fired.dropped} events lost in the run. "
+            f"Loaded: {[line for line in fired.held if named.search(line)]}"
         )
-    if level in off.split():
-        assert not result, f"{key} fired at {level}"
+    else:
+        assert detection.key not in logged, f"{detection.key} fired at {fired.name}"
 
 
 def test_semantics_probes() -> None:
