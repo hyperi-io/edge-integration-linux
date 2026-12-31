@@ -9,8 +9,14 @@ Most failures name themselves: the role checks its inputs before it changes anyt
 | `must be a host name or IP address` | The receiver address or `hyperi_audit_cloudwatch_address` isn't one host name or IP address. | Fix the variable the message names: no port, scheme or list. |
 | `here: set hyperi_audit_transport` | The cloud log service the role found doesn't take that transport. | Use one the message names, or set a receiver. |
 | `out of -e and the role's parameters` | The role found a cloud log service, and an extra variable or a role parameter holds another receiver or port. Both outrank what the role sets. | Remove it, or set `hyperi_audit_receiver_address` to a receiver. |
-| `hyperi_audit_cloud_copy must be true or false` | It has another value. | Use `true` or `false`. |
-| `must be one of` | A level, overlay, transport or TLS mode the role does not know. | Use a value from [configuration](configuration.md#role-variables). |
+| `must be true or false` | The switch the message names has another value. | Use `true` or `false`. One message names `hyperi_audit_compliance_profile` as well, so check that too. |
+| `hyperi_audit_state must be present or absent` | It has another value. | `present` deploys and `absent` [removes](uninstall.md). |
+| `hyperi_audit_user_watch_max must be a whole number` | It has another value. | Use 0 or more. |
+| `must be one of` | A transport or TLS mode the role doesn't know. | Use a value from [configuration](configuration.md#role-variables). |
+| `are gone` | The inventory still has one of the four settings in the message. The `assertion` line above it says which. | Delete it and use what replaced it ([old and new](configuration.md#deprecated-variables)). |
+| `hyperi_audit_profiles must be a list of` | It has a single value, or a name that isn't a level, an overlay or a service the role knows. | Write it as a list, such as `[medium, web]`, and check each name against the message and [services.yml](../roles/hyperi_audit/vars/services.yml). |
+| `must be a list of` | Another list setting has a single value, or an entry the role can't use, such as a path that ends in `/`. | Write it as a list, and fix the entry the message names. |
+| `can't have root in it` | `hyperi_audit_service_accounts` names `root`. | Take it out. `medium` logs the commands a person runs as root. |
 | `must be a TCP port` | A port outside 1 to 65535, or not a number. | Fix the variable the message names. Where it names a cloud service's port, fix that agent's config. |
 | `relp-tls does not support tls_mode=server` | librelp negotiates mutual authentication for any authenticated mode. | Use `anon` or `mutual` with `relp-tls`. |
 | `has no RELP module` | Amazon Linux 2023 and later don't package one. | Set `hyperi_audit_transport` to `tcp` or `syslog-tls`. |
@@ -39,11 +45,19 @@ Warnings do not stop the run, and each one says something you may want to act on
 
 | Warning | Meaning | Do |
 |---|---|---|
-| `hyperi_audit_profile_override=... is deprecated` | The deprecated variable picked the level and overlays it names. | Move to `hyperi_audit_level` and `hyperi_audit_use_cases`. |
+| `This host boots without audit=1` | If auditd stalls for about 2 seconds the kernel drops the events it holds and doesn't count them. | Add it to the boot line ([how](security-considerations.md#boot-with-audit1)). |
 | `The kernel audit config is locked (enabled=2)` | An earlier run locked the rules. `auditd.conf` changes apply now, and the rules at the next reboot. | Reboot when it suits, then check `auditctl -l`. |
-| `Reboot this host` | `-a task,never` turned syscall auditing off here. Processes already running stay unaudited, and a locked kernel audits no syscall at all. Every run says so until the reboot. | Reboot. |
-| `webserver overlay: none of [...] exists here` | No account in `hyperi_audit_webserver_users` exists on the host, so no webshell rules were added. | Add the account your web server runs as. |
-| `WARNING: Kernel holds N of the M rules` | The kernel loaded fewer rules than `augenrules` merged, beyond the ones the line names as unloadable here (a missing directory, no SELinux, a repeated rule). On el7 the kernel has no filesystem filter and skips `exclude_tracefs` and `exclude_debugfs`, and that is expected. On a current kernel a rule failed to parse. | Load the rules one at a time with `auditctl` to find the line it rejects. |
+| `Reboot this host. Its kernel is locked` | A removal took the role off, and the kernel keeps its rules until the next boot. | Reboot. |
+| `The receiver never took the records in` | A removal found records still queued on disk. | Deploy the role again with the same receiver to send them, or delete the files it names. |
+| `There is no /var/lib/hyperi_audit/before.json` | An older release deployed this host, or someone copied the rules there, so a removal can't put back what it had. | Put `auditd.conf` back from config management or a backup, and check the two files the message names. |
+| `Restart auditd and rsyslog. hyperi_audit_start_services is false` | A removal restarted nothing. | Restart both when it suits. rsyslog sends until then. |
+| `Reboot this host` in a deploy | `-a task,never` turned syscall auditing off here. Processes already running stay unaudited, and a locked kernel audits no syscall at all. Every run says so until the reboot. | Reboot. |
+| `none of its services or programs are on this host` | The overlay or service found no config or program it knows, so it added no rules for one. `web` still watches a web root. | Install the service, then run the role again. For one in another place, use `hyperi_audit_service_accounts` and `hyperi_audit_service_folders`. |
+| `This host has no account or folder called` | A name in `hyperi_audit_service_accounts`, `hyperi_audit_automation_users` or `hyperi_audit_service_folders` isn't here. | Nothing, where one list serves a fleet. Else fix the name, or run the role again once it's there. |
+| `this role has no rules for it` | The name is in hyperi-agent's list for another system, such as `iis`. | Nothing. One list can serve a whole fleet. |
+| `A container runtime is installed` | It's there and `hyperi_audit_containers` is `false`. | Leave it, or set it to `true` to log them. |
+| `hyperi_audit_containers needs AppArmor or SELinux` | `hyperi_audit_containers` is `true` and the host has neither on. | Turn one on. No rule can tell a container's command from the host's without a label. |
+| `WARNING: Kernel holds N of the M rules` | The kernel loaded fewer rules than `augenrules` merged, beyond the ones the line names as unloadable here (a missing directory, no SELinux, an AppArmor profile that isn't loaded, a repeated rule). On el7 the kernel has no filesystem filter and skips `exclude_tracefs` and `exclude_debugfs`, and that is expected. On a current kernel something else kept a rule out. | A locked kernel takes no rule, so on a test host that isn't locked, load the rules one at a time with `auditctl` to find the line it rejects. |
 | `the merged ruleset does not end in -e 2` | A file in `rules.d` sorts after `hyperi-audit.rules` and sets `-e` itself. | Rename that file to sort first, or drop its `-e` line. |
 
 When records are not arriving, walk the path from the host outward, as root on the host, and stop at the first check that fails:

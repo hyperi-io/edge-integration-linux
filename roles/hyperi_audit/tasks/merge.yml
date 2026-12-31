@@ -1,0 +1,14 @@
+---
+# Some auditd units load the merged file as it stands, at boot too. Rocky 9's augenrules
+# doesn't say when it changed nothing. On a locked kernel some releases of it write
+# nothing, and those distros merge at boot.
+- name: Merge the rules
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - 'old=$(cksum < "$1"); augenrules || exit; [ "$(cksum < "$1")" = "$old" ] || echo merged'
+      - sh
+      - /etc/audit/audit.rules
+  register: hyperi_audit_merge
+  changed_when: "'merged' in hyperi_audit_merge.stdout_lines"

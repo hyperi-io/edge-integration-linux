@@ -6,3 +6,5 @@ collections-legacy/
 __pycache__/
 *.pyc
 lab/.keys/
+# What bench.py writes.
+*.jsonl

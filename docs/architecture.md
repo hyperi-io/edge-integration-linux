@@ -85,7 +85,7 @@ flowchart LR
     classDef default fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
 ```
 
-*Figure 2. L4 Detail -- Role task flow. The SELinux policy is written on SELinux hosts, and the last two steps are skipped when `hyperi_audit_start_services` is false.* Up: [L3 Components -- edge-integration-linux endpoint](architecture.md).
+*Figure 2. L4 Detail -- Role task flow. The SELinux policy is written on SELinux hosts, and the last two steps are skipped when `hyperi_audit_start_services` is false. A removal runs `remove.yml` in place of all this.* Up: [L3 Components -- edge-integration-linux endpoint](architecture.md).
 
 What changes from host to host:
 
@@ -95,7 +95,7 @@ What changes from host to host:
 | No rsyslog work directory set (SUSE) | `/var/lib/rsyslog` as the work directory | The disk queues need one |
 | Debian and Ubuntu | `log_group = adm` | rsyslog runs as `syslog` in group `adm` and must read `audit.log` |
 | SELinux enabled | A policy module letting rsyslog read the audit log, port labels for the receiver ports, and the policy's own label on `/var/lib/rsyslog` where the role set it | By default `syslogd_t` can't read the log or use the ports, and a directory Ansible makes has a label it can't write |
-| `-a task,never` in `audit.rules` (SUSE, Azure Linux and Amazon Linux 2023 and later ship it) | That line removed | With it loaded the kernel audits no syscall, so no rule fires |
+| `-a task,never` in `audit.rules` (SUSE, Azure Linux and Amazon Linux 2023 and later ship it) | That line commented out | With it loaded the kernel audits no syscall, so no rule fires |
 | audit 4 (`audit-rules.service`) | A drop-in that skips the unit's rule load on a locked kernel | SUSE 16's auditd stays stopped when that load fails |
 | Kernel locked by `-e 2` | `auditd.conf` changes at restart, new rules at the next reboot | The kernel rejects rule changes until reboot |
 

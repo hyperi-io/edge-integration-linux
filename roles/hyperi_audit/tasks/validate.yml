@@ -13,16 +13,102 @@
       {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
     quiet: true
 
-- name: Resolve the deprecated profile override into a level and overlays
+- name: Stop on the settings hyperi_audit_profiles replaced
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_level is not defined
+      - hyperi_audit_use_cases is not defined
+      - hyperi_audit_profile_override is not defined
+      - hyperi_audit_webserver_users is not defined
+    fail_msg: >-
+      hyperi_audit_level, hyperi_audit_use_cases, hyperi_audit_profile_override and
+      hyperi_audit_webserver_users are gone. Name the level and overlays in
+      hyperi_audit_profiles, such as [medium, web], and your web app's own accounts in
+      hyperi_audit_service_accounts.
+    quiet: true
+
+- name: Load the services the overlays name
+  ansible.builtin.include_vars:
+    file: services.yml
+
+- name: Check the profiles
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_profiles is sequence
+      - hyperi_audit_profiles is not string
+      - hyperi_audit_profiles is not mapping
+      - hyperi_audit_profiles | difference(known) | length == 0
+    fail_msg: >-
+      hyperi_audit_profiles must be a list of {{ (hyperi_audit_levels + hyperi_audit_overlays) | join('|') }}
+      or services such as nginx, all of them in roles/hyperi_audit/vars/services.yml
+      (got {{ hyperi_audit_profiles }})
+    quiet: true
+  vars:
+    known: "{{ hyperi_audit_levels + hyperi_audit_overlays + hyperi_audit_other_profiles + hyperi_audit_services | list }}"
+
+- name: Say which profiles this role has no rules for
+  ansible.builtin.debug:
+    msg: "{{ item }}: this role has no rules for it."
+  loop: "{{ hyperi_audit_profiles | intersect(hyperi_audit_other_profiles) }}"
+
+# Both come out in the order the lists have them, so the order a site writes them in
+# changes nothing.
+- name: Resolve the profiles into a level and overlays
   ansible.builtin.set_fact:
-    hyperi_audit_effective_level: >-
-      {{ hyperi_audit_profile_override
-         if hyperi_audit_profile_override in ['low', 'medium', 'high']
-         else ('medium' if hyperi_audit_profile_override == 'internet' else hyperi_audit_level) }}
-    hyperi_audit_effective_use_cases: >-
-      {{ (hyperi_audit_use_cases
-          + (['edge', 'webserver'] if hyperi_audit_profile_override == 'internet' else []))
-         | unique }}
+    hyperi_audit_effective_level: "{{ hyperi_audit_levels | select('in', hyperi_audit_profiles) | list | last | default('medium') }}"
+    hyperi_audit_effective_overlays: "{{ hyperi_audit_overlays | select('in', hyperi_audit_profiles) | list }}"
+
+- name: Check the automation accounts
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_automation_users is sequence
+      - hyperi_audit_automation_users is not string
+      - hyperi_audit_automation_users is not mapping
+      - "'root' not in hyperi_audit_automation_users"
+    fail_msg: >-
+      hyperi_audit_automation_users must be a list of account names without root, whose
+      cron jobs and logins would go unlogged too (got {{ hyperi_audit_automation_users }})
+    quiet: true
+
+- name: Check what the site adds to the overlays
+  ansible.builtin.assert:
+    that:
+      - item.value is sequence
+      - item.value is not string
+      - item.value is not mapping
+      - item.value | reject('match', item.like) | length == 0
+    fail_msg: "{{ item.name }} must be a list of {{ item.what }} with no spaces (got {{ item.value }})"
+    quiet: true
+  loop:
+    - name: hyperi_audit_service_accounts
+      value: "{{ hyperi_audit_service_accounts }}"
+      like: '[A-Za-z0-9_.@-]+\Z'
+      what: account names
+    - name: hyperi_audit_service_folders
+      value: "{{ hyperi_audit_service_folders }}"
+      like: '(/[A-Za-z0-9_.-]+)+\Z'
+      what: full paths
+    - name: hyperi_audit_secret_readers
+      value: "{{ hyperi_audit_secret_readers }}"
+      like: '(/[A-Za-z0-9_.-]+)+\Z'
+      what: full paths
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Check the service accounts
+  ansible.builtin.assert:
+    that: "'root' not in hyperi_audit_service_accounts"
+    fail_msg: >-
+      hyperi_audit_service_accounts can't have root in it, as every command root runs would
+      be logged (got {{ hyperi_audit_service_accounts }})
+    quiet: true
+
+- name: Check the containers switch
+  ansible.builtin.assert:
+    that:
+      - hyperi_audit_containers | string | lower in ['true', 'false']
+    fail_msg: "hyperi_audit_containers must be true or false (got '{{ hyperi_audit_containers }}')"
+    quiet: true
 
 - name: Check the forward switch
   ansible.builtin.assert:
@@ -81,43 +167,12 @@
     fail_msg: "hyperi_audit_user_watch_max must be a whole number, 0 or more (got '{{ hyperi_audit_user_watch_max }}')"
     quiet: true
 
-- name: Check the ruleset level
-  ansible.builtin.assert:
-    that:
-      - hyperi_audit_level in ['low', 'medium', 'high']
-    fail_msg: "hyperi_audit_level must be one of low|medium|high (got '{{ hyperi_audit_level }}')"
-    quiet: true
-
 - name: Check the ATT&CK label switch
   ansible.builtin.assert:
     that:
       - hyperi_audit_attack_labels | string | lower in ['true', 'false']
     fail_msg: "hyperi_audit_attack_labels must be true or false (got '{{ hyperi_audit_attack_labels }}')"
     quiet: true
-
-- name: Check the deprecated profile override
-  ansible.builtin.assert:
-    that:
-      - hyperi_audit_profile_override in ['', 'low', 'medium', 'high', 'internet']
-    fail_msg: "hyperi_audit_profile_override must be one of low|medium|high|internet (got '{{ hyperi_audit_profile_override }}')"
-    quiet: true
-
-- name: Check the overlays
-  ansible.builtin.assert:
-    that:
-      - hyperi_audit_use_cases is sequence
-      - hyperi_audit_use_cases is not string
-      - hyperi_audit_use_cases | difference(['webserver', 'edge', 'container-host']) | length == 0
-    fail_msg: "hyperi_audit_use_cases must be a list of webserver|edge|container-host (got {{ hyperi_audit_use_cases }})"
-    quiet: true
-
-- name: Warn that the deprecated profile override replaces the level
-  ansible.builtin.debug:
-    msg: >-
-      hyperi_audit_profile_override={{ hyperi_audit_profile_override }} is deprecated and
-      replaces hyperi_audit_level. Running level {{ hyperi_audit_effective_level }} with
-      overlays {{ hyperi_audit_effective_use_cases }}.
-  when: hyperi_audit_profile_override | length > 0
 
 - name: Check the transport
   ansible.builtin.assert:
@@ -222,7 +277,7 @@
 
 # A CloudWatch Logs endpoint's certificate has the service's name and a wildcard, and
 # rsyslog's GnuTLS driver doesn't match a wildcard in a certificate.
-- name: Name the receiver certificate the TLS check expects
+- name: Set the receiver certificate name rsyslog expects
   ansible.builtin.set_fact:
     hyperi_audit_tls_peer: >-
       {{ hyperi_audit_tls_permitted_peer
@@ -234,7 +289,7 @@
   ansible.builtin.debug:
     msg: >-
       {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_major_version'] }}:
-      level {{ hyperi_audit_effective_level }}, overlays {{ hyperi_audit_effective_use_cases }},
+      level {{ hyperi_audit_effective_level }}, overlays {{ hyperi_audit_effective_overlays }},
       {% if hyperi_audit_forward | bool %}transport {{ hyperi_audit_transport }}{% if hyperi_audit_transport in ['syslog-tls', 'relp-tls'] %}
       ({{ hyperi_audit_tls_mode }}){% endif %}, {{ hyperi_audit_sent_to | join(', ') }}{% else %}forwarding off{% endif %},
       TLS check {{ 'on' if hyperi_audit_compliance_on | bool

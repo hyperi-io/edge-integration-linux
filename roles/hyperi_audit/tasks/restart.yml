@@ -24,12 +24,12 @@
       ansible.builtin.systemd:
         daemon_reload: true
 
-    # A unit can load the merged file as it stands, so it has to be current first.
-    - name: Merge the rules
+    # The rules left may have no -D of their own.
+    - name: Take this role's rules out of the kernel
       ansible.builtin.command:
-        argv: [augenrules]
+        argv: [auditctl, -D]
       changed_when: true
-      when: not hyperi_audit_immutable | bool
+      when: not hyperi_audit_immutable | bool and hyperi_audit_state == 'absent'
 
     # auditd.conf is read at daemon start, so this applies even on a locked kernel.
     - name: Restart auditd
@@ -56,6 +56,16 @@
       register: hyperi_audit_status_restarted
       changed_when: false
       failed_when: false
+
+    # A second load of rules with no -D in them fails.
+    - name: Clear what a removal's restart loaded
+      ansible.builtin.command:
+        argv: [auditctl, -D]
+      changed_when: true
+      when:
+        - hyperi_audit_state == 'absent'
+        - not hyperi_audit_immutable | bool
+        - hyperi_audit_status_restarted.stdout is not search('enabled[ =]2')
 
     # A restart doesn't always load them, and a locked kernel refuses them until reboot.
     - name: Load the audit rules
@@ -84,6 +94,7 @@
 
 - name: Compare the loaded rules with the merged ruleset
   when:
+    - hyperi_audit_state == 'present'
     - hyperi_audit_restart_auditd | bool
     - not hyperi_audit_immutable | bool
   block:
@@ -106,6 +117,14 @@
       changed_when: false
       failed_when: false
 
+    # Each line is a profile's name and its mode in brackets.
+    - name: List the AppArmor profiles in the kernel
+      ansible.builtin.command:
+        argv: [cat, /sys/kernel/security/apparmor/profiles]
+      register: hyperi_audit_profiles_loaded
+      changed_when: false
+      failed_when: false
+
     # Only a shortfall the host doesn't explain means a rule failed to parse.
     - name: Report how many rules loaded
       ansible.builtin.debug:
@@ -123,21 +142,5 @@
         hyperi_audit_held: "{{ hyperi_audit_loaded.stdout_lines | select('match', '^-(a|w) ') | list | length }}"
         hyperi_audit_unloadable: >-
           {{ hyperi_audit_merged_text | hyperi_audit_unloadable(hyperi_audit_present.stdout_lines,
-          '/sys/fs/selinux' in hyperi_audit_present.stdout_lines) }}
-
-- name: Create the stamp directory
-  ansible.builtin.file:
-    path: "{{ hyperi_audit_stamp | dirname }}"
-    state: directory
-    owner: root
-    group: root
-    mode: "0700"
-
-# Reached only when every restart and load above succeeded.
-- name: Record the config just applied
-  ansible.builtin.copy:
-    dest: "{{ hyperi_audit_stamp }}"
-    content: "{{ hyperi_audit_fingerprints | to_nice_json }}\n"
-    owner: root
-    group: root
-    mode: "0600"
+          '/sys/fs/selinux' in hyperi_audit_present.stdout_lines,
+          hyperi_audit_profiles_loaded.stdout_lines | map('regex_replace', ' \(.*$', '') | list) }}

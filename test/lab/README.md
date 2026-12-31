@@ -15,11 +15,32 @@ python3 test/lab/lab.py down <distro>           # destroy the VM and its disk; -
 
 The distros it can boot are the keys of `DISTROS` in `lab.py`.
 
+Each script below deletes the loaded audit rules, so use a VM you can throw away.
+
 | Script | Run in the VM as root | Prints |
 |---|---|---|
-| `bench.sh [rules dir] [yes or no]` | With `bench.c` and the rendered rulesets in `/tmp` | For each ruleset: rules loaded, events and lost events for a fixed workload, and median ns per `getppid`, `open`, `stat`, `write`, `exec` and `connect` |
-| `dirform.sh` | With `/tmp/bench` built | The cost of 40 directory watches as `-w` against the same watches as `-a ... perm= dir=` |
-| `probes2.sh` | From an SSH session. It deletes the loaded audit rules | How many events each rule form logs for a setuid exec, an exec from a file descriptor and a connect to a unix socket |
+| `dirform.sh` | With `bench.c` built as `/tmp/bench` (`gcc -O2 -o /tmp/bench bench.c`) | What 40 rules of each form cost a call they don't match, and 160 of two of them |
+| `probes2.sh` | From an SSH session | How many events each rule form logs for a setuid exec, an exec from a file descriptor and a connect to a unix socket |
+| `stall.py` | With auditd running and no rules locked, once with `audit=1` at boot and once without. The python3 of Rocky 8 and Leap 15 is too old for it | How many events reach the log when auditd stops reading for 1, 2 and 5 seconds |
 | `semantics.sh` | From an SSH session, so the shell has a login uid | One line per rule-order case, E1 to E7. `test_kernel.py` checks the expected answers. |
 
-`bench.sh` loads each ruleset without its final `-e 2`, so the VM stays unlocked between runs. Render the rulesets with `test/render.yml` ([test/README.md](../README.md)).
+## The audit bench
+
+`bench.py` measures what each audit ruleset costs a working server, and [docs/performance.md](../../docs/performance.md) has its figures. It replaces the checks we ran by hand up to DFE suite 2.1, with bash on VMs while we worked on the rules.
+
+Run it on the KVM host itself, with `AUDITLAB_CACHE` set and `AUDITLAB_JUMP` unset, from `test/`:
+
+```sh
+uv run --locked python lab/lab.py up debian-13 --cpus 2 --mem 6144 --disk 30 --bench
+uv run --locked python lab/bench.py debian-13 --setup --out debian-13.jsonl
+uv run --locked python lab/bench_docs.py add debian-13 debian-13.jsonl
+uv run --locked python lab/bench_docs.py page
+```
+
+- `--vcpus`, `--io-cpus` and `--client-cpus` say which of the host's cores the VM, QEMU and the clients get. The defaults fit an i7-1255U.
+- `--rules` and `--workloads` pick a part of it. `--extra <folder>` adds each `.rules` file in a folder, so a site can bench its own.
+- `--out` names a new file. `bench_docs.py add` takes a run only when it has every level and every workload.
+- `--everyday server` or `--everyday developer` counts the events of everyday jobs in place of the CPU, on Debian and Ubuntu.
+- `--flood` tries `auditd.conf` values, backlog sizes and no forwarder. It sends connects at each of `--rates` and counts the events the kernel lost. Name one ruleset that logs connects, such as `medium-connections`.
+- Rulesets load without their final `-e 2`, so the VM stays unlocked between runs.
+- `bench_docs.py page` draws the charts with merrow (https://github.com/hyperi-io/merrow). `test_bench_docs.py` fails when the page and the data differ.

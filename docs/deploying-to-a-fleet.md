@@ -11,7 +11,7 @@ Stage the rollout:
 3. A small ring of about 5% of each family.
 4. Wider rings of 20%, then the rest, ordered by criticality with the most critical hosts last.
 
-Move to the next stage once every batch in the current one gets through the gate below. Re-runs are safe: the role changes what differs, and restarts services when their config changed. When a batch fails, fix the cause and re-run the same `--limit`. Turning the TLS check or forwarding off removes that part. A host you need back as it was goes through [uninstall](uninstall.md) by hand.
+Move to the next stage once every batch in the current one gets through the gate below. Re-runs are safe: the role changes what differs, and restarts services when their config changed. When a batch fails, fix the cause and re-run the same `--limit`. Turning the TLS check or forwarding off removes that part. `hyperi_audit_state: absent` takes the whole role off a host ([uninstall](uninstall.md)), and a removal goes in batches as a deploy does.
 
 ## One play with a ramp and a hard stop
 
@@ -23,9 +23,22 @@ Copy `site.yml` to `fleet.yml` and add the ramp, the hard stop and the gate:
   become: true
   serial: [1, 5, "20%"]
   max_fail_percentage: 0
+  vars:
+    removing: "{{ hyperi_audit_state | default('present') == 'absent' }}"
+  pre_tasks:
+    - name: Check whether the role is on the host
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/var/lib/hyperi_audit, /etc/audit/rules.d/hyperi-audit.rules]
+      register: had_role
   roles:
     - role: hyperi_audit
   post_tasks:
+    - name: Read auditd's state in the kernel
+      ansible.builtin.command: auditctl -s
+      register: kernel
+      changed_when: false
+
     - name: Check whether the role asked for a reboot
       ansible.builtin.stat:
         path: /var/run/hyperi-audit-reboot
@@ -33,7 +46,7 @@ Copy `site.yml` to `fleet.yml` and add the ramp, the hard stop and the gate:
 
     - name: Reboot
       ansible.builtin.reboot:
-      when: reboot_due.stat.exists
+      when: reboot_due.stat.exists or (removing and had_role.results | selectattr('stat.exists') | length > 0 and kernel.stdout is search('enabled[= ]2'))
 
     - name: Read the service states
       ansible.builtin.service_facts:
@@ -49,13 +62,15 @@ Copy `site.yml` to `fleet.yml` and add the ramp, the hard stop and the gate:
         host: "{{ hyperi_audit_receiver_address }}"
         port: "{{ hyperi_audit_port_audit }}"
         timeout: 15
+      when: not removing and hyperi_audit_forward | default(true) | bool
 
     - name: Make an audited change, key cron
-      ansible.builtin.shell: touch /etc/cron.d/hyperi-probe && rm /etc/cron.d/hyperi-probe
+      ansible.builtin.shell: probe=$(mktemp /etc/cron.d/hyperi-probe.XXXXXX) && rm "$probe"
       changed_when: false
+      when: not removing and hyperi_audit_forward | default(true) | bool
 ```
 
-The role asks for a reboot on its first run on SUSE, Azure Linux and Amazon Linux 2023 and later, because processes already running stay unaudited until then ([rulesets](rulesets.md)). Take the `Reboot` step out if you reboot hosts another way. While `/var/run/hyperi-audit-reboot` is on a host, it still waits for that reboot, and its event check can fail.
+The role asks for a reboot on its first run on SUSE, Azure Linux and Amazon Linux 2023 and later, because processes already running stay unaudited until then ([rulesets](rulesets.md)). A removal reboots each host that had the role's rules and has them locked. On a host already locked a changed profile loads at the next reboot, which this play doesn't force. The run says which hosts are waiting. Take the `Reboot` step out if you reboot hosts another way. While `/var/run/hyperi-audit-reboot` is on a host, it still waits for that reboot, and its event check can fail.
 
 `serial` runs the play in batches of 1, then 5, then 20% of the hosts. `max_fail_percentage: 0` aborts the play when any host in a batch fails, a failed `post_tasks` step included, so a red gate stops the next batch.
 
@@ -68,6 +83,7 @@ The last step makes an event, and the gate is complete once you check it arrived
       register: before
       failed_when: before.rc > 1
       changed_when: false
+      when: not removing and hyperi_audit_forward | default(true) | bool
 
     - name: Check the event reached the receiver
       ansible.builtin.command: grep -cE 'node={{ ansible_facts["hostname"] }}[. ].*key="(T1053[.]003_)?cron"' /var/log/remote/audit.log
@@ -77,6 +93,7 @@ The last step makes an event, and the gate is complete once you check it arrived
       retries: 6
       delay: 5
       changed_when: false
+      when: not removing and hyperi_audit_forward | default(true) | bool
 ```
 
 Put each host in three kinds of group: environment, criticality and distro family. Then pick each run's hosts by intersecting them with `--limit`, where `:` is union, `:&` intersection and `:!` exclusion.
@@ -113,4 +130,4 @@ ansible-playbook -i environments/prod fleet.yml --limit 'prod:&el9:!tier_high'
 ansible-playbook -i environments/prod fleet.yml --limit 'prod:&el9:&tier_high'
 ```
 
-Per-group settings, such as `hyperi_audit_level: low` for constrained hosts or `hyperi_audit_use_cases: [edge, webserver]` for internet-facing ones, go in `group_vars/<group>.yml` ([configuration](configuration.md)). EL 7 and 8, Amazon Linux 2 and Ubuntu 18.04 and 20.04 need a pinned Ansible on the control node. Run them separately ([deploying to legacy targets](deploying-to-legacy-targets.md)).
+Per-group settings, such as `hyperi_audit_profiles: [low]` for constrained hosts or `hyperi_audit_profiles: [medium, web]` for web servers, go in `group_vars/<group>.yml` ([configuration](configuration.md)). EL 7 and 8, Amazon Linux 2 and Ubuntu 18.04 and 20.04 need a pinned Ansible on the control node. Run them separately ([deploying to legacy targets](deploying-to-legacy-targets.md)).

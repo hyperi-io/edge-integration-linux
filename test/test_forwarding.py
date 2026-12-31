@@ -125,14 +125,17 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         if before:
             assert "Reboot this host. It had -a task,never" in said
             after = harness.read_file(name, stock).splitlines()
-            assert after == [line for line in before if line.strip() not in off]
+            # Commented out, so a removal can put it back where it was.
+            assert after == [
+                f"# hyperi_audit: {x}" if x.strip() in off else x for x in before
+            ]
         assert harness.exec_in(name, find_loader).returncode == 0
 
         rules = harness.read_file(name, harness.RULES_PATH)
         state, key = ("on", r"T\d{4}[\w.]*_root_tmp") if labels else ("off", "root_tmp")
         assert f"Level medium, overlays: none, ATT&CK labels {state}." in rules
         assert re.search(rf" -k {key}\n", rules)
-        assert " -F dir=/etc/rsyslog.d " in rules
+        assert " -F path=/etc/rsyslog.d -F perm=wa -k " in rules
         assert rules.rstrip().endswith("-e 2")
         forwarder = harness.read_file(name, harness.FORWARDER_PATH)
         assert harness.RECEIVER_ADDRESS in forwarder

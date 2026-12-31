@@ -4,23 +4,20 @@ The audit keys' names, which rules a host can't hold, and whether its rsyslog
 config sets a work directory, or its address too late.
 """
 
-import importlib.util
 import json
 import re
 from pathlib import Path
+from typing import cast
 
 import pytest
 import yaml
 
 import harness
+from ruleset import filters
 
 _REPO = Path(__file__).resolve().parent.parent
-_PLUGIN = _REPO / "roles/hyperi_audit/filter_plugins/hyperi_audit.py"
-_spec = importlib.util.spec_from_file_location("hyperi_audit_filters", _PLUGIN)
-assert _spec is not None
-assert _spec.loader is not None
-filters = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(filters)
+
+FLEET = _REPO / "docs/deploying-to-a-fleet.md"
 
 SUDO = "-w /etc/sudoers -p wa -k sudo"
 NET = "-w /etc/sysconfig/network -p wa -k net"
@@ -79,10 +76,13 @@ def test_a_key_starts_with_its_techniques_with_labels_on(
 def test_the_keys_that_log_are_the_ones_in_the_shared_list() -> None:
     template = _REPO / "roles/hyperi_audit/templates/hyperi-audit.rules.j2"
     lines = template.read_text(encoding="utf-8").splitlines()
-    pattern = r"(?:-k |-F key=|wdir\([^,]+, '\w+', ')([\w.-]+)"
+    pattern = r"(?:-k |-F key=|wdir\([^,]+, '\w+', '|folder\([^,]+, ')([\w.-]+)"
     # A never rule's key is never logged.
     logging = [x for x in lines if not x.startswith(("#", "-a never,"))]
     keys = {key for line in logging for key in re.findall(pattern, line)}
+    keys -= {"cred_own"}
+    web = {"overlays": ["web"], "uids": [33]}
+    keys |= set(filters.account_keys([web], [990]).values())
     assert len(keys) > 100
     shared = json.loads(filters._LABELS.read_text(encoding="utf-8"))["rules"]
     rows = {row["key"] for row in shared if row["source"] == "audit-key"}
@@ -145,6 +145,16 @@ def test_unloadable_names_each_rule_the_host_cannot_hold(
     assert filters.unloadable(RULES, present, selinux) == expected
 
 
+def test_a_rule_needs_the_apparmor_profile_it_names() -> None:
+    skip = "-a never,exit -S mount -F subj_role=runc -k skip"
+    rest = "-a always,exit -S mount -F subj_role!=unconfined -k container_escape"
+    text = f"{skip}\n{rest}"
+    assert filters.unloadable(text, [], selinux=False, profiles=["runc"]) == []
+    assert filters.unloadable(text, [], selinux=False, profiles=["crun"]) == [
+        f"{skip} (no AppArmor profile runc)"
+    ]
+
+
 @pytest.mark.parametrize(
     "text",
     ["", "-b 8192\n-e 2", "# only comments\n", "-a always,exit -S mount -k m"],
@@ -153,6 +163,130 @@ def test_unloadable_names_each_rule_the_host_cannot_hold(
 def test_rulesets_without_path_rules_need_nothing(text: str) -> None:
     assert filters.rule_dirs(text) == []
     assert filters.unloadable(text, [], selinux=False) == []
+
+
+@pytest.mark.parametrize(
+    ("rule", "fitted"),
+    [
+        ("-a never,exit -F exe=/bin/su -k m", "-a never,exit -F exe=/usr/bin/su -k m"),
+        ("-a never,exit -F exe=/bin/no -k m", "## no /bin/no here"),
+        ("-a always,exit -S bpf -F exe!=/bin/no -k m", "-a always,exit -S bpf -k m"),
+    ],
+    ids=["link", "absent-mute", "absent-exception"],
+)
+def test_a_rule_names_only_programs_that_are_here(rule: str, fitted: str) -> None:
+    links = {"/bin/su": "/usr/bin/su"}
+    assert filters.fit_syscalls(rule, {}, links, absent=["/bin/no"]) == fitted
+
+
+def test_an_exception_becomes_a_mute_in_a_file_for_any_host() -> None:
+    rule = "-a always,exit -S bpf -F exe!=/bin/x -k m"
+    assert filters.split_syscalls(rule, ["bpf"]).splitlines() == [
+        "-a never,exit -S bpf -F exe=/bin/x -k m",
+        "-a always,exit -S bpf -k m",
+    ]
+
+
+NGINX = {
+    "nginx": {
+        "overlays": ["web", "proxy"],
+        "config": ["/etc/nginx", "/etc/nginx/*.conf"],
+        "secrets": [
+            {"path": "/etc/nginx/key", "readers": ["/usr/sbin/nginx", "/bin/no"]},
+            {"path": "/etc/nginx/users"},
+        ],
+        "tools": ["/usr/sbin/nginx"],
+        "accounts": ["www-data", "nginx", "root"],
+    },
+    "haproxy": {"overlays": ["proxy"], "config": ["/etc/haproxy"]},
+}
+HERE = {
+    "/etc/nginx": "d",
+    "/etc/nginx/a.conf": "f",
+    "/etc/nginx/key": "f",
+    "/etc/nginx/users": "f",
+    "/etc/nginx/sub/b.conf": "f",
+    "/usr/sbin/nginx": "f",
+}
+PASSWD = {"root": ["x", "0"], "www-data": ["x", "33"], "proxy": ["x", "13"]}
+
+
+@pytest.mark.parametrize(
+    ("profiles", "overlays"),
+    [
+        (["low", "web"], ["web"]),
+        (["proxy"], ["proxy"]),
+        (["nginx"], ["web", "proxy"]),
+        (["nginx", "web"], ["web", "proxy"]),
+    ],
+    ids="+".join,
+)
+def test_a_service_is_fitted_to_the_host(
+    profiles: list[str], overlays: list[str]
+) -> None:
+    assert filters.services_here(NGINX, profiles, HERE, PASSWD) == [
+        {
+            "name": "nginx",
+            "overlays": overlays,
+            "config": ["/etc/nginx/a.conf"],
+            "config_folders": ["/etc/nginx"],
+            "programs": [],
+            "program_folders": [],
+            "secrets": [
+                {
+                    "path": "/etc/nginx/key",
+                    "folder": False,
+                    "readers": ["/usr/sbin/nginx"],
+                },
+                {
+                    "path": "/etc/nginx/users",
+                    "folder": False,
+                    "readers": [],
+                },
+            ],
+            "tools": ["/usr/sbin/nginx"],
+            "uids": [33],
+        }
+    ]
+
+
+def test_a_service_that_starts_programs_keeps_its_account_quiet() -> None:
+    (nginx,) = filters.services_here(NGINX, ["web"], HERE, PASSWD, quiet=["nginx"])
+    assert nginx["uids"] == []
+
+
+def test_a_service_nothing_asked_for_or_not_here_is_left_out() -> None:
+    assert filters.services_here(NGINX, ["low"], HERE, PASSWD) == []
+    assert filters.services_here(NGINX, ["haproxy"], HERE, PASSWD) == []
+    # Debian has www-data and a folder for private keys with no web server.
+    for here in ({}, {"/etc/nginx/key": "f"}):
+        assert filters.services_here(NGINX, ["web"], here, PASSWD) == []
+
+
+def test_a_service_of_secrets_alone_is_here_with_its_secret() -> None:
+    sshd = {"sshd": {"overlays": ["jump"], "secrets": [{"path": "/etc/nginx/key"}]}}
+    (found,) = filters.services_here(sshd, ["jump"], HERE, PASSWD)
+    assert [x["path"] for x in cast("list[dict]", found["secrets"])] == [
+        "/etc/nginx/key"
+    ]
+    assert filters.services_here(sshd, ["jump"], {}, PASSWD) == []
+
+
+def test_the_record_has_the_line_a_deploy_changes() -> None:
+    text = "# freq = 1\nfreq = 50\n freq=100\nflush = data\n"
+    assert filters.conf_lines(text, ["freq", "flush", "num_logs"]) == {
+        "freq": " freq=100",
+        "flush": "flush = data",
+        "num_logs": "",
+    }
+
+
+def test_an_account_has_one_key_whoever_names_it() -> None:
+    proxy = {"overlays": ["proxy"], "uids": [33, 13]}
+    web = {"overlays": ["web"], "uids": [33]}
+    keys = {33: "webshell", 13: "service_exec", 990: "service_exec"}
+    assert filters.account_keys([proxy, web], [33, 990]) == keys
+    assert filters.account_keys([], [33]) == {33: "service_exec"}
 
 
 X64 = {"b64": ["mount", "openat", "unlink"], "b32": ["mount"]}
@@ -178,7 +312,36 @@ KMOD = "-a always,exit -F path=/usr/bin/kmod -F perm=x -k mod"
         ),
         (f"{INSMOD}\n{RMMOD}\n{SUDO}", f"{KMOD}\n{SUDO}"),
         ("-w /sbin/insmod -p x -k mod\n", "-w /usr/bin/kmod -p x -k mod\n"),
-        ("-w /sbin/insmod -p wa -k mod", "-w /sbin/insmod -p wa -k mod"),
+        (
+            "-w /sbin/insmod -p wa -k mod",
+            "-w /sbin/insmod -p wa -k mod\n-w /usr/bin/kmod -p wa -k mod",
+        ),
+        (
+            "-w /sbin/reboot -p x -k power",
+            "## /sbin/reboot is one of many commands in one file",
+        ),
+        ("-w /bin/systemctl -p x -k sd", "-w /usr/bin/systemctl -p x -k sd"),
+        (
+            "-w /usr/bin/shred -p x -k shred",
+            "## /usr/bin/shred is one of many commands in one file",
+        ),
+        ("-w /usr/bin/shred -p wa -k shred", "-w /usr/bin/shred -p wa -k shred"),
+        (
+            "-w /sbin/insmod -p wa -k mod\n" * 2,
+            "-w /sbin/insmod -p wa -k mod\n-w /usr/bin/kmod -p wa -k mod\n",
+        ),
+        (
+            "-w /etc/x -p wa -k one\n-w /etc/x -p wa -k two\n",
+            "-w /etc/x -p wa -k one\n",
+        ),
+        (
+            "-w /bin/nc -p x -k nc -k susp\n-w /bin/ncat -p x -k ncat -k susp\n",
+            "-w /usr/bin/ncat -p x -k nc -k susp -k ncat\n",
+        ),
+        (
+            "-a always,exit -F perm=r -F dir=/data -k d",
+            "-a always,exit -F perm=r -F dir=/mnt/disk -k d",
+        ),
     ],
     ids=[
         "one-missing",
@@ -187,11 +350,23 @@ KMOD = "-a always,exit -F path=/usr/bin/kmod -F perm=x -k mod"
         "same-target",
         "watch",
         "write",
+        "a-name-for-systemctl",
+        "systemctl",
+        "hard-linked",
+        "hard-linked-write",
+        "one-link-twice",
+        "one-key-stays-one",
+        "a-pair-takes-another",
+        "folder",
     ],
 )
 def test_a_ruleset_is_fitted_to_the_host(rule: str, fitted: str) -> None:
     links = dict.fromkeys(["/sbin/insmod", "/sbin/rmmod"], "/usr/bin/kmod")
-    assert filters.fit_syscalls(rule, X64, links) == fitted
+    links |= dict.fromkeys(["/bin/systemctl", "/sbin/reboot"], "/usr/bin/systemctl")
+    links |= dict.fromkeys(["/bin/nc", "/bin/ncat"], "/usr/bin/ncat")
+    links["/data"] = "/mnt/disk"
+    shared = ["/usr/bin/shred"]
+    assert filters.fit_syscalls(rule, X64, links, shared) == fitted
     # A host whose tables could not be read keeps every syscall.
     if " -S " in rule:
         assert filters.fit_syscalls(rule, {}) == rule
@@ -202,6 +377,7 @@ def test_exec_paths_lists_each_watched_program_once() -> None:
         [INSMOD, SUDO, "-w /sbin/rmmod -p x -k mod", INSMOD, "# -w /bin/off -p x"]
     )
     assert filters.exec_paths(text) == ["/sbin/insmod", "/sbin/rmmod"]
+    assert filters.file_paths(text) == ["/etc/sudoers"]
 
 
 @pytest.mark.parametrize(
@@ -213,6 +389,8 @@ def test_exec_paths_lists_each_watched_program_once() -> None:
         ("rsyslog.conf", 'global(\n\tworkDirectory = "/data"\n)', True),
         ("rsyslog.conf", 'global(a="#" workDirectory="/data")', True),
         ("rsyslog.conf", 'template(string=" workDirectory=x")', False),
+        ("rsyslog.conf", 'template(string=" workDirectory=/srv/other")', False),
+        ("rsyslog.conf", "/* a site */ $WorkDirectory /data", True),
         ("rsyslog.conf", "#$WorkDirectory /data", False),
         ("rsyslog.conf", "  # $WorkDirectory /data", False),
         ("rsyslog.conf", '/* global(workDirectory="/data") */', False),
@@ -237,6 +415,11 @@ def test_the_hosts_own_work_directory_is_found(
     (tmp_path / "rsyslog.d/50-gone.conf").symlink_to(tmp_path / "gone")
     (tmp_path / name).write_text(f"{line}\n", encoding="utf-8")
     assert _sets_a_work_directory(tmp_path) is is_set
+    # A removal looks for the role's queue there, so it needs the folder's name, and the
+    # role's own file names one too.
+    listed = _run_on("hyperi_audit_workdir_lines", tmp_path, "remove.yml").split()
+    folder = ["/var/spool/rsyslog"] if "spool" in line else ["/data"]
+    assert listed == (folder if is_set or "99-hyperi" in name else [])
 
 
 def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
@@ -280,9 +463,9 @@ def _sets_a_work_directory(etc: Path) -> bool:
     return bool(_run_on("hyperi_audit_workdir", etc))
 
 
-def _run_on(register: str, etc: Path) -> str:
+def _run_on(register: str, etc: Path, file: str = "rsyslog.yml") -> str:
     """Run a command of the role's on a copy of /etc, and return what it printed."""
-    tasks = _REPO / "roles/hyperi_audit/tasks/rsyslog.yml"
+    tasks = _REPO / "roles/hyperi_audit/tasks" / file
     argv = next(
         t["ansible.builtin.command"]["argv"]
         for t in yaml.safe_load(tasks.read_text(encoding="utf-8"))
@@ -339,3 +522,37 @@ def test_only_a_syslog_receiver_on_loopback_gives_a_port(
 )
 def test_a_config_with_no_receiver_in_use_gives_no_port(config: str) -> None:
     assert filters.ops_agent_ports(config) == []
+
+
+def test_the_fleet_page_reboots_only_a_host_that_needs_it(tmp_path: Path) -> None:
+    text = re.findall(r"(?s)```yaml\n(.*?)```", FLEET.read_text(encoding="utf-8"))
+    play = next(y for x in text for y in yaml.safe_load(x) if "post_tasks" in y)
+    reboot = next(x["when"] for x in play["post_tasks"] if x["name"] == "Reboot")
+    # Whether the role asked, whether it is going, was there, is locked, and the answer.
+    cases = [
+        (True, False, True, False, True),
+        (False, False, True, True, False),
+        (False, True, True, True, True),
+        (False, True, True, False, False),
+        (False, True, False, True, False),
+    ]
+    tasks = []
+    for asked, removing, had, locked, wanted in cases:
+        facts = {
+            "reboot_due": {"stat": {"exists": asked}},
+            "removing": removing,
+            "had_role": {"results": [{"stat": {"exists": had}}]},
+            "kernel": {"stdout": f"enabled {2 if locked else 1}"},
+        }
+        ran = f"ran is {'not ' if wanted else ''}skipped"
+        tasks += [
+            {"debug": {}, "when": reboot, "vars": facts, "register": "ran"},
+            {"assert": {"that": ran, "fail_msg": str(facts)}},
+        ]
+    test = [{"hosts": "localhost", "gather_facts": False, "tasks": tasks}]
+    (tmp_path / "play.yml").write_text(yaml.safe_dump(test), encoding="utf-8")
+    harness.run(
+        ["ansible-playbook", "-i", "localhost,", str(tmp_path / "play.yml")],
+        cwd=harness.HERE,
+        env=harness.ansible_env(),
+    )

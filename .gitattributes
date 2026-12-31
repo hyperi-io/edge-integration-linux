@@ -17,6 +17,7 @@
 /shared/compliance/config-cases export-ignore
 /shared/compliance/examples export-ignore
 /shared/rules/fields.json export-ignore
+/shared/rules/profiles export-ignore
 /shared/rules/schema.json export-ignore
 /shared/rules/workflow export-ignore
 /shared/scripts export-ignore
@@ -24,6 +25,18 @@
 
 # Rendered from the role's template by test/render_reference.yml, and test_reference.py fails on drift.
 /rules/**        linguist-generated
+
+# Written by scripts/render_services.py and render_docs.py from shared/, and test_reference.py fails on drift.
+/roles/hyperi_audit/vars/services.yml linguist-generated
+/docs/coverage.md linguist-generated
+
+# Written by test/lab/bench_docs.py and stall.py. test_bench_docs.py fails when a marked block on the
+# page drifts from its data, and auditd-stall.tsv's table has no marks. The page has the figures,
+# so a release leaves the data out.
+/docs/data/*.tsv linguist-generated
+/docs/img/*.svg linguist-generated
+/docs/img/*.sha256 linguist-generated export-ignore
+/docs/data export-ignore
 
 # Copied unchanged from hyperi-agent, and shared/pin.json has each one's hash.
 /shared/**       linguist-vendored

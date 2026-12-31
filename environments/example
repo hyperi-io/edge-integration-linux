@@ -25,10 +25,9 @@ all:
     ansible_python_interpreter: auto_silent
 
     # --- Ruleset (optional) ----------------------------------------------------
-    # low | medium (default) | high. Each level holds the one below it.
-    # hyperi_audit_level: "medium"
-    # Overlays: any of webserver, edge, container-host.
-    # hyperi_audit_use_cases: ["edge", "webserver"]
+    # A level (low, medium or high), overlays such as web and database, and services
+    # by name, in any order. Everything named adds up.
+    # hyperi_audit_profiles: [medium, web, postgresql]
 
     # --- Transport (optional) --------------------------------------------------
     #   tcp        - plain TCP syslog, the default.

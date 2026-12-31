@@ -14,59 +14,63 @@ import harness
 # (extra vars, keys that must appear, keys that must not)
 SELECTIONS = [
     (
-        {"hyperi_audit_level": "low"},
-        ["root_tmp", "shocker", "setuid_set", "pam"],
-        ["connect4", "chroot", "priv_ctx_exec"],
+        {"hyperi_audit_profiles": ["low"]},
+        ["root_tmp", "service_shell", "etc_write", "ssh_binary"],
+        ["admin_exec", "chroot", "perm_mod"],
     ),
     (
-        {"hyperi_audit_level": "medium"},
-        ["connect4", "perm_mod", "chroot", "boot"],
-        ["socket", "session_exec", "webshell"],
+        {},
+        ["admin_exec", "root_exec", "chroot", "boot"],
+        ["perm_mod", "connect4", "session_exec", "webshell", "exclude"],
     ),
     (
-        {"hyperi_audit_level": "high"},
-        ["socket", "exclude", "session_exec"],
-        ["webshell", "runtime_ignore"],
+        {"hyperi_audit_profiles": ["high", "low"]},
+        ["perm_mod", "connect4", "session_exec", "service_shell"],
+        ["webshell", "exclude"],
+    ),
+    # The image has the folder for private keys and no web server.
+    (
+        {"hyperi_audit_profiles": ["web"]},
+        ["admin_exec"],
+        ["webshell", "service_secret", "session_exec"],
     ),
     (
-        {"hyperi_audit_level": "medium", "hyperi_audit_use_cases": ["edge"]},
-        ["pam", "perm_mod"],
-        ["connect4", "session_exec"],
-    ),
-    (
-        {"hyperi_audit_level": "medium", "hyperi_audit_use_cases": ["webserver"]},
-        ["webshell", "webserver_ignore", "connect4"],
+        {"hyperi_audit_automation_users": ["daemon"]},
+        ["automation_ignore", "admin_exec"],
         [],
     ),
     (
-        {"hyperi_audit_level": "low", "hyperi_audit_use_cases": ["container-host"]},
-        ["runtime_ignore"],
-        ["namespace"],
-    ),
-    (
-        {"hyperi_audit_profile_override": "internet"},
-        ["webshell", "perm_mod"],
-        ["connect4", "session_exec"],
+        {
+            "hyperi_audit_service_accounts": ["daemon"],
+            "hyperi_audit_service_folders": ["/srv"],
+        },
+        ["service_exec", "service_config"],
+        ["webshell"],
     ),
 ]
 
 # (extra vars, a fragment of the message the run must fail with)
 INVALID = [
-    ({"hyperi_audit_level": "extreme"}, "hyperi_audit_level must be one of"),
-    ({"hyperi_audit_level": ""}, "hyperi_audit_level must be one of"),
+    ({"hyperi_audit_profiles": ["extreme"]}, "hyperi_audit_profiles must be a list"),
+    ({"hyperi_audit_profiles": "medium"}, "hyperi_audit_profiles must be a list"),
+    ({"hyperi_audit_profiles": ["iis", "iiss"]}, "hyperi_audit_profiles must be a"),
+    ({"hyperi_audit_level": "low"}, "hyperi_audit_webserver_users are gone"),
+    ({"hyperi_audit_use_cases": ["web"]}, "hyperi_audit_webserver_users are gone"),
+    ({"hyperi_audit_webserver_users": ["x"]}, "hyperi_audit_webserver_users are gone"),
+    ({"hyperi_audit_profile_override": "x"}, "hyperi_audit_webserver_users are gone"),
+    ({"hyperi_audit_automation_users": ["root"]}, "account names without root"),
+    ({"hyperi_audit_automation_users": {"x": 1}}, "account names without root"),
+    ({"hyperi_audit_service_accounts": {"x": 1}}, "must be a list of account names"),
+    ({"hyperi_audit_service_accounts": ["root"]}, "can't have root in it"),
+    ({"hyperi_audit_service_accounts": None}, "must be a list of account names"),
+    ({"hyperi_audit_service_folders": ["srv/app"]}, "must be a list of full paths"),
+    ({"hyperi_audit_service_folders": ["/"]}, "must be a list of full paths"),
+    ({"hyperi_audit_secret_readers": ["/usr/bin/x\n"]}, "must be a list of full paths"),
     (
         {"hyperi_audit_attack_labels": None},
         "hyperi_audit_attack_labels must be true or false",
     ),
     ({"hyperi_audit_compliance": "maybe"}, "hyperi_audit_compliance must be true"),
-    (
-        {"hyperi_audit_profile_override": "lowest"},
-        "hyperi_audit_profile_override must be one of",
-    ),
-    (
-        {"hyperi_audit_use_cases": ["database"]},
-        "hyperi_audit_use_cases must be a list of",
-    ),
     ({"hyperi_audit_transport": "udp"}, "hyperi_audit_transport must be one of"),
     (
         {"hyperi_audit_transport": "syslog-tls", "hyperi_audit_tls_mode": "none"},
@@ -164,6 +168,30 @@ def test_attack_labels_are_off_until_a_site_turns_them_on(
         assert re.fullmatch(key, found.pop()), setting
 
 
+def test_a_persons_link_moves_no_rule_but_to_a_file_they_own(
+    representative: tuple[Mapping, str],
+) -> None:
+    distro, name = representative
+    script = r"""useradd -m -s /bin/bash site && cd /home/site
+    mkdir .aws .kube && echo x > kube
+    ln -s "$(printf '/tmp\n/tmp\n/tmp')" .config
+    ln -s /etc/shadow .aws/credentials
+    ln -s ../kube .kube/config
+    chown -hR site ."""
+    assert harness.exec_in(name, script).returncode == 0
+    try:
+        harness.converge(distro, extra_vars={"hyperi_audit_profiles": ["low"]})
+        rules = harness.read_file(name, harness.RULES_PATH)
+        assert re.search(r"-F dir=/etc -k etc_write$", rules, re.MULTILINE)
+        assert re.search(r"-F dir=/etc/sudoers.d -k sudoers$", rules, re.MULTILINE)
+        watched = re.findall(r"-F path=(\S+) .*-k cred_read$", rules, re.MULTILINE)
+        assert "/home/site/.aws/credentials" in watched
+        assert "/home/site/kube" in watched
+        assert "/etc/shadow" not in watched
+    finally:
+        harness.exec_in(name, "userdel -r site")
+
+
 @pytest.mark.parametrize(
     ("distribution", "release_file", "release"),
     [
@@ -192,7 +220,7 @@ def test_rhel_6_stops_the_run_before_it_changes_anything(
         said = " ".join(ran.stdout.split())
         wanted = f"7 and later, and this host runs {distribution} 6.10"
         assert wanted in said, said[-3000:]
-        assert ran.stdout.count("TASK [hyperi_audit : ") == 1
+        assert "TASK [hyperi_audit : Load the services" not in ran.stdout
         assert not harness.exec_in(name, f"ls {ours}").stdout
     finally:
         undo = f"mv /tmp/os-release /etc/os-release && rm /etc/{release_file}"

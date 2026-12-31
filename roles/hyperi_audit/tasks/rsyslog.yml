@@ -124,11 +124,10 @@
   notify: hyperi_audit restart
 
 - name: Include rsyslog.d from rsyslog.conf
-  ansible.builtin.lineinfile:
+  ansible.builtin.blockinfile:
     path: /etc/rsyslog.conf
-    insertafter: EOF
-    line: "$IncludeConfig /etc/rsyslog.d/*.conf"
-    state: present
+    marker: "{{ hyperi_audit_block_mark }}"
+    block: $IncludeConfig /etc/rsyslog.d/*.conf
   when: hyperi_audit_dropin_included.rc != 0
   notify: hyperi_audit restart
 

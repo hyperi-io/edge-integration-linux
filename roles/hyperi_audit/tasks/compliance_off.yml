@@ -31,6 +31,8 @@
         path: "{{ item }}"
         state: absent
       loop:
+        # With no restart nothing has disabled the timer, which leaves this link.
+        - /etc/systemd/system/timers.target.wants/hyperi-tls.timer
         - /etc/systemd/system/hyperi-tls.timer
         - /etc/systemd/system/hyperi-tls.service
         - /etc/logrotate.d/hyperi-tls

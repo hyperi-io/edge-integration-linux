@@ -1,4 +1,7 @@
 ---
+# absent takes the role off a host again. docs/uninstall.md says what stays.
+hyperi_audit_state: present
+
 # Receiver for both streams: IP or DNS name. collector_address is the
 # pre-rename name, still read when this one is unset.
 hyperi_audit_receiver_address: "{{ collector_address | default('') }}"
@@ -14,36 +17,32 @@ hyperi_audit_cloudwatch_address: ""
 # for a host where hyperi-agent ships audit.log and the system log instead.
 hyperi_audit_forward: true
 
-# Ruleset depth. Levels are cumulative: medium is low plus more, high is
-# medium plus more.
-hyperi_audit_level: medium
+# What to log: levels, overlays and services in any order, and everything named adds up. The
+# highest level named wins, and with none it is medium. docs/configuration.md has the list.
+# hyperi_profiles is the same list for hyperi-agent and the Windows and macOS roles.
+hyperi_audit_profiles: "{{ hyperi_profiles | default(['medium']) }}"
 
 # true starts each audit key with its MITRE ATT&CK technique id (T1059_root_tmp),
 # where one maps.
 hyperi_audit_attack_labels: false
 
-# Overlays applied on top of the level. Any of: webserver, edge, container-host.
-# docs/configuration.md describes what each one adds and removes.
-hyperi_audit_use_cases: []
+# Accounts whose commands are left out, such as a deployment tool's. Never root.
+hyperi_audit_automation_users: []
 
-# Accounts the webserver overlay treats as web servers. Those that exist on the
-# host are resolved to uids at deploy time.
-hyperi_audit_webserver_users:
-  - www-data
-  - apache
-  - nginx
-  - httpd
-  - lighttpd
-  - caddy
+# What the service overlays can't find by themselves: accounts whose every command to log,
+# such as a Node app's, folders with a container's config in them, and programs allowed to
+# read a service's keys, such as restic.
+hyperi_audit_service_accounts: []
+hyperi_audit_service_folders: []
+hyperi_audit_secret_readers: []
 
-# Medium watches each login account's authorized_keys, and high its shell
-# start-up files too, for at most this many accounts. Each watch costs every
-# syscall about 2 ns.
+# true logs the commands run in containers too. On a Kubernetes node each health check
+# that runs a command is an event.
+hyperi_audit_containers: false
+
+# Every level watches each login account's authorized_keys and cloud logins, and high
+# and developer its shell start-up files too, for at most this many accounts.
 hyperi_audit_user_watch_max: 20
-
-# Deprecated: low|medium|high sets the level, internet means medium with the
-# edge and webserver overlays. Use hyperi_audit_level and hyperi_audit_use_cases.
-hyperi_audit_profile_override: ""
 
 # tcp | syslog-tls | relp | relp-tls
 hyperi_audit_transport: tcp
