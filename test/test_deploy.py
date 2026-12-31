@@ -5,6 +5,7 @@ reboot, so it runs last, in a disposable VM, with HYPERI_AUDIT_DEPLOY_TESTS=1.
 The tests run in order, each on the host the one before left.
 """
 
+import contextlib
 import json
 import os
 import pwd
@@ -14,7 +15,7 @@ import socketserver
 import struct
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator, Mapping
 
 import pytest
 
@@ -28,7 +29,13 @@ pytestmark = [
     ),
 ]
 
-STAMP = "/var/lib/hyperi_audit/applied.json"
+STATE = "/var/lib/hyperi_audit"
+STAMP = f"{STATE}/applied.json"
+NO_CA = {
+    "hyperi_receiver_transport": "tls",
+    "hyperi_receiver_tls_ca_file": "/etc/rsyslog.d/none.pem",
+    "hyperi_receiver_tls_server_name": "receiver.example",
+}
 RECORDS = "/var/log/hyperi-tls/records.ndjson"
 CHECK = "hyperi-tls.service"
 TIMER = "hyperi-tls.timer"
@@ -38,6 +45,7 @@ EDITED = (
     "/etc/rsyslog.conf",
     "/etc/audit/rules.d/audit.rules",
 )
+MENU = "/boot/grub/grub.cfg"
 # What the unit takes away from the check, as systemd says it.
 SANDBOX = {
     "User": "hyperi-tls",
@@ -78,16 +86,22 @@ def deploy(
     check: bool = True,
     forward: bool = True,
     restart: bool = True,
+    settings: Mapping[str, object] | None = None,
 ) -> str:
-    """Apply site.yml to this host, services included, and return the play's output."""
+    """Run the fleet play on this host, services included, and return its output."""
     variables = {
-        "hyperi_audit_state": state,
-        "hyperi_audit_receiver_address": "127.0.0.1",
-        "hyperi_audit_profiles": ["postgresql", "web", "medium"],
-        "hyperi_audit_compliance": compliance,
-        "hyperi_audit_compliance_profile": profile,
-        "hyperi_audit_forward": forward,
-        "hyperi_audit_start_services": restart,
+        "hyperi_hosts": "localhost",
+        "hyperi_linux_state": state,
+        "hyperi_receiver_address": "127.0.0.1",
+        "hyperi_receiver_port_audit": "12201",
+        "hyperi_linux_profiles": [
+            *("postgresql", "web", "medium"),
+            *(["tls-check"] if compliance else []),
+        ],
+        "hyperi_tls_check_profile": profile,
+        "hyperi_forward": forward,
+        "hyperi_linux_start_services": restart,
+        **(settings or {}),
     }
     return harness.run(
         [
@@ -96,7 +110,7 @@ def deploy(
             "localhost,",
             "-c",
             "local",
-            "../site.yml",
+            "hyperi.linux.fleet",
             "-e",
             json.dumps(variables),
             *(["--check"] if dry_run else []),
@@ -118,12 +132,9 @@ def condition_met() -> str:
     return shown.strip()
 
 
-@pytest.fixture(scope="module")
-def received() -> Iterator[list[str]]:
-    """Listen on the syslog port and collect every line that arrives.
-
-    Nothing listens on the audit port, so rsyslog queues that stream.
-    """
+@contextlib.contextmanager
+def listen(port: int) -> Generator[list[str]]:
+    """Collect every line that arrives on a port."""
     lines: list[str] = []
 
     class Handler(socketserver.StreamRequestHandler):
@@ -134,10 +145,17 @@ def received() -> Iterator[list[str]]:
         allow_reuse_address = True
         daemon_threads = True
 
-    with Server(("127.0.0.1", 12205), Handler) as server:
+    with Server(("127.0.0.1", port), Handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         yield lines
         server.shutdown()
+
+
+@pytest.fixture(scope="module")
+def received() -> Iterator[list[str]]:
+    """Return the syslog lines that arrive, with a listener on the audit port too."""
+    with listen(12201), listen(12205) as lines:
+        yield lines
 
 
 @pytest.fixture(scope="module")
@@ -194,6 +212,19 @@ def test_a_removal_takes_the_rules_out_of_an_open_kernel(
     sudo("augenrules", "--load")
 
 
+def test_a_removal_follows_a_first_deploy_that_failed(
+    originals: dict[str, str],
+) -> None:
+    said = " ".join(deploy(check=False, settings=NO_CA).split())
+    assert "none.pem' could not be accessed" in said, said[-3000:]
+    assert "This host had no config that worked, so the new one stays" in said
+    # It stopped at the forwarder, so auditd.conf has no note of the role's values.
+    assert "auditd-conf.json" not in sudo("ls", STATE)
+    deploy(state="absent")
+    assert not os.path.exists(harness.FORWARDER_PATH)
+    assert sudo("cat", "/etc/audit/auditd.conf") == originals["/etc/audit/auditd.conf"]
+
+
 def test_first_deploy_locks_the_rules_and_restarts_rsyslog(
     received: list[str], originals: dict[str, str]
 ) -> None:
@@ -207,8 +238,16 @@ def test_first_deploy_locks_the_rules_and_restarts_rsyslog(
     deploy(dry_run=True)
     assert (pid("rsyslog"), pid("auditd")) == before
     assert not os.path.exists("/usr/lib/hyperi-tls")
+    kernels = re.findall(r"(?m)^\s*linux\s.*", sudo("cat", MENU))
+    assert kernels
+    assert not any("audit=" in line for line in kernels), kernels
     said = deploy()
     assert "Reboot this host" in said
+    assert "boots with audit=1 from its next reboot" in " ".join(said.split())
+    now = re.findall(r"(?m)^\s*linux\s.*", sudo("cat", MENU))
+    # Each kernel has the options it had and one more.
+    for was, line in zip(kernels, now, strict=True):
+        assert sorted(line.split()) == sorted([*was.split(), "audit=1"])
     assert "enabled 2" in sudo("auditctl", "-s")
     # The role counts the rules the kernel holds, and warns when some are missing.
     assert "Kernel holds" in said
@@ -389,8 +428,11 @@ def test_the_check_stays_quiet_where_hyperi_agent_runs() -> None:
 
 def test_repeat_deploy_on_a_locked_kernel_restarts_nothing() -> None:
     assert "enabled 2" in sudo("auditctl", "-s"), "needs the first deploy"
+    sudo("systemctl", "start", TIMER)
     before = pid("rsyslog"), pid("auditd")
-    assert "Reboot this host. It had" in " ".join(deploy().split())
+    said = " ".join(deploy().split())
+    assert "Reboot this host. It had" in said
+    assert re.search(r"changed=0 .*failed=0", said), said
     assert (pid("rsyslog"), pid("auditd")) == before
 
 
@@ -408,11 +450,59 @@ def test_changes_apply_on_a_locked_kernel() -> None:
     assert "\n-a task,never" not in sudo("cat", stock)
 
 
+@pytest.mark.parametrize(
+    ("settings", "reason"),
+    [
+        # Another level writes auditd.conf before this one stops.
+        (
+            {
+                "hyperi_receiver_port_audit": "12299",
+                "hyperi_linux_profiles": ["low", "tls-check"],
+            },
+            "rsyslog holds no connection to 127.0.0.1, port 12299",
+        ),
+        # This one stops before the role reaches auditd, and has the TLS check off.
+        (
+            NO_CA | {"hyperi_linux_profiles": ["medium"]},
+            "'/etc/rsyslog.d/none.pem' could not be accessed: No such file",
+        ),
+        (
+            {"hyperi_linux_arrival_check": str(harness.HERE / "arrival_fails.yml")},
+            "The receiver never got the probe",
+        ),
+    ],
+    ids=["no-answer", "no-ca-file", "no-arrival"],
+)
+def test_a_deploy_that_fails_gets_the_old_config_back(
+    settings: dict[str, object], reason: str
+) -> None:
+    files = (harness.FORWARDER_PATH, "/etc/audit/auditd.conf", STAMP)
+    config = (*files, f"{STATE}/auditd-conf.json")
+    kept = sudo("cat", *config)
+    # A deploy that never finished: a copy of the good config, and a file since changed.
+    sudo("mkdir", f"{STATE}/last")
+    sudo("cp", "-p", *config, "/etc/audit/rules.d/hyperi-audit.rules", f"{STATE}/last")
+    sudo("sh", "-c", f"echo '# half written' >> {harness.FORWARDER_PATH}")
+    # Another program's connection to that port isn't rsyslog's.
+    with (
+        socket.create_server(("::1", 12299), family=socket.AF_INET6),
+        socket.create_connection(("::1", 12299)),
+    ):
+        said = " ".join(deploy(check=False, settings=settings).split())
+    assert "Stop with what failed" in said, said[-3000:]
+    assert reason in said.split("Stop with what failed")[1], said[-3000:]
+    assert "The config that worked before is back" in said
+    assert sudo("cat", *config) == kept
+    assert "last" not in sudo("ls", STATE)
+    assert "0" not in (pid("rsyslog"), pid("auditd"))
+    assert "changed=0" in deploy()
+
+
 def test_a_deploy_with_another_profile_runs_the_check(received: list[str]) -> None:
     # Starting a stopped timer would run the check by itself.
     assert sudo("systemctl", "is-active", TIMER).strip() == "active"
     deploy(profile="cnsa2-strict")
-    assert " hyperi-tls: {" in wait_for(received, "TLS compliance, cnsa2-strict:")
+    assert " hyperi-tls: {" in wait_for(received, "TLS check, cnsa2-strict:")
 
 
 def test_turning_the_check_off_removes_it_from_a_running_host() -> None:
@@ -455,11 +545,15 @@ def test_a_removal_leaves_the_host_as_it_was(originals: dict[str, str]) -> None:
     deploy()
     # rsyslog sends on, as nothing restarts it once the forwarder's file has gone.
     deploy(forward=False, restart=False)
+    # The site's own value since the deploy.
+    sudo("sed", "-i", "s/^freq = 200/freq = 100/", EDITED[0])
     before = pid("rsyslog"), pid("auditd")
     said = " ".join(deploy(state="absent").split())
+    assert "since the deploy, so left alone: freq" in said
     assert "Reboot this host. Its kernel is locked" in said
-    # Nothing ever listened on the audit port.
-    assert "The receiver never took the records in" in said
+    assert "The receiver never took the records in" not in said
+    assert "without the role's audit=1 from its next reboot" in said
+    assert "audit=1" not in sudo("cat", MENU)
     after = pid("rsyslog"), pid("auditd")
     assert "0" not in after
     assert after[0] != before[0], "rsyslog did not restart"
@@ -467,7 +561,7 @@ def test_a_removal_leaves_the_host_as_it_was(originals: dict[str, str]) -> None:
     # Three of the tests above each added that line.
     stock = originals[EDITED[2]] + "-a task,never\n" * 3
     assert [sudo("cat", path) for path in EDITED] == [
-        originals[EDITED[0]],
+        re.sub(r"(?m)^freq = \d+$", "freq = 100", originals[EDITED[0]]),
         originals[EDITED[1]],
         stock,
     ]
@@ -481,7 +575,8 @@ def test_a_removal_leaves_the_host_as_it_was(originals: dict[str, str]) -> None:
     ]
     unit = os.path.exists("/usr/lib/systemd/system/audit-rules.service")
     left = sudo("find", *places, *named).splitlines()
-    assert sorted(left) == (waits if unit else [])
+    due = "/run/hyperi-audit-reboot"
+    assert sorted(left) == [*(waits if unit else []), due]
     assert "changed=0" in deploy(state="absent")
     # Some releases of augenrules write nothing while the kernel is locked. The next
     # boot runs it on an open one, which this stub of auditctl stands in for.

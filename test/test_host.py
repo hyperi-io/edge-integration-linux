@@ -1,7 +1,7 @@
 """What the role reads from a host and sets up on it, apart from the forwarding.
 
-rsyslog's work directory, the SELinux policy and the audit 4 rules unit, each on
-the distros that have them.
+rsyslog's work directory, the SELinux policy, the audit 4 rules unit and the kernel's
+boot line, each on the distros that have them.
 """
 
 import re
@@ -58,8 +58,8 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
         harness.exec_in(name, f"{own} && chmod 750 .")
         # An extra var wins over what the role reads from the container.
         unknown = {
-            "hyperi_audit_selinux_enabled": True,
-            "hyperi_audit_selinux_watch": {"stat": {"exists": False}},
+            "hyperi_linux_selinux_enabled": True,
+            "hyperi_linux_selinux_watch": {"stat": {"exists": False}},
         }
         # The policy tools aren't there yet, and a dry run still reaches the end.
         harness.converge(distro, unknown, dry_run=True)
@@ -78,9 +78,9 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
             assert re.search(allowed, cil), cil
         assert "watch" not in cil
         known = unknown | {
-            "hyperi_audit_selinux_watch": {"stat": {"exists": True}},
-            "hyperi_audit_cloud_copy": True,
-            "hyperi_audit_cloudwatch_address": "127.0.0.1",
+            "hyperi_linux_selinux_watch": {"stat": {"exists": True}},
+            "hyperi_linux_cloud_copy": True,
+            "hyperi_linux_cloudwatch_address": "127.0.0.1",
         }
         harness.converge(distro, known)
         assert harness.exec_in(name, show).stdout.count("watch") == 2
@@ -93,11 +93,21 @@ def test_the_selinux_policy_builds_and_loads(distro: Mapping, network: str) -> N
         # of its repository can't install it.
         devel = harness.exec_in(name, "rpm -q selinux-policy-devel")
         assert devel.returncode != 0
-        listed = "semanage port -l | sed -n 's/^syslogd_port_t *tcp *//p'"
-        ports = harness.exec_in(name, listed).stdout.strip().split(", ")
-        assert {"1514", "12201", "12205"} <= set(ports)
+        # The removal can take semanage away, so this reads what the tools write.
+        # openSUSE has it under /etc.
+        active = (
+            "cd /var/lib/selinux/targeted/active || cd /etc/selinux/targeted/active"
+        )
+        store = f"{{ {active}; }} && {{ cat ports.local; ls modules/400; true; }}"
+        ours = ("tcp 12201 ", "tcp 12205 ", "rsyslog_read_audit_logs")
+        held = harness.exec_in(name, store).stdout
+        assert not [x for x in ours if x not in held], held
         kept = harness.exec_in(name, "stat -c '%u %a' /var/lib/rsyslog").stdout
         assert kept == "65534 750\n"
+        harness.converge(distro, unknown | {"hyperi_linux_state": "absent"})
+        left = harness.exec_in(name, store)
+        assert left.returncode == 0, left.stderr
+        assert not [x for x in ours if x in left.stdout], left.stdout
     finally:
         harness.teardown_uut(distro)
 
@@ -143,98 +153,231 @@ def test_the_rules_unit_skips_its_load_on_a_locked_kernel(network: str) -> None:
         harness.teardown_uut(distro)
 
 
-# The config the role writes in or edits. A removal puts all of it back.
-_HOST_CONFIG = (
-    "cd / && find etc/audit etc/rsyslog.conf etc/rsyslog.d etc/systemd/system"
-    " etc/tmpfiles.d -type f ! -name audit.rules.prev -exec md5sum {} + | sort -k2;"
-    " ls -d var/lib/rsyslog; getent passwd hyperi-tls; getent group hyperi-tls"
+_BOOT_SCRIPT = harness.HERE.parent / "ansible/roles/hyperi_linux/files/boot_audit.sh"
+_BOOT_FILES = (
+    "find /boot /etc/default /etc/kernel -type f"
+    " -exec md5sum {} + -exec stat -c '%a %n' {} + 2> /dev/null | sort"
 )
 
 
-# The oldest Python and audit, one of each family, and openSUSE sets no work directory.
-@pytest.mark.parametrize(
-    "distro",
-    [
-        d
-        for d in harness.DISTROS
-        if d["id"] in ("oraclelinux-7", "rocky-9", "debian-13", "opensuse-leap-16.1")
-    ],
-    ids=lambda d: d["id"],
-)
-def test_a_removal_puts_the_host_back(distro: Mapping, network: str) -> None:
-    absent = {"hyperi_audit_state": "absent"}
-    settings = {"hyperi_audit_compliance": distro["id"] != "oraclelinux-7"}
+def _boot(name: str, want: str, *more: str) -> str:
+    """Run the boot line script in a container and return the word it ends on."""
+    said = harness.exec_in(name, " ".join(["sh /boot_audit.sh", want, "/note", *more]))
+    assert said.returncode == 0, said.stderr
+    return said.stdout.strip()
+
+
+def _booted(name: str) -> bool:
+    """Return True where the host under the container booted with audit on."""
+    line = harness.read_file(name, "/proc/cmdline").split()
+    return "audit=1" in line or "audit=on" in line
+
+
+def _write(name: str, path: str, text: str) -> None:
+    done = harness.exec_in(
+        name,
+        f"mkdir -p {path.rpartition('/')[0]}/ && cat > {path} << 'EOS'\n{text}EOS\n"
+        f"chmod +x {path}",
+    )
+    assert done.returncode == 0, done.stderr
+
+
+def _pretend_a_host(name: str) -> None:
+    _write(name, "/boot_audit.sh", _BOOT_SCRIPT.read_text(encoding="utf-8"))
+    stub = "#!/bin/sh\n[ -e /is-a-container ]\n"
+    _write(name, "/usr/local/bin/systemd-detect-virt", stub)
+
+
+# EL 8 has one set of options for every kernel, which its cloud image keeps where a BIOS
+# boot can't read it. EL 9 has them with each kernel.
+@pytest.mark.parametrize("distro_id", ["rocky-8", "rocky-9"])
+def test_grubby_sets_every_copy_of_the_boot_line(distro_id: str, network: str) -> None:
+    distro = next(d for d in harness.DISTROS if d["id"] == distro_id)
+    shared = distro_id == "rocky-8"
+    menu = "/boot/grub2/grub.cfg"
+    kept = "/etc/kernel/cmdline"
+    install = "dnf -q -y install grubby grub2-tools-minimal"
+    listed = f"grubby --info=ALL | grep '^args='; grep kernelopts= {menu}"
     try:
         harness.bake(distro)
         name = harness.start_uut(distro)
-        stock = "/etc/audit/rules.d/audit.rules"
-        # Two of them, with a line of the host's own after each, and a comment that
-        # starts as the role's mark does.
-        own = ("-b 1024", "-f 1", "# hyperi_audit: ours")
-        for line in ("-a task,never", own[0], "-A never,task", *own[1:]):
-            harness.exec_in(name, f"echo '{line}' >> {stock}")
-        harness.exec_in(name, "sed -i '/^freq/d' /etc/audit/auditd.conf")
-        # openSUSE's image has no find.
-        harness.exec_in(name, "command -v find || zypper -n install findutils")
-        # A deploy merges the rules, and so does a removal.
-        harness.exec_in(name, "augenrules")
-        before = harness.exec_in(name, _HOST_CONFIG).stdout
-        assert "auditd.conf" in before
-
-        harness.converge(distro, settings)
-        deployed = harness.exec_in(name, _HOST_CONFIG).stdout
-        assert deployed != before
-        # rsyslog has records to send, and the host reads a file of its own.
-        work = "/var/lib/rsyslog /var/spool/rsyslog"
-        ours = "imfile-state:1 hyperi_audit.00000001"
-        harness.exec_in(
+        _pretend_a_host(name)
+        made = harness.exec_in(
             name,
-            f"for d in {work}; do cd $d || continue;"
-            f" echo /var/log/audit/audit.log | tee {ours};"
-            " echo /var/log/site.log > imfile-state:2; done",
+            f"{{ {install} || {{ sleep 10; {install}; }}; }}"
+            f" && mkdir -p /boot/grub2 && rm -f /boot/grub2/grubenv {kept}"
+            " && grub2-editenv /boot/grub2/grubenv create && touch /boot/vmlinuz-{1,2}"
+            f" && ln -sf {menu} /etc/grub2.cfg",
         )
-        harness.converge(distro, absent, dry_run=True)
-        assert harness.exec_in(name, _HOST_CONFIG).stdout == deployed
-        assert harness.exec_in(name, "test -e /var/lib/hyperi_audit").returncode == 0
+        assert made.returncode == 0, made.stderr
+        for n in (1, 2):
+            options = "$kernelopts" if shared else f"root=UUID=1 ro quiet n={n}"
+            entry = f"title {n}\nversion {n}\nlinux /vmlinuz-{n}\noptions {options}\n"
+            _write(name, f"/boot/loader/entries/{n}.conf", entry)
+        _write(name, menu, '  set kernelopts="root=UUID=1 ro quiet "\n')
+        if shared:
+            value = "'kernelopts=root=UUID=1 ro quiet'"
+            harness.exec_in(name, f"grub2-editenv /boot/grub2/grubenv set {value}")
+        before = harness.exec_in(name, _BOOT_FILES).stdout
+        had = harness.exec_in(name, listed).stdout.splitlines()
+        assert len(had) == 3, had
+        assert _boot(name, "on", "dry") == "added"
+        assert harness.exec_in(name, _BOOT_FILES).stdout == before
+        assert harness.exec_in(name, "test -e /note").returncode != 0
 
-        # A list the role would refuse doesn't stop a removal.
-        said = harness.converge(distro, absent | {"hyperi_audit_profiles": "x"}).stdout
-        assert "hyperi_audit.00000001" in said
-        # It keeps the records, and the position a later deploy reads on from.
-        kept = {"hyperi_audit.00000001", "imfile-state:1", "imfile-state:2"}
-        assert kept <= set(harness.exec_in(name, f"ls {work}").stdout.split())
-        made = "var/lib/rsyslog\n"
-        now = harness.exec_in(name, _HOST_CONFIG).stdout
-        assert now.replace(made, "") == before.replace(made, "")
-        ours = "find / -xdev -name '*hyperi*' -not -name hyperi_audit.00000001"
-        assert harness.exec_in(name, ours).stdout == ""
-        again = harness.converge(distro, absent).stdout
-        assert re.search(r"changed=0 .*failed=0", again), again
+        assert _boot(name, "on") == "added"
+        has = harness.exec_in(name, listed).stdout.splitlines()
+        for was, now in zip(had, has, strict=True):
+            options = now.replace('"', " ").split()
+            assert options.count("audit=1") == 1
+            options.remove("audit=1")
+            assert options == was.replace('"', " ").split()
+        assert " audit=1" in harness.read_file(name, kept)
+        assert _boot(name, "on") in ("on", "waiting")
 
-        # With every record sent the positions go too. A package's own removal takes
-        # these two files, and the rest still goes.
-        for folder in work.split():
-            harness.exec_in(name, f"rm -f {folder}/hyperi_* {folder}/imfile-*")
-        if made not in before:
-            harness.exec_in(name, "rmdir /var/lib/rsyslog")
-        harness.converge(distro, settings)
-        state = "echo /var/log/audit/audit.log > /var/lib/rsyslog/imfile-state:1"
-        harness.exec_in(name, f"mkdir -p /var/lib/rsyslog; {state}")
-        site = "/var/lib/rsyslog/imfile-state:2"
-        if made in before:
-            harness.exec_in(name, f"echo /var/log/site.log > {site}")
-        harness.exec_in(name, "rm /etc/audit/auditd.conf /usr/sbin/rsyslogd")
-        # SELinux is off here, where the tool can be there with no policy to list.
-        tool = "/usr/sbin/semodule"
-        stub = f"printf '#!/bin/sh\\nexit 1\\n' > {tool} && chmod +x {tool}"
-        assert harness.exec_in(name, stub).returncode == 0
-        harness.converge(distro, absent)
-        now = harness.exec_in(name, _HOST_CONFIG).stdout.splitlines()
-        assert now == [
-            line for line in before.splitlines() if "etc/audit/auditd.conf" not in line
-        ]
-        left = harness.exec_in(name, "ls /var/lib/rsyslog/imfile*").stdout
-        assert left == (f"{site}\n" if made in before else "")
-        assert harness.exec_in(name, "find / -xdev -name '*hyperi*'").stdout == ""
+        if not shared:
+            # As where a site writes an entry of its own over the role's.
+            harness.exec_in(name, "sed -i 's/ audit=1//' /boot/loader/entries/1.conf")
+            assert _boot(name, "on") == "added"
+        assert _boot(name, "off", "dry") == "removed"
+        assert harness.exec_in(name, listed).stdout.count("audit=1") == 3
+        assert _boot(name, "off") == "removed"
+        assert harness.exec_in(name, _BOOT_FILES).stdout == before
+        assert _boot(name, "off") == ""
+
+        # A file the role made and someone has changed since is theirs.
+        assert _boot(name, "on") == "added"
+        harness.exec_in(name, f"sed -i 's/$/ theirs=1/' {kept}")
+        assert _boot(name, "off") == "removed"
+        assert harness.read_file(name, kept).split()[-1] == "theirs=1"
+        assert " audit=1" not in harness.read_file(name, kept)
+
+        # The site's own file stays, and the note stays while the option does.
+        _write(name, kept, "root=UUID=1 ro\n")
+        assert _boot(name, "on") == "added"
+        harness.exec_in(name, "mv /usr/sbin/grubby /gone")
+        assert _boot(name, "off") == "left"
+        harness.exec_in(name, "mv /gone /usr/sbin/grubby")
+        assert _boot(name, "off") == "removed"
+        assert harness.read_file(name, kept).split() == ["root=UUID=1", "ro"]
+    finally:
+        harness.teardown_uut(distro)
+
+
+# Menus as the distros' own tools write them, with another system's kernel at the end.
+_MKCONFIG = """#!/bin/sh
+[ ! -e /broken ] || {{ echo no space left >&2; exit 1; }}
+. /etc/default/grub
+for f in /etc/default/grub.d/*.cfg; do [ ! -e "$f" ] || . "$f"; done
+{out}
+cat > "$out" << EOM
+### BEGIN /etc/grub.d/10_linux ###
+  linux /vmlinuz-1 root=UUID=1 ro $GRUB_CMDLINE_LINUX
+  linux /vmlinuz-1 root=UUID=1 ro single $GRUB_CMDLINE_LINUX
+### END /etc/grub.d/10_linux ###
+  linux /other root=UUID=2 quiet
+EOM
+"""
+# Two lines, a quote in a quote and a comment, which a pattern would trip on.
+_ODD = """GRUB_CMDLINE_LINUX='quiet'
+GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX a=\\"b\\"" # audit=1 later"""
+
+
+@pytest.mark.parametrize(
+    ("site", "then", "did"),
+    [
+        ('GRUB_CMDLINE_LINUX="quiet"', ":", "added"),
+        (_ODD, ":", "added"),
+        ('GRUB_CMDLINE_LINUX="quiet audit=0"', ":", "site"),
+        ("GRUB_CMDLINE_LINUX='audit=1 quiet'", ":", "waiting"),
+        # Set, and not yet in the menu.
+        (
+            'GRUB_CMDLINE_LINUX="quiet"',
+            "echo GRUB_CMDLINE_LINUX=audit=1 >> /etc/default/grub",
+            "pending",
+        ),
+        # The tool fails, and everything goes back.
+        ('GRUB_CMDLINE_LINUX="quiet"', "touch /broken", "failed"),
+        # A later file sets the line afresh.
+        (
+            'GRUB_CMDLINE_LINUX="quiet"',
+            "echo GRUB_CMDLINE_LINUX=quiet > /etc/default/grub.d/zz.cfg",
+            "lost",
+        ),
+        ('GRUB_CMDLINE_LINUX="quiet"', "touch /is-a-container", "none"),
+        ('GRUB_CMDLINE_LINUX="quiet"', "chmod -x /etc/grub.d/10_linux", "none"),
+        ('GRUB_CMDLINE_LINUX="quiet"', "touch /etc/kernel/proxmox-boot-uuids", "none"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("tool", "menu"),
+    [
+        ("update-grub", "/boot/grub/grub.cfg"),
+        ("grub2-mkconfig", "/boot/grub2/grub.cfg"),
+    ],
+)
+def test_the_boot_line_is_the_sites_first(
+    tool: str, menu: str, site: str, then: str, did: str, network: str
+) -> None:
+    distro = next(d for d in harness.DISTROS if d["id"] == "debian-13")
+    out = {
+        "update-grub": f"out={menu}",
+        "grub2-mkconfig": '[ "$1" = -o ] || exit 2; out=$2',
+    }[tool]
+    try:
+        harness.bake(distro)
+        name = harness.start_uut(distro)
+        _pretend_a_host(name)
+        _write(name, f"/usr/local/bin/{tool}", _MKCONFIG.format(out=out))
+        _write(name, "/etc/default/grub", f"{site}\n")
+        made = harness.exec_in(
+            name,
+            f"mkdir -p {menu.rpartition('/')[0]} /etc/kernel /etc/default/grub.d"
+            " && install -D /dev/null /etc/grub.d/10_linux"
+            f" && {tool} -o {menu} && {then}",
+        )
+        assert made.returncode == 0, made.stderr
+        before = harness.exec_in(name, _BOOT_FILES).stdout
+        was = harness.read_file(name, menu).splitlines()
+        booted = _booted(name)
+        seen = "on" if booted and did in ("waiting", "pending", "none") else did
+        assert _boot(name, "on") == seen
+        changed = harness.exec_in(name, _BOOT_FILES).stdout != before
+        assert changed == (did == "added")
+        if did == "added":
+            was[1:3] = [f"{line} audit=1" for line in was[1:3]]
+            assert harness.read_file(name, menu).splitlines() == was
+            # The host has restarted since, and still came up without it.
+            harness.exec_in(name, "touch -d 1971-01-01 /note")
+            assert _boot(name, "on") == ("on" if booted else "ignored")
+            assert _boot(name, "off", "dry") == "removed"
+            harness.exec_in(name, "touch /broken")
+            assert _boot(name, "off") == "left"
+            harness.exec_in(name, "rm /broken")
+            # The menu still has it, and what the menu is made from doesn't.
+            assert _boot(name, "on") == "added"
+            # A file the site has made since stays, whatever runs after it.
+            _write(name, "/etc/kernel/cmdline", "root=UUID=1 ro\n")
+            _boot(name, "on")
+            harness.exec_in(name, "sed -i.was 's/^tool .*/tool grubby/' /note")
+            assert [_boot(name, want) for want in ("on", "off")] == ["left", "left"]
+            harness.exec_in(name, "mv /note.was /note")
+        assert _boot(name, "off") == ("removed" if did == "added" else "")
+        if did == "added":
+            assert harness.exec_in(name, "rm /etc/kernel/cmdline").returncode == 0
+        assert harness.exec_in(name, _BOOT_FILES).stdout == before
+    finally:
+        harness.teardown_uut(distro)
+
+
+def test_a_containers_boot_line_is_its_hosts(network: str) -> None:
+    distro = next(d for d in harness.DISTROS if d["id"] == "debian-13")
+    try:
+        harness.bake(distro)
+        name = harness.start_uut(distro)
+        said = " ".join(harness.converge(distro).stdout.split())
+        assert ("The role can't put audit=1" in said) != _booted(name)
+        note = harness.exec_in(name, "test -e /var/lib/hyperi_audit/boot-audit")
+        assert note.returncode != 0
     finally:
         harness.teardown_uut(distro)

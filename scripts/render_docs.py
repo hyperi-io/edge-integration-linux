@@ -6,6 +6,7 @@ docs/data/coverage.json. regenerate-shared.sh runs this after render_services.py
 
 import json
 import re
+import sys
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
@@ -145,14 +146,16 @@ def overlay_table() -> str:
     """Return each overlay with the services in it."""
     ours = yaml.safe_load(SERVICES.read_text(encoding="utf-8"))
     rows = []
-    for overlay in ours["hyperi_audit_overlays"]:
+    for overlay in ours["hyperi_linux_overlays"]:
         # A service with nothing to look for on a host is only there to be accepted.
         names = [
             name
-            for name, row in ours["hyperi_audit_services"].items()
+            for name, row in ours["hyperi_linux_services"].items()
             if overlay in row["overlays"] and len(row) > 1
         ]
-        text = code(names) or NO_SERVICES[overlay]
+        text = code(names) or NO_SERVICES.get(overlay, "")
+        if not text:
+            sys.exit(f"{overlay} has no service on Linux: describe it in NO_SERVICES")
         rows.append([f"`{overlay}`", text + AND_MORE.get(overlay, "")])
     return table(["Overlay", "Services"], rows)
 

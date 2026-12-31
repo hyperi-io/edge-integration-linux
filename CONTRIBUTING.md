@@ -13,34 +13,33 @@ Open an issue with the distro and release of the host, the `rsyslogd -v` and `au
 3. Write the commit subject as a Conventional Commit: `fix: ...` for a fix, `feat: ...` for a capability a user could not use before, `docs: ...` for docs.
 4. Open a pull request against `main`. CI runs the lint, kernel and harness jobs on it, and `main` accepts the merge once lint, both kernel jobs and the current-distro harness pass.
 
-A change to role behaviour updates the docs in the same pull request. Do not edit `CHANGELOG.md`: merging a `fix:` or `feat:` to `main` releases it, and semantic-release writes the changelog entry from the commit, tags the release and attaches the tarball.
+A change to role behaviour updates the docs in the same pull request. Do not edit `CHANGELOG.md`: merging a `fix:` or `feat:` to `main` releases it, and semantic-release writes the changelog entry from the commit, tags the release and attaches the tarball and the collection.
 
 ## Context
 
 ### What this is
 
-One Ansible role, `roles/hyperi_audit`, and the tests around it. It installs and configures auditd and rsyslog on Linux hosts, renders an audit ruleset per host from a Jinja template, and points rsyslog at a syslog receiver. It is not a receiver, an audisp plugin or an agent. The receiver is separate software and nothing of ours stays running on the host. The TLS check (off by default) runs each hour and exits ([what runs on the host](docs/tls-compliance.md#what-runs-on-the-host)).
+One Ansible role, `ansible/roles/hyperi_linux`, and the tests around it. It installs and configures auditd and rsyslog on Linux hosts, renders an audit ruleset per host from a Jinja template, and points rsyslog at a syslog receiver. It is not a receiver, an audisp plugin or an agent. The receiver is separate software and nothing of ours stays running on the host. The TLS check (off by default) runs each hour and exits ([what runs on the host](docs/tls-check.md#what-runs-on-the-host)).
 
 ### Where things live
 
 | Path | Holds |
 |---|---|
-| `site.yml` | The play: every host in the inventory gets the role. |
-| `roles/hyperi_audit/defaults/main.yml` | Every public variable and its default. |
-| `roles/hyperi_audit/vars/main.yml` | The directories the ruleset watches. |
-| `roles/hyperi_audit/tasks/main.yml` | Runs `deploy.yml`, or `remove.yml` where `hyperi_audit_state` is `absent`. |
-| `roles/hyperi_audit/tasks/deploy.yml` | Task order: `validate`, `install`, `record`, `compliance` or `compliance_off`, `rsyslog`, `auditd`, `selinux`, `merge`, `services`, which includes `restart`. |
-| `roles/hyperi_audit/templates/hyperi-audit.rules.j2` | The ruleset. Its header explains lineage, layers, cost and order. |
-| `roles/hyperi_audit/templates/99-hyperi-rsyslog.j2` | The forwarder. |
-| `roles/hyperi_audit/templates/rsyslog_read_audit_logs.te.j2` | The SELinux policy that lets rsyslog read the audit log. |
-| `roles/hyperi_audit/files/hyperi_tls/` | The TLS check that runs on the host: a reader and a judge, standard library alone, for python3 3.6 and later. |
+| `ansible/` | The collection `hyperi.linux`, all a site needs. `playbooks/fleet.yml` is the play. |
+| `ansible/roles/hyperi_linux/defaults/main.yml` | The role's settings and their defaults. |
+| `ansible/roles/hyperi_linux/vars/main.yml` | The directories the ruleset watches. |
+| `ansible/roles/hyperi_linux/tasks/main.yml` | Runs `deploy.yml`, or `remove.yml` where `hyperi_linux_state` is `absent`. |
+| `ansible/roles/hyperi_linux/tasks/deploy.yml` | Task order: `validate`, `packages_before`, `install`, `record`, `tls_check` where it's on, `packages_after`, `keep`, `rsyslog`, `auditd`, `selinux`, `merge`, `services` (which includes `restart`), `verify`, `boot_audit`, then `tls_check_off` where it's off. `putback` runs when one from `rsyslog` to `verify` fails. |
+| `ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2` | The ruleset. Its header explains lineage, layers, cost and order. |
+| `ansible/roles/hyperi_linux/templates/99-hyperi-rsyslog.j2` | The forwarder. |
+| `ansible/roles/hyperi_linux/templates/rsyslog_read_audit_logs.te.j2` | The SELinux policy that lets rsyslog read the audit log. |
+| `ansible/roles/hyperi_linux/files/hyperi_tls/` | The TLS check that runs on the host: a reader and a judge, standard library alone, for python3 3.6 and later. |
 | `shared/` | Files copied from hyperi-agent and never edited here. `compliance/` has the TLS profiles, schemas and cases. `rules/labels/` has the ATT&CK techniques for each audit key, and `rules/profiles/` the levels, overlays, services and what each should see. `pin.json` has each file's hash. `shared-files.yml` opens a pull request for a new release. |
-| `environments/example` | The inventory template. |
 | `test/` | The Docker harness, the kernel tests and `render.yml` ([test/README.md](https://github.com/hyperi-io/edge-integration-linux/blob/main/test/README.md)). |
 | `test/lab/` | Throwaway VMs with a kernel of their own, the syscall benchmark and the rule-order probes. |
-| `scripts/regenerate-shared.sh` | Writes `rules/`, the role's service list, `docs/coverage.md` and the overlay table in `docs/configuration.md`. It reads the template, `shared/`, `scripts/profile-exceptions.yml`, `scripts/coverage-intro.md` and `docs/data/coverage.json`. |
+| `scripts/regenerate-shared.sh` | Writes `rules/`, the role's service list, `docs/coverage.md` and the overlay table in `docs/configuration.md`. It reads the template, `shared/`, `scripts/profile-exceptions.yml`, `scripts/coverage-intro.md` and `docs/data/coverage.json`. `scripts/copy_shared.py` copies some of `shared/` into `ansible/`, so change those in hyperi-agent. |
 | `scripts/profile-exceptions.yml` | Where this role differs from the shared profile lists, and why. |
-| `build-tarball.sh` | Builds `edge-integration-linux-<git describe>.tar.gz` from `HEAD`. `.gitattributes` keeps development files out of it. |
+| `build-tarball.sh` | Builds `edge-integration-linux-<git describe>.tar.gz` and the collection's tarball from `HEAD`. `.gitattributes` keeps development files out of it. |
 | `.github/workflows/test-harness.yml` | CI: the lint, kernel and harness jobs. |
 
 ### Commands that test a change
@@ -49,13 +48,14 @@ Lint, the same tools as CI's lint job, from the repo root:
 
 ```sh
 (cd test && uv sync --locked --group lint)
-test/.venv/bin/ansible-lint
-(cd test && .venv/bin/ruff format --check . ../roles/hyperi_audit ../scripts)
-(cd test && .venv/bin/ruff check . ../roles/hyperi_audit ../scripts)
-(cd test && .venv/bin/ty check . ../roles/hyperi_audit ../scripts)
-(cd test && uv run --locked --group lint pytest --ignore=test_forwarding.py --ignore=test_host.py --ignore=test_compliance.py --ignore=test_transports.py --ignore=test_profiles.py --ignore=test_cloud.py)
+env ANSIBLE_COLLECTIONS_PATH="$PWD/test" test/.venv/bin/ansible-lint
+(cd test && .venv/bin/ruff format --check . ../ansible ../scripts)
+(cd test && .venv/bin/ruff check . ../ansible ../scripts)
+(cd test && .venv/bin/ty check . ../ansible ../scripts)
+(cd test && uv run --locked --group lint pytest --ignore=test_forwarding.py --ignore=test_host.py --ignore=test_removal.py --ignore=test_compliance.py --ignore=test_transports.py --ignore=test_profiles.py --ignore=test_cloud.py)
 uv run shared/scripts/shared_files.py check shared/pin.json
-test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh
+uv run shared/scripts/settings.py --check settings-own.json
+test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh ansible/roles/hyperi_linux/files/*.sh
 test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile test/lab/Dockerfile*
 test/.venv/bin/actionlint
 ```
@@ -84,13 +84,13 @@ CI runs them on a GitHub-hosted runner. To read the ruleset a level renders on y
 | Scope a session exclude with `auid>=1000` alone | Add `auid!=unset` | Unset is 4294967295, which is over 1000, so the exclude would match every daemon. |
 | Write a directory watch as `-w dir/` | Use the `wdir()` macro and add the path to `vars/main.yml` | `-w` costs every syscall, and the render fails on a path missing from that list. |
 | Turn `-i` into an auditd version check | Leave `-i` first | It skips what the running kernel does not know, which a version check cannot see. |
-| Add an `auditd.conf` value without a version gate | Gate it on `hyperi_audit_auditd_version` | An unknown value stops auditd starting. |
+| Add an `auditd.conf` value without a version gate | Gate it on `hyperi_linux_auditd_version` | An unknown value stops auditd starting. |
 | Trust a passing harness for a ruleset change | Run `test_kernel.py` in a VM | No container loads a rule. |
-| Run `test_kernel.py` or `test_deploy.py` on your workstation | Run it in a VM or let CI run it | The first flushes your kernel's audit rules. The second applies the whole role to your machine and locks the rules until reboot. |
+| Run `test_kernel.py`, `test_deploy.py` or `test_arrival.py` on your workstation | Run it in a VM or let CI run it | The first flushes your kernel's audit rules. The others apply the whole role to your machine and lock the rules until reboot. |
 
 ### Where this sits
 
 - Outbound to EdgeStream Hub, HyperI's syslog receiver: the role sends to its syslog listeners, UDP, TCP and TLS, so a transport change here has to match what EdgeStream Hub accepts. RELP waits on EdgeStream Hub adding RELP ingest ([issue #2](https://github.com/hyperi-io/edge-integration-linux/issues/2)).
 - Outbound to `hyperi-io/renovate-config`: `renovate.json` extends its preset, so its rules decide how harness dependencies get updated.
 - Outbound to hyperi-ci's runner variables: `HYPERCI_RUNNERS` is a JSON map that picks the runner for `lint`, `harness` and the release job. The release job needs it, and so do the other two in a private repo. In a public repo or on a fork's pull request those two fall back to a GitHub-hosted runner. `HYPERCI_DOCKERHUB_MIRROR` can be unset.
-- Inbound: deployments take the role from a clone or the release tarball, and no repo builds on it in code.
+- Inbound: deployments take the collection from a release or a clone, and no repo builds on it in code.

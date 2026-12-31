@@ -1,0 +1,21 @@
+---
+- name: List the packages again
+  ansible.builtin.command:
+    argv: "{{ hyperi_linux_package_list }}"
+  register: hyperi_linux_packages_now
+  changed_when: false
+
+# For a removal to take off again, with rc after a Debian one whose config files were here
+# before it. rpm lists a signing key as a package.
+- name: Record the packages the role added
+  ansible.builtin.lineinfile:
+    path: "{{ hyperi_linux_packages }}"
+    line: "{{ item ~ (' rc' if 'rc |' ~ item in hyperi_linux_packages_had.stdout_lines else '') }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0600"
+  loop: >-
+    {{ hyperi_linux_packages_now.stdout_lines | difference(hyperi_linux_packages_had.stdout_lines)
+       | select('match', 'ii ') | map('regex_replace', '^ii *[|]', '')
+       | reject('equalto', 'gpg-pubkey') | list }}

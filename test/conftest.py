@@ -65,9 +65,12 @@ def pytest_collection_modifyitems(
 ) -> None:
     """Mark best-effort distros `eol`, so CI can run them as a separate job.
 
-    The deploy test goes last, because it locks the kernel's audit rules.
+    The deploy and arrival tests go last, because they lock the kernel's audit rules.
     """
-    items.sort(key=lambda item: item.path.name == "test_deploy.py")
+    last = ["test_deploy.py", "test_arrival.py"]
+    items.sort(
+        key=lambda item: item.path.name in last and last.index(item.path.name) + 1
+    )
     for item in items:
         call = getattr(item, "callspec", None)
         distro = call.params.get("distro") if call else None

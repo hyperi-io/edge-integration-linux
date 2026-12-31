@@ -1,0 +1,5 @@
+---
+# A site's own arrival check that finds no record, for test_deploy.py.
+- name: Look for the probe at the receiver
+  ansible.builtin.fail:
+    msg: The receiver never got the probe

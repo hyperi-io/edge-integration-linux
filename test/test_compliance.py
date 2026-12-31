@@ -7,7 +7,7 @@ import pytest
 
 import harness
 
-ON = {"hyperi_audit_compliance": True}
+ON = {"hyperi_linux_profiles": ["tls-check"]}
 SITE_PROFILE = {
     "schema": 1,
     "name": "site-web",
@@ -57,7 +57,7 @@ def test_a_site_profile_is_installed_and_turning_it_off_removes_it(
     representative: tuple[Mapping, str],
 ) -> None:
     distro, name = representative
-    harness.converge(distro, ON | {"hyperi_audit_compliance_profile": SITE_PROFILE})
+    harness.converge(distro, ON | {"hyperi_tls_check_profile": SITE_PROFILE})
     config = json.loads(harness.read_file(name, "/etc/hyperi-tls/config.json"))
     assert config["profile"] == SITE_PROFILE
     assert config["version"].count(".") == 2
@@ -73,7 +73,7 @@ def test_a_site_profile_is_installed_and_turning_it_off_removes_it(
     for dry_run in (True, False):
         ran = harness.converge(
             distro,
-            ON | {"hyperi_audit_compliance_profile": wrong},
+            ON | {"hyperi_tls_check_profile": wrong},
             check=False,
             dry_run=dry_run,
         )
@@ -82,7 +82,7 @@ def test_a_site_profile_is_installed_and_turning_it_off_removes_it(
     assert json.loads(harness.read_file(name, "/etc/hyperi-tls/config.json")) == config
 
     # Nothing would send the records.
-    harness.converge(distro, ON | {"hyperi_audit_forward": False})
+    harness.converge(distro, ON | {"hyperi_forward": False})
     assert harness.exec_in(name, INSTALLED).stdout == ""
     assert "hyperi-tls" not in harness.read_file(name, harness.RULES_PATH)
 
@@ -99,7 +99,7 @@ def test_a_deploy_that_stopped_part_way_is_removed(
     # An administrator can keep a folder on another disk.
     link, disk = "/var/lib/hyperi-tls", "/srv/hyperi-tls"
     harness.exec_in(name, f"mkdir -p {disk}; ln -s {disk} {link}")
-    profile = {"hyperi_audit_compliance_profile": "cnsa3"}
+    profile = {"hyperi_tls_check_profile": "cnsa3"}
     ran = harness.converge(distro, ON | profile, check=False)
     assert ran.returncode != 0
     assert "no built-in profile is named cnsa3" in ran.stdout
@@ -153,7 +153,7 @@ def test_a_profile_name_that_is_not_a_name_fails_the_deploy(
 ) -> None:
     distro, _ = representative
     ran = harness.converge(
-        distro, ON | {"hyperi_audit_compliance_profile": "cnsa2; reboot"}, check=False
+        distro, ON | {"hyperi_tls_check_profile": "cnsa2; reboot"}, check=False
     )
     assert ran.returncode != 0
-    assert "hyperi_audit_compliance_profile a profile's name" in ran.stdout
+    assert "hyperi_tls_check_profile must be a profile's name" in ran.stdout

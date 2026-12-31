@@ -2,7 +2,7 @@
 
 Read this before you deploy to hosts you care about. The role runs as root, changes how the host audits, and by default sends what it collects in cleartext.
 
-The default transport is plain TCP, to ports 12201 and 12205 on your own receiver. Audit records hold the commands people ran, the files they touched and every privilege change, so anyone on the path can read them and anyone in the path can alter them. On any link you do not control, set `hyperi_audit_transport: syslog-tls` with `hyperi_audit_tls_mode: server` or `mutual` ([transport](transport.md)). `anon` encrypts but authenticates nobody, so it stops a passive listener and not an active one. A [cloud copy](transport.md#cloud-log-services) is plain TCP whatever the transport.
+The default transport is plain TCP, to ports 12201 and 12205 on your own receiver. Audit records hold the commands people ran, the files they touched and every privilege change, so anyone on the path can read them and anyone in the path can alter them. On any link you don't control, set `hyperi_receiver_transport: tls` ([transport](transport.md)). With `hyperi_receiver_tls_verify: false` it encrypts but checks nobody, so it stops a passive listener and not an active one. A [cloud copy](transport.md#cloud-log-services) is plain TCP whatever the transport.
 
 The endpoint opens no listening port, the TLS check included. It connects out to the receiver and any cloud copy, and on SELinux hosts the role labels their ports `syslogd_port_t` so rsyslog may do that.
 
@@ -10,11 +10,11 @@ The endpoint opens no listening port, the TLS check included. It connects out to
 
 Any local user picks the tag and text of what they log. A line in the syslog stream proves nothing about who sent it.
 
-A local user can also connect to the receiver and send any line (audit records included). To stop those connections use `syslog-tls` or `relp-tls` with `hyperi_audit_tls_mode: mutual`, have every listener on the receiver reject a client without a certificate, and keep ordinary users from reading the key. Keep the audit and syslog ports different too where the receiver has both. On one port, as on CloudWatch Logs, a relayed line or one sent straight there can pass as an audit record.
+A local user can also connect to the receiver and send any line (audit records included). To stop those connections use `tls` or `relp-tls` with a client certificate, have every listener on the receiver reject a client without a certificate, and keep ordinary users from reading the key. Keep the audit and syslog ports different too where the receiver has both. On one port, as on CloudWatch Logs, a relayed line or one sent straight there can pass as an audit record.
 
-The audit stream goes out under the tag `hyperi-auditd` and the [TLS check's records](tls-compliance.md) under `hyperi-tls`. The role's forwarder doesn't send any other line logged on the host under a tag that starts with either (upper or lower case), whether the TLS check is on or not. It counts a line as local when it came through the log socket or the journal, or from a loopback address. The host's own log files still get the line. A line with no program name (its tag is empty or starts with a character such as `[`) stays too where its text starts with one of them. So does one that gives a tag like `hyperi-auditd:` as its host name.
+The audit stream goes out under the tag `hyperi-auditd` and the [TLS check's records](tls-check.md) under `hyperi-tls`. The role's forwarder doesn't send any other line logged on the host under a tag that starts with either (upper or lower case), with the TLS check on or off. It counts a line as local when it came through the log socket or the journal, or from a loopback address. The host's own log files still get the line. A line with no program name (its tag is empty or starts with a character such as `[`) stays too where its text starts with one of them. So does one that gives a tag like `hyperi-auditd:` as its host name.
 
-Lines a host relays from other addresses aren't checked, so their audit and TLS records pass. A local user on a relay can send to its listener on the host's own address and that line passes as well. Relayed lines that reach rsyslog over loopback (through stunnel or an SSH tunnel) count as the host's own, so the relay forwards no audit or TLS records from them. Have the tunnel deliver to another address.
+Lines a host relays from other addresses aren't checked, so their audit and TLS records pass. A local user on a relay can send to its listener on the host's own address and that line passes as well. Relayed lines that arrive over loopback (through stunnel or an SSH tunnel) count as the host's own, so the relay forwards no audit or TLS record of theirs. Have the tunnel deliver to another address.
 
 A control character in a tag goes out as a space or as an escape such as `#012`, depending on the rsyslog version. On some versions a NUL ends the tag. rsyslog escapes a control character in the message as it arrives, unless the host's own config turns that off with `$EscapeControlCharactersOnReceive` or `parser.escapeControlCharactersOnReceive`. The role doesn't look for either. Leave both on, or a newline in a message can start a second line at the receiver.
 
@@ -39,15 +39,22 @@ While auditd restarts, the kernel holds records in its backlog, and a busy host 
 
 ## Boot with audit=1
 
-Put `audit=1` on the kernel's boot line. Without it a host loses nearly every event it is holding when auditd stops reading for about 2 seconds, and `lost` stays at 0 ([the figures](performance.md#when-auditd-stalls)). Anything that ran before auditd started isn't audited either. The DISA STIGs ask for it as well.
+The role puts `audit=1` on the kernel's boot line. Without it a host loses nearly every event it is holding when auditd stops reading for about 2 seconds, and `lost` stays at 0 ([the figures](performance.md#when-auditd-stalls)). Anything that ran before auditd started isn't audited either. The DISA STIGs ask for it as well.
 
-The role says so on each run where it's missing, and doesn't change the boot line. On RHEL and its rebuilds:
+It takes effect at the next reboot, and each run says so until then. The role never reboots a host. `hyperi_linux_boot_audit: false` adds nothing and takes off what an earlier run put there.
 
-```sh
-grubby --update-kernel=ALL --args=audit=1
-```
+| Host | What the role changes |
+|---|---|
+| RHEL and its rebuilds, Amazon Linux, Azure Linux 4 | Every kernel's options, with `grubby`. On EL 8 the copy in `grub.cfg` as well, which a BIOS boot can read where `grubby`'s can't be. |
+| Debian and Ubuntu | Adds `/etc/default/grub.d/99-hyperi-audit.cfg` and runs `update-grub` |
+| SUSE with GRUB 2, Azure Linux 3 | Adds a line marked `# hyperi_linux` to the end of `/etc/default/grub`, then writes the GRUB menu again |
+| SUSE with another boot loader | Adds it with `update-bootloader` |
 
-On Debian and Ubuntu, add it to `GRUB_CMDLINE_LINUX` in `/etc/default/grub` and run `update-grub`. On other distros add it the way your boot loader's docs say. Then reboot, and look for it in `/proc/cmdline`.
+We rebooted Debian 13, Ubuntu 24.04 and 26.04, Rocky 8 and 9 and openSUSE Leap 15.6 and 16.1 with it, and again after a removal. We haven't rebooted Amazon Linux, Azure Linux or SUSE with another boot loader.
+
+A boot line that has an `audit=` of its own stays as it is. So does a container, a host whose boot loader isn't here, a GRUB menu made without `/etc/grub.d/10_linux` and a Proxmox host that syncs its kernels with `proxmox-boot-tool`, and the run says so. There add `audit=1` the way your boot loader's docs say, reboot and look for it in `/proc/cmdline`.
+
+`grubby` keeps no record of who set an option. Where you add `audit=1` yourself after the role has, a removal takes it off.
 
 ## What else the role changes, and what it needs from you
 
@@ -60,14 +67,15 @@ On Debian and Ubuntu, add it to `GRUB_CMDLINE_LINUX` in `/etc/default/grub` and 
 | Sets rsyslog's work directory to `/var/lib/rsyslog` where the host sets none | Your own queues and `imfile` inputs use it too. It holds unsent audit records. The role creates it `0700` for root and leaves the owner and mode of one that exists. Check who can read yours. |
 | Runs `/usr/sbin/rsyslog-service-prepare` on SUSE where rsyslog hasn't started since the last boot | The rsyslog package's own script. It makes a file SUSE's `rsyslog.conf` includes. |
 | Loads the SELinux module `rsyslog_read_audit_logs` | It lets `syslogd_t` read the audit log, watch it for new lines and open and search any `var_t` directory. |
+| Restarts `systemd-journald` on SUSE where rsyslog came after the journal started | The rsyslog package turns on the journal's forwarding, and a running journal doesn't read that. |
 | Runs `restorecon -R` on `/var/lib/rsyslog` on SELinux hosts where the role set it as the work directory | A label set there with `chcon` goes. One set with `semanage fcontext` stays. |
 | Orders the service that loads the rules after `apparmor.service`, and has `systemd-tmpfiles` make the socket folder of each container runtime it finds | A rule that names a label or a folder the kernel hasn't got yet is rejected at boot. |
 | Adds a drop-in to `audit-rules.service` where audit 4 has it | It skips the rule load once `-e 2` has locked the kernel. Without it a restart of auditd on SUSE 16 fails and leaves auditd stopped. |
 | Lifts `RefuseManualStop` for the auditd restart | Through a drop-in under `/run`, removed when the restart ends and gone at reboot. The packaged unit file is not edited. |
-| Installs a program, a systemd timer, logrotate and tmpfiles entries and a `hyperi-tls` account and group, where `hyperi_audit_compliance` and `hyperi_audit_forward` are both `true` | On Ubuntu `syslog` joins the group. The program runs as a locked account with no network and no capabilities. Root alone can write the program ([what runs on the host](tls-compliance.md#what-runs-on-the-host)). |
+| Installs a program, a systemd timer, logrotate and tmpfiles entries and a `hyperi-tls` account and group, where the profiles have `tls-check` and `hyperi_forward` is `true` | On Ubuntu `syslog` joins the group. The program runs as a locked account with no network and no capabilities. Root alone can write the program ([what runs on the host](tls-check.md#what-runs-on-the-host)). |
 
-`hyperi_audit_state: absent` takes the role's files away and puts back the settings it recorded. The packages and the SELinux port labels stay, and a locked kernel keeps the rules until a reboot ([uninstall](uninstall.md)). Turning the TLS check off removes its program, units and settings, and leaves its account and records.
+`hyperi_linux_state: absent` takes the role's files, the packages it added that nothing else needs and its SELinux port labels away, and puts back the settings it recorded. A locked kernel keeps the rules until a reboot ([uninstall](uninstall.md)). Turning the TLS check off removes its program, units and settings, and leaves its account and records.
 
 Use SSH keys for the connection, and keep any `become` password in an `ansible-vault` file or type it at `-K`. Never write `ansible_password` in plain text in an inventory, and keep SSH host key checking on.
 
-Client private keys for `mutual` TLS belong on the endpoint as `0600` root, or `0640` root and the rsyslog group where rsyslog drops privileges (`syslog` on Ubuntu). The role reads the paths and never copies keys.
+Client private keys belong on the endpoint as `0600` root, or `0640` root and the rsyslog group where rsyslog drops privileges (`syslog` on Ubuntu). The role reads the paths and never copies keys.

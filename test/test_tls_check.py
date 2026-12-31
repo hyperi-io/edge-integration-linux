@@ -1,18 +1,18 @@
 """The TLS reader: the ClientHello it parses, and what it refuses to trust."""
 
+import functools
 import io
 import json
 import os
-import re
 import stat
 import struct
 import subprocess
 import sys
 from pathlib import Path
 
-import hyperi_tls_check as check
-import hyperi_tls_judge as judge
 import pytest
+import tls_check as check
+import tls_judge as judge
 
 CONTRACT = Path(__file__).resolve().parent.parent / "shared/compliance"
 SHARED = json.loads((CONTRACT / "compliance.json").read_text(encoding="utf-8"))
@@ -157,7 +157,7 @@ def test_what_no_version_in_the_offer_uses_does_not_count(
 READ_FACTS = """
 import json, sys
 sys.path.insert(0, sys.argv[1])
-import hyperi_tls_check as check
+import tls_check as check
 check.untrusted_part = lambda path: None
 shared = json.loads(check.read_text(sys.argv[2]))
 print(json.dumps(check.read_facts(shared, {})))
@@ -478,7 +478,7 @@ def test_every_file_that_decides_what_it_does_is_looked_at(
     program = Path(check.PROGRAM)
     for path in (
         program,
-        program / "hyperi_tls_judge.py",
+        program / "tls_judge.py",
         host / "CONFIG",
         host / "hyperi-tls.timer",
         drop_in,
@@ -660,25 +660,18 @@ def test_records_go_on_the_end_of_a_file_that_is_there(host: Path) -> None:
         check.write_records([{"e": 5}])
 
 
-def test_the_release_tarball_has_every_file_the_role_installs() -> None:
+def test_the_release_tarball_has_every_file_of_the_role() -> None:
     root = Path(__file__).resolve().parent.parent
-    role = Path("roles/hyperi_audit")
-    tasks = (root / role / "tasks/compliance.yml").read_text(encoding="utf-8")
-    names = re.findall(r"src: ([\w./-]+),|loop: \[(hyperi-tls\.\w+), (.+?)\]", tasks)
-    files = [
-        Path(os.path.normpath(role / "files" / name))
-        for found in names
-        for name in found
-        if name
-    ]
-    assert len(files) == 9
-    # The role reads its version and the keys' ATT&CK ids there. An ignored folder
-    # says nothing of its files.
-    files += [Path("CHANGELOG.md"), Path("shared/rules/labels/linux.json")]
-    paths = {str(p) for file in files for p in (file, *file.parents)} - {"."}
-    cmd = ["git", "-C", str(root), "check-attr", "export-ignore", "--", *paths]
-    said = subprocess.run(
-        cmd, capture_output=True, check=True, encoding="utf-8", timeout=30
-    ).stdout.splitlines()
-    assert set(said) == {f"{path}: export-ignore: unspecified" for path in paths}
-    assert all((root / file).is_file() for file in files)
+    git = ["git", "-C", str(root)]
+    run = functools.partial(
+        subprocess.run, capture_output=True, check=True, encoding="utf-8", timeout=30
+    )
+    files = run([*git, "ls-files", "ansible"]).stdout.split()
+    assert "ansible/roles/hyperi_linux/files/labels.json" in files
+    # An ignored folder says nothing of its files.
+    paths = {str(p) for x in files for p in (Path(x), *Path(x).parents)} - {"."}
+    asked = run([*git, "check-attr", "export-ignore", "--", *sorted(paths)])
+    said = asked.stdout.splitlines()
+    left_out = [x for x in said if not x.endswith(": unspecified")]
+    lint = "ansible/roles/hyperi_linux/files/hyperi_tls/ruff.toml"
+    assert left_out == [f"{lint}: export-ignore: set"]

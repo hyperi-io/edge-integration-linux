@@ -3,7 +3,7 @@
 
 # Overlays the list has for Linux and this role hasn't.
 overlays:
-  tls-check: hyperi_audit_compliance turns that check on here.
+  tls-check: it installs a scheduled check, so tasks/check_deploy.yml has it. The template watches that check's own files.
 
 # A field under set replaces the shared one, and why says the reason.
 services: {}

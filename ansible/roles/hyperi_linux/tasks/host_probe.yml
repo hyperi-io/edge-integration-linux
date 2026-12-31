@@ -1,0 +1,152 @@
+---
+# What the ruleset template needs from the host. test/render.yml includes this too.
+
+- name: List the accounts
+  ansible.builtin.getent:
+    database: passwd
+  register: hyperi_linux_passwd
+
+# SSSD leaves a directory's accounts out of that list unless asked for one by name, and
+# can answer with another spelling of it.
+- name: Look up the accounts the site names
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ item }}"
+    fail_key: false
+  loop: "{{ (hyperi_linux_automation_users + hyperi_linux_service_accounts) | unique }}"
+  register: hyperi_linux_named
+
+- name: Record the accounts
+  ansible.builtin.set_fact:
+    hyperi_linux_accounts: >-
+      {{ hyperi_linux_passwd.ansible_facts.getent_passwd
+         | combine(dict(hyperi_linux_named.results | map(attribute='item')
+                        | zip(hyperi_linux_named.results | map(attribute='ansible_facts.getent_passwd')
+                              | map('dict2items') | map('first') | map(attribute='value')))
+                   | dict2items | selectattr('value') | items2dict) }}
+
+- name: Record the ids of the accounts the site names
+  ansible.builtin.set_fact:
+    hyperi_linux_automation_uids: >-
+      {{ hyperi_linux_automation_users | select('in', hyperi_linux_accounts) | map('extract', hyperi_linux_accounts)
+         | map(attribute='1') | map('int') | reject('equalto', 0) | unique | sort }}
+    hyperi_linux_service_uids: >-
+      {{ hyperi_linux_service_accounts | select('in', hyperi_linux_accounts) | map('extract', hyperi_linux_accounts)
+         | map(attribute='1') | map('int') | reject('equalto', 0) | unique | sort }}
+
+# Root has its own rules. Any other account with a login shell and a real home
+# gets per-user watches, up to hyperi_linux_user_watch_max accounts.
+# noqa: the linter renders this with a mock cap that is not an int.
+- name: Record the login accounts' home directories # noqa: jinja[invalid]
+  ansible.builtin.set_fact:
+    hyperi_linux_user_homes: >-
+      {{ (hyperi_linux_accounts.values()
+         | rejectattr('1', 'equalto', '0')
+         | rejectattr('5', 'search', '(nologin|false|sync|shutdown|halt)$')
+         | selectattr('4', 'match', '/')
+         | rejectattr('4', 'in', ['/', '/nonexistent'])
+         | rejectattr('4', 'search', '\s')
+         | sort(attribute='1')
+         | map(attribute='4') | unique(case_sensitive=true)
+         | list)[:(hyperi_linux_user_watch_max | int)] }}
+
+# One call for all of them: find -L follows symlinked directories such as EL's
+# /etc/init.d, and prints only the paths that are directories here.
+- name: Check which watched and home directories exist
+  ansible.builtin.command:
+    argv: "{{ ['find', '-L', '/'] + hyperi_linux_probe_dirs + ['-maxdepth', '0', '-type', 'd'] }}"
+  register: hyperi_linux_dir_find
+  changed_when: false
+  check_mode: false
+  # find exits 1 for a path that isn't here. With no / the probe didn't run, and
+  # the ruleset would lose its directory rules unseen.
+  failed_when: "'/' not in hyperi_linux_dir_find.stdout_lines"
+  vars:
+    hyperi_linux_probe_dirs: "{{ hyperi_linux_watch_dirs + ['/root'] + hyperi_linux_user_homes
+      + (hyperi_linux_user_homes + ['/root']) | product(hyperi_linux_home_dirs) | map('join', '/') | list }}"
+
+- name: Record the directories that exist
+  ansible.builtin.set_fact:
+    hyperi_linux_present_dirs: "{{ hyperi_linux_dir_find.stdout_lines }}"
+
+# The template drops each -S name these tables lack. An arch with no entry in
+# hyperi_linux_syscall_tables gets the ruleset as written.
+- name: Read the syscall tables auditctl uses here
+  ansible.builtin.command:
+    argv: [ausyscall, "{{ item.value }}", --dump]
+  loop: "{{ hyperi_linux_syscall_tables[ansible_facts['architecture']] | default({}) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: hyperi_linux_ausyscall
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Record the syscall tables
+  ansible.builtin.set_fact:
+    hyperi_linux_syscalls: >-
+      {{ hyperi_linux_syscalls | default({})
+         | combine({item.item.key: item.stdout_lines | map('regex_replace', '^\d+\s+', '') | list}) }}
+  loop: "{{ hyperi_linux_ausyscall.results | selectattr('rc', 'defined') | selectattr('rc', 'equalto', 0) | list }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+
+# The shell expands each * and skips what isn't here. A service can name what is in its
+# own folder, so a name with a space or a line end in it is left out.
+- name: Look for the wanted services' files
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', 'LC_ALL=C; for p in $*; do case $p in ' ~ hyperi_linux_odd_path ~ ') continue;; esac;
+      if [ -d \"$p\" ]; then echo \"d $p\"; elif [ -e \"$p\" ]; then echo \"f $p\"; fi; done', 'sh']
+      + hyperi_linux_wanted | hyperi.linux.service_paths + hyperi_linux_service_folders }}"
+  register: hyperi_linux_service_files
+  changed_when: false
+  check_mode: false
+
+- name: Look for services set to start programs themselves
+  ansible.builtin.command:
+    argv: "{{ ['timeout', '10', 'sh', '-c', 'line=$1; shift; grep -D skip -lsE -- \"$line\" $*', 'sh', item.value.quiet_if.line] + item.value.quiet_if.files }}"
+  loop: "{{ hyperi_linux_wanted | dict2items | selectattr('value.quiet_if', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: hyperi_linux_service_quiet
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Record what each service has here
+  ansible.builtin.set_fact:
+    hyperi_linux_services_here: >-
+      {{ hyperi_linux_services | hyperi.linux.services_here(hyperi_linux_asked, hyperi_linux_paths_here,
+         hyperi_linux_accounts, hyperi_linux_quiet, hyperi_leave_out) }}
+    hyperi_linux_service_folders_here: >-
+      {{ hyperi_linux_service_folders
+         | select('in', hyperi_linux_paths_here | dict2items | selectattr('value', 'equalto', 'd') | map(attribute='key') | list) | list }}
+  vars:
+    hyperi_linux_paths_here: "{{ dict(hyperi_linux_service_files.stdout_lines | map('regex_replace', '^. ', '')
+      | zip(hyperi_linux_service_files.stdout_lines | map('first'))) }}"
+    hyperi_linux_quiet: "{{ hyperi_linux_service_quiet.results | selectattr('stdout', 'defined') | selectattr('stdout') | map(attribute='item.key') | list }}"
+
+# The kernel follows no link in a rule's path, so resolve each watched file. A second run
+# on the host in one play has the first one's facts, hence template_vars.
+- name: Render the ruleset to find the paths in it
+  ansible.builtin.set_fact:
+    hyperi_linux_draft: >-
+      {{ lookup('ansible.builtin.template',
+                hyperi_linux_template_src if hyperi_linux_template_src is defined
+                else role_path ~ '/templates/hyperi-audit.rules.j2',
+                template_vars={'hyperi_linux_links': {}, 'hyperi_linux_shared': [], 'hyperi_linux_absent': []}) }}
+
+- name: Look up where each path in it leads
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', hyperi_linux_resolve, 'sh', hyperi_linux_odd_path] + hyperi_linux_draft | hyperi.linux.paths }}"
+  register: hyperi_linux_found
+  changed_when: false
+  check_mode: false
+
+- name: Record where each path leads
+  ansible.builtin.set_fact:
+    hyperi_linux_links: "{{ hyperi_linux_resolved.links }}"
+    hyperi_linux_absent: "{{ hyperi_linux_resolved.absent }}"
+    hyperi_linux_shared: "{{ hyperi_linux_resolved.shared }}"
+  vars:
+    hyperi_linux_resolved: "{{ hyperi_linux_draft | hyperi.linux.resolved(hyperi_linux_found.stdout_lines) }}"

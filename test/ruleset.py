@@ -5,6 +5,8 @@ one logged. So a rule can take another's key, and a never rule can mute it.
 """
 
 import functools
+import hashlib
+import json
 import re
 import sys
 from collections.abc import Collection, Mapping, Sequence
@@ -16,9 +18,9 @@ import jinja2
 import yaml
 from ansible.plugins.test.core import version_compare
 
-ROLE = Path(__file__).resolve().parent.parent / "roles/hyperi_audit"
-sys.path.insert(0, str(ROLE / "filter_plugins"))
-import hyperi_audit as filters  # noqa: E402 - the role's folder isn't a package
+ROLE = Path(__file__).resolve().parent.parent / "ansible/roles/hyperi_linux"
+sys.path.insert(0, str(ROLE.parents[1] / "plugins/filter"))
+import hyperi_linux as filters  # noqa: E402 - the role's folder isn't a package
 
 # Two rules that need different values in one of these never match the same call.
 _ONE_VALUE = (
@@ -61,9 +63,11 @@ def templates() -> jinja2.Environment:
         undefined=jinja2.StrictUndefined,
         autoescape=False,  # noqa: S701 - audit rules, never HTML
     )
-    environment.filters |= filters.FilterModule().filters() | {
-        "bool": lambda value: str(value).lower() in ("true", "yes", "1")
-    }
+    ours = filters.FilterModule().filters().items()
+    environment.filters |= {f"hyperi.linux.{name}": x for name, x in ours}
+    environment.filters["bool"] = lambda value: (
+        str(value).lower() in ("true", "yes", "1")
+    )
     environment.tests["version"] = version_compare
     return environment
 
@@ -82,17 +86,17 @@ def homes(*people: str) -> dict[str, list[str]]:
     """Return the variables of a host whose homes have every folder a rule needs."""
     known = variables()
     files = [
-        *(x["path"] for x in known["hyperi_audit_login_files"]),
-        *(x["path"] for x in known["hyperi_audit_developer_login_files"]),
-        *known["hyperi_audit_developer_autorun_files"],
-        *known["hyperi_audit_developer_extension_files"],
+        *(x["path"] for x in known["hyperi_linux_login_files"]),
+        *(x["path"] for x in known["hyperi_linux_developer_login_files"]),
+        *known["hyperi_linux_developer_autorun_files"],
+        *known["hyperi_linux_developer_extension_files"],
     ]
     units = {".config", ".config/systemd", ".config/systemd/user"}
     folders = {".", ".ssh", *units, *(str(Path(x).parent) for x in files)}
     return {
-        "hyperi_audit_user_homes": list(people),
-        "hyperi_audit_present_dirs": [
-            *known["hyperi_audit_watch_dirs"],
+        "hyperi_linux_user_homes": list(people),
+        "hyperi_linux_present_dirs": [
+            *known["hyperi_linux_watch_dirs"],
             *(str(Path(h, f)) for h in ("/root", *people) for f in sorted(folders)),
         ],
     }
@@ -100,7 +104,7 @@ def homes(*people: str) -> dict[str, list[str]]:
 
 def every_service(profiles: Sequence[str]) -> list[dict[str, object]]:
     """Fit the services to a host that has every one of them."""
-    services = variables()["hyperi_audit_services"]
+    services = variables()["hyperi_linux_services"]
     names = {x for service in services.values() for x in service.get("accounts", ())}
     accounts = {name: ["x", str(uid)] for uid, name in enumerate(sorted(names), 101)}
     paths = [path.replace("*", "1") for path in filters.service_paths(services)]
@@ -133,17 +137,17 @@ def render(
         The ruleset's text.
     """
     known = variables()
-    levels = [x for x in known["hyperi_audit_levels"] if x in profiles]
+    levels = [x for x in known["hyperi_linux_levels"] if x in profiles]
     chosen = {
         "ansible_managed": "",
-        "hyperi_audit_effective_level": levels[-1] if levels else "medium",
-        "hyperi_audit_effective_overlays": [
-            x for x in known["hyperi_audit_overlays"] if x in profiles
+        "hyperi_linux_effective_level": levels[-1] if levels else "medium",
+        "hyperi_linux_effective_overlays": [
+            x for x in known["hyperi_linux_overlays"] if x in profiles
         ],
-        "hyperi_audit_lsm": lsm,
-        "hyperi_audit_present_dirs": known["hyperi_audit_watch_dirs"],
-        "hyperi_audit_services_here": every_service(profiles),
-        "hyperi_audit_syscalls": syscalls or {},
+        "hyperi_linux_lsm": lsm,
+        "hyperi_linux_present_dirs": known["hyperi_linux_watch_dirs"],
+        "hyperi_linux_services_here": every_service(profiles),
+        "hyperi_linux_syscalls": syscalls or {},
     }
     template = templates().get_template("hyperi-audit.rules.j2")
     return template.render(known | chosen | dict(extra or {}))
@@ -226,12 +230,29 @@ def parse(text: str) -> list[Rule]:
     return [_rule(x) for x in text.splitlines() if x.startswith(("-a ", "-w "))]
 
 
-def walked(text: str) -> int:
-    """Return how many rules every system call is checked against.
+def _walked(text: str) -> list[Rule]:
+    """Return the rules every system call is checked against.
 
     The kernel files a rule on one path under that file, so other calls skip it.
     """
-    return sum(r.filter_list == "exit" and not r.get("path") for r in parse(text))
+    return [r for r in parse(text) if r.filter_list == "exit" and not r.get("path")]
+
+
+def walked(text: str) -> int:
+    """Return how many rules every system call is checked against."""
+    return len(_walked(text))
+
+
+def checksum(text: str) -> str:
+    """Return a checksum of the rules every system call is checked against.
+
+    Their order counts and their keys don't, as a longer key costs a call nothing.
+    """
+    rules = [
+        [r.never, sorted(r.calls), sorted(" ".join(x) for x in r.fields)]
+        for r in _walked(text)
+    ]
+    return hashlib.sha256(json.dumps(rules).encode()).hexdigest()[:12]
 
 
 def _under(path: str, folder: str) -> bool:
@@ -407,7 +428,7 @@ def clashes(
                 out.append(f"muted: {rule.line}\n    by: {other.line}")
             elif not other.never and not (
                 combined[at].keys <= other.keys
-                or _tied(rule, other, ties)
+                or _tied(combined[at], other, ties)
                 or within(other, rule)
                 or narrowness(other) > narrowness(rule)
             ):

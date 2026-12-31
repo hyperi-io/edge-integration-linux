@@ -1,0 +1,1009 @@
+# {{ ansible_managed }}
+# HyperI auditd ruleset. Level {{ hyperi_linux_effective_level }}, overlays: {{ hyperi_linux_effective_overlays | join(', ') or 'none' }}, ATT&CK labels {{ 'on' if hyperi_attack_labels | bool else 'off' }}.
+# Source: edge-integration-linux, ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2
+# License: Apache-2.0. Copyright (c) 2026 HYPERI PTY LIMITED.
+#
+# LINEAGE. Forked from Neo23x0 (Florian Roth) "Best Practice Auditd
+# Configuration" (Apache-2.0), then progressively merged with the public
+# baselines below. Method, and it matters when reading the changelog: each merge
+# took the DELTA the newer source had that we did not, and replaced our line
+# where the newer source did it better. Roughly every second merge was followed
+# by a performance review, because breadth accrues and CPU does not.
+#   Neo23x0 (Florian Roth) -> ACSC (ASD) OpenSCAP -> NIST -> DISA STIG
+#   -> alphagov/GDS -> US DoD -> SigmaHQ
+# With ATT&CK labels on, a key starts with the technique shared/rules/labels/linux.json gives it.
+# Keys are part of the output contract: rename one and every search on it goes blind.
+#
+# SIGMA ALIGNMENT. Where the events feed SigmaHQ rules, a Sigma auditd rule
+# whose event we never emit is a dead detection - it loads, looks like
+# coverage, and never matches. Rules marked "sigma:" below also make a Sigma
+# rule FIREABLE, and each earns its place on its own key without Sigma.
+# Detection logic taken from SigmaHQ (https://github.com/SigmaHQ/sigma),
+# Detection Rule License 1.1 (https://github.com/SigmaHQ/Detection-Rule-License).
+#
+# DO-NOT-MERGE from upstream linux-audit: 10-base-config.rules still ships
+# --backlog_wait_time 60000, the exact host-CPU bug v3.0 fixed, and
+# 20-dont-audit.rules ships its noise suppressors commented out. Treating that
+# file as "the newer source" would reintroduce the throttle.
+#
+# USE. Copy to /etc/audit/rules.d/hyperi-audit.rules and run `augenrules --load`.
+# Where audit.rules there has `-a task,never`, as some distros ship it, delete it first,
+# or no rule fires, and reboot after the load.
+# The final -e 2 locks the rules until reboot. low, medium and high each hold
+# the level below.
+# Levels, measured cost, rule order and history:
+# https://github.com/hyperi-io/edge-integration-linux/blob/main/docs/rulesets.md
+#
+# Assumes a 64-bit host (see the 32-bit ABI tripwire). Events are forwarded
+# off-box via rsyslog imfile reading /var/log/audit/audit.log, NOT audisp.
+#
+# Changelog (newest first). Entries below v3.0 were rebuilt from the merge order
+# when the pre-git tracking was retired. (low), (high) and (internet) lines are
+# from the per-profile files before v4.0.
+# v4.2  2026-12-31  Rules reviewed against the attacks and standards of 2025 and
+#                   2026, and benched on servers under load. Rules checked on every
+#                   syscall: low 60 -> 64, medium 102 -> 81, high 126 -> 106.
+#                   - A file watch costs nothing on a syscall that names no file,
+#                     not the 2 ns we thought, so those held back moved to low.
+#                   - One dir=/etc rule replaces about 30, and sees every folder.
+#                   - Per-file history and connections moved from medium to high.
+#                     They were most of its events and lost others behind them.
+#                   - medium has the commands people run through sudo and su.
+#                   - FIX: connects that don't block, packet sockets that aren't
+#                     SOCK_RAW and the call adjtimex really makes were never logged.
+#                   - FIX: sudo, su, passwd and pkexec log under their own keys, as
+#                     setuid_exec moved below them.
+#                   - FIX: a rule that names a program the host lacks didn't load on
+#                     kernel 5.14, and the cron mute never loaded on SELinux.
+#                   - The edge overlay went: overlays only ever add now. There are 17
+#                     for services, from vars/services.yml, then developer (every
+#                     command people run, and the logins and autorun files of their
+#                     tools), compliance (what the DISA STIGs and CIS name and no
+#                     level has) and connections.
+#                   - The host's clock logs as clock. time is a file's dates alone.
+#       (high)      The ten commands it left out are logged, and root logins'.
+# v4.0  2026-11-19  One layered template replaces the four profile files.
+#                   INTERNET became the edge overlay. Directory watches use
+#                   -F dir= -F perm= (a quarter of the -w dir/ cost). -S lists
+#                   fitted to each host's syscall table, so arm64 loads. Fixed
+#                   msgtype excludes that never loaded, the setuid-exec rule,
+#                   execveat bypass, docker.sock, shadow writes, setid_fail.
+# v3.3  2026-07-20  Baseline refresh from ACSC/NIST/DISA STIG: AppArmor MAC
+#                   tamper (Ubuntu was a whole-distro blind spot), nsswitch,
+#                   gpasswd/chage, fchmodat2 (own line - modern-kernel chmod),
+#                   open_by_handle_at (own line - Shocker container escape). The
+#                   hyperi_audit_use_case role variable was renamed
+#                   hyperi_audit_profile_override (it replaces the level).
+#       (high)      Also legacy pam.conf.
+# v3.2  2026-07-17  Sigma alignment + baseline refresh. Our events feed a
+#                   pipeline that auto-ingests SigmaHQ rules; dual-key the rules
+#                   Sigma matches by key so its upstream key names sit alongside
+#                   ours. Added dmesg clear/off, ASLR-disable, rsyslog-config,
+#                   setenforce, systemd-run, and the Neo23x0 2026-05 socket
+#                   delta (AF_ALG, raw socket, socket BPF). Fixed: user crontabs
+#                   were watched on the Debian path only.
+#       (high)      Fixed: priv_ctx_exec fired on EVERY daemon
+#                   execve (auid=unset is not != uid).
+# v3.1  2026-07-17  Escalated-execution rules moved ABOVE the excludes: the
+#                   excludes match auid>=1000 + path with no euid scoping, so
+#                   below them `sudo cat /tmp/x` went unlogged. See that block
+#                   for why euid scoping the excludes is the wrong fix
+#                   (auid=unset >= 1000).
+# v3.0  2026-07-16  Host-CPU fix + modernisation.
+#                   - KERNEL CPU FIX: --backlog_wait_time 0 (was 60000). A
+#                     non-zero wait makes the kernel BLOCK/throttle syscalls
+#                     when the backlog fills -> host live-lock / CPU stall.
+#                     0 drops on overflow instead (Auditbeat default; Grubb
+#                     recommendation). Kernel >=3.14; el6 skips it via -i.
+#                   - "-i" moved FIRST so directives/syscalls a given kernel
+#                     does not know (backlog_wait_time, loginuid-immutable,
+#                     filesystem filter, execveat, memfd_create, bpf, setns,
+#                     io_uring, finit_module ...) are skipped, not aborted, on
+#                     el6 (audit 2.4.x / kernel 2.6.32) .. current (audit 3.x).
+#                   - NEW TTPs: eBPF (bpf), namespace/container escape
+#                     (setns/unshare + container runtimes), io_uring,
+#                     setuid/setgid root exec, fileless (memfd_create).
+#                   - FIX: removed the dangling "-F" syntax error on the
+#                     shred/wipe/scrub/dd rules (converted to path watches).
+#                   - EFFICIENCY: dropped the per-binary execute-watch sprawl
+#                     (macOS/VBox/Parallels, full compressor list, generic
+#                     config-mgmt) that duplicated telemetry and bloated the
+#                     kernel filter; kept broad, attributable sensors instead.
+#       (low)       Trimmed to the low-volume high-signal subset.
+#       (internet)  Per-connection connect4/connect6/socket block dropped for
+#                   this edge use-case.
+# v2.9   2025-01-02  MITRE TIDs; non-root high-frequency execve excludes.
+#                    Customer-site perf review.
+# v2.7   2024-11-07  Tiered auditd (low/medium/high) migrated from PaaS.
+#       (internet)   Connection logging off.
+# v2.6   2023-11-08  MITRE merge; virtualisation.
+# v2.5   2023-06-14  US DoD merge.
+# v2.4   2023-03-21  alphagov/GDS (UK Government Digital Service) merge, via
+#                    Neo23x0. Recorded as "GCHQ" until 2026-07-17.
+# v2.3   2022-11-01  Updates, merges and fixes.
+# v2.2.1 2022-03-08  Customer-site perf review + merge.
+# v2.2   2022-01-10  HyperI infra merge.
+# v1.7   2021-09-03  DISA STIG merge.
+# v1.6   2021-06-23  NIST merge.
+# v1.5   2021-06-01  ACSC OpenSCAP merge.
+# v1.4   2021-01-11  Initial fork from Neo23x0.
+{% set lvl = {'low': 1, 'medium': 2, 'high': 3}[hyperi_linux_effective_level] %}
+{% set want = hyperi_linux_effective_overlays %}
+{% set every_command = lvl >= 3 or 'jump' in want or 'developer' in want %}
+{# apparmor, selinux, or both for a file that has to load anywhere. #}
+{% set lsm = hyperi_linux_lsm | default('') %}
+{% set people = hyperi_linux_user_homes | default([]) %}
+{# Debian, SUSE 15, SUSE 16 and the RHEL family. #}
+{% set ssh_folders = ['/usr/lib/openssh', '/usr/lib/ssh', '/usr/libexec/ssh', '/usr/libexec/openssh'] %}
+{% set sshd_sessions = (ssh_folders | join('/sshd-session ') ~ '/sshd-session').split() %}
+{% set logins = hyperi_linux_login_files + (hyperi_linux_developer_login_files if 'developer' in want or 'build' in want else []) %}
+{# A rule on a file needs its folder there. #}
+{% macro in_homes(files, rule, homes=['/root'] + people) %}
+{% for home in homes %}
+{% for file in files if (home ~ '/' ~ file).rsplit('/', 1)[0] in present %}
+{{ rule | replace('FILE', home ~ '/' ~ file) }}
+{% endfor %}
+{% endfor %}
+{% endmacro %}
+{% set present = hyperi_linux_present_dirs | default([]) %}
+{# A dir= rule where the directory exists, else a path watch for its creation. An optional (component) directory gets nothing when absent. Every path must be in vars/main.yml. #}
+{% macro wdir(path, perm, key, optional=false) -%}
+{% if path not in hyperi_linux_watch_dirs %}{{ hyperi_linux_watch_dirs_is_missing_this_path[path] }}{% endif -%}
+{% if path in hyperi_linux_present_dirs | default([]) -%}
+-a always,exit -F arch=b64 -F perm={{ perm }} -F dir={{ path }} -k {{ key }}
+{%- elif not optional -%}
+-w {{ path }}/ -p {{ perm }} -k {{ key }}
+{%- endif %}
+{%- endmacro %}
+{# An /etc folder by itself: a file made, renamed or deleted in it, at no cost to other syscalls. The dir=/etc rule sees the edits. #}
+{% macro folder(path, key) -%}
+{% if path not in hyperi_linux_watch_dirs %}{{ hyperi_linux_watch_dirs_is_missing_this_path[path] }}{% endif -%}
+{% if path in hyperi_linux_present_dirs | default([]) or path.count('/') == 2 -%}
+-a always,exit -F arch=b64 -F path={{ path }} -F perm=wa -k {{ key }}
+{%- endif %}
+{%- endmacro %}
+{# A connect to an IPv4 (2) or IPv6 (10) address. saddr_fam needs audit 3. Before it only the address's usual length tells: 16 or 28 bytes. #}
+{% macro connect(family, rest) -%}
+{% if hyperi_linux_saddr_fam | default(true) | bool -%}
+-a always,exit -F arch=b64 -S connect -F saddr_fam={{ family }} {{ rest }}
+{%- else -%}
+-a always,exit -F arch=b64 -S connect -F a2={{ 16 if family == 2 else 28 }} {{ rest }}
+{%- endif %}
+{%- endmacro %}
+{% filter hyperi.linux.label_keys(hyperi_attack_labels | bool) | hyperi.linux.fit_syscalls(hyperi_linux_syscalls | default({}), hyperi_linux_links | default({}), hyperi_linux_shared | default([]), hyperi_linux_absent | default([])) %}
+
+## --- Control ---------------------------------------------------------------
+-D
+## Ignore-errors FIRST: a line this kernel or auditctl does not know is
+## skipped, not fatal. It reacts to the real kernel, so do NOT replace it with
+## an auditd-version gate.
+-i
+## Kernel backlog buffer. With wait_time 0 a full backlog drops events, so high
+## gets more headroom. A full one takes 4.7 KB of kernel memory a record.
+-b {{ 65536 if lvl == 3 or 'compliance' in want else 8192 }}
+## HOST-CPU FIX: 0 drops on overflow instead of blocking the syscall until the
+## backlog drains. Kernel >=3.14; older ones skip it via -i.
+--backlog_wait_time 0
+## Anti-tamper on auid.
+--loginuid-immutable
+## Failure mode: 1 = printk (0 silent, 2 panic).
+-f 1
+
+## --- Execution from writable or unusual locations ---------------------------
+## MUST stay ABOVE the excludes: first match wins. The excludes of v2.9 matched
+## auid+path with no euid scoping, so below them `sudo cat /tmp/x` went
+## unlogged. Never euid-scope an exclude instead: auid=unset is >=1000.
+{% set services = hyperi_linux_services_here | default([]) %}
+{% set service_keys = services | hyperi.linux.account_keys(hyperi_linux_service_uids | default([])) %}
+{% if service_keys %}
+## Every command a service's account runs. A web server's account logs as webshell, even
+## where it is also a proxy, and any other service's as service_exec. Two keys in one rule
+## reach the receiver as hex.
+## sigma: syscall/lnx_auditd_web_rce.yml
+{% endif %}
+{% for uid, key in service_keys.items() %}
+-a always,exit -F arch=b64 -S execve -S execveat -F euid={{ uid }} -k {{ key }}
+{% endfor %}
+{% if 'web' in want %}
+## Code run from a web root: a dropped binary, not a script the server interprets.
+{% for d in ['/var/www', '/srv/www', '/srv/http', '/usr/share/nginx/html'] if d in present %}
+-a always,exit -F arch=b64 -S execve -S execveat -F dir={{ d }} -k webroot_exec
+{% endfor %}
+{% endif %}
+{# One reader fits in the rule. More need a mute each, as a rule holds one exe. With no
+   program of its own here, a person's read is logged. #}
+{% macro secret(item) -%}
+{% set place = '-F arch=b64 -F perm=r -F ' ~ ('dir' if item.folder else 'path') ~ '=' ~ item.path %}
+{% set readers = item.readers + hyperi_linux_secret_readers %}
+{% if readers | length > 1 %}
+{% for exe in readers %}
+-a never,exit {{ place }} -F success=1 -F exe={{ exe }} -k secret_own
+{% endfor %}
+{% endif %}
+-a always,exit {{ place }}{{ '' if item.readers else ' -F auid!=unset' }}{{ ' -F exe!=' ~ readers[0] if readers | length == 1 }} -k service_secret
+{%- endmacro %}
+{% for service in services %}
+## --- Service: {{ service.name }}
+{% for path in service.config_folders %}
+-a always,exit -F arch=b64 -F path={{ path }} -F perm=wa -k service_config
+{% endfor %}
+{% for path in service.config %}
+-w {{ path }} -p wa -k service_config
+{% endfor %}
+{% for path in service.program_folders %}
+-a always,exit -F arch=b64 -F path={{ path }} -F perm=wa -k service_binary
+{% endfor %}
+{% for path in service.programs %}
+-w {{ path }} -p wa -k service_binary
+{% endfor %}
+{% for path in service.tools %}
+-a always,exit -F arch=b64 -F path={{ path }} -F perm=x -F auid!=unset -k service_tool
+{% endfor %}
+{% for item in service.secrets %}
+{{ secret(item) }}
+{% endfor %}
+{% endfor %}
+{% for path in hyperi_linux_service_folders_here | default([]) %}
+-a always,exit -F arch=b64 -F perm=wa -F dir={{ path }} -k service_config
+{% endfor %}
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/tmp -k root_tmp
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/var/tmp -k root_vartmp
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/dev/shm -k root_devshm
+-a always,exit -F arch=b64 -S execve -S execveat -F dir=/dev/shm -k devshm_exec
+## A setuid or setgid bit set (mode & 06000), here so the /dev/shm exclude cannot hide it.
+-a always,exit -F arch=b64 -S chmod -S fchmod -F a1&0xC00 -k setuid_set
+-a always,exit -F arch=b64 -S fchmodat -S fchmodat2 -F a2&0xC00 -k setuid_set
+## A connect to a container runtime's socket: root on the host.
+-a always,exit -F arch=b64 -S connect -F path=/run/docker.sock -k docker_sock
+{% for sock in ['containerd/containerd', 'crio/crio', 'podman/podman', 'k3s/containerd/containerd'] %}
+-a always,exit -F arch=b64 -S connect -F path=/run/{{ sock }}.sock -k runtime_sock
+{% endfor %}
+{% if lvl >= 3 %}
+-a always,exit -F arch=b64 -S execve -S execveat -F dir=/tmp -k tmp_exec
+-a always,exit -F arch=b64 -S execve -S execveat -F dir=/var/tmp -k tmp_exec
+{% endif %}
+
+## --- Noise excludes ---------------------------------------------------------
+## As early as possible, but BELOW the execution rules. One msgtype per line,
+## and no key on the exclude list: auditctl rejects the line.
+## A mute (never) is left out when an overlay on this host wants the event.
+{% if lvl == 1 and not want and not services %}
+## Saves disk at low. An overlay or a service keeps the folder each command ran in.
+-a always,exclude -F msgtype=CWD
+{% endif %}
+-a always,exclude -F msgtype=EOE
+-a always,exclude -F msgtype=CRYPTO_KEY_USER
+## AVC denials stay logged (they flag exploit attempts). For a noisy SELinux host:
+# -a always,exclude -F msgtype=AVC
+## Daemon self-noise. auditctl rejects a key on this one too.
+-a never,user -F subj_type=crond_t
+{% if lvl >= 3 and 'compliance' not in want %}
+## Shared memory and LVM lock churn, for the file-change syscalls only, so
+## execution from /dev/shm stays visible.
+-a never,exit -F arch=b64 -S rmdir -S unlink -S unlinkat -S rename -S renameat -S renameat2 -S chmod -S fchmodat -S chown -S fchownat -S lchown -S fchmodat2 -F dir=/dev/shm -k sharedmem_ignore
+-a never,exit -F arch=b64 -S rmdir -S unlink -S unlinkat -S rename -S renameat -S renameat2 -F dir=/var/lock/lvm -k exclude_locklvm
+{% endif %}
+## Kernel tracing pseudo-filesystems (filesystem filter: newer kernels; el7 skips)
+-a never,filesystem -F fstype=tracefs -k exclude_tracefs
+-a never,filesystem -F fstype=debugfs -k exclude_debugfs
+{% if 'compliance' not in want %}
+## What a runtime mounts when a person starts a container. Their command is logged.
+{% for exe in ['/usr/bin/crun', '/usr/bin/podman', '/usr/lib/systemd/systemd'] %}
+-a never,exit -F arch=b64 -S mount -S umount2 -S fsopen -S fsconfig -S fsmount -S move_mount -S open_tree -S fspick -S mount_setattr -F exe={{ exe }} -k runtime_ignore
+{% endfor %}
+{% endif %}
+## A tool reading its own login file, but not root reading another person's. It can print
+## the login too, so only a tool whose every run is logged is here. No rule logs every
+## run on a build runner, whose jobs have no login id.
+{% for file in logins if file.own is defined %}
+{% for exe in file.own if 'build' not in want and (every_command or exe in ['/usr/bin/docker', '/usr/bin/podman', '/usr/bin/ssh']) %}
+{% set own = '-a never,exit -F path=FILE -F perm=r -F success=1 -F exe=' ~ exe %}
+{{ in_homes([file.path], own ~ ' -k cred_own', ['/root']) -}}
+{{ in_homes([file.path], own ~ ' -F uid!=0 -k cred_own', people) -}}
+{% endfor %}
+{% endfor %}
+
+## --- Audit system self-protection ------------------------------------------
+{{ wdir('/var/log/audit', 'wra', 'auditlog') }}
+{{ wdir('/etc/audit', 'wa', 'auditconfig') }}
+{{ folder('/etc/audisp', 'audispconfig') }}
+{{ folder('/etc/audisp/plugins.d', 'audispconfig') }}
+-w /sbin/auditctl  -p x -k audittools
+-w /sbin/auditd    -p x -k audittools
+-w /usr/sbin/auditd -p x -k audittools
+-w /usr/sbin/augenrules -p x -k audittools
+-w /etc/libaudit.conf -p wa -k auditconfig
+{% if lvl >= 2 %}
+-a always,exit -F path=/usr/sbin/ausearch    -F perm=x -k auditlog
+-a always,exit -F path=/usr/sbin/aureport    -F perm=x -k auditlog
+-a always,exit -F path=/usr/sbin/aulast      -F perm=x -k auditlog
+-a always,exit -F path=/usr/sbin/aulastlogin -F perm=x -k auditlog
+-a always,exit -F path=/usr/sbin/auvirt      -F perm=x -k auditlog
+{% endif %}
+
+## --- 32-bit ABI tripwire ----------------------------------------------------
+## Every other rule is b64. These catch a 32-bit process doing what those
+## rules watch, without logging every syscall a legitimate 32-bit app makes.
+## open and socketcall went in v4.2: they logged every file and socket a 32-bit
+## program opens. The wide rule on /etc has a b32 twin for the writes that matter.
+-a always,exit -F arch=b32 -S execve -S connect -S ptrace -S init_module -S finit_module -S setuid32 -S personality -S mount -S umount2 -S unshare -S setns -S bpf -S memfd_create -S io_uring_setup -S open_by_handle_at -F key=32bit-abi
+
+## --- Kernel-level techniques (rare syscalls, cheap) -------------------------
+## BPF_PROG_LOAD alone. An agent such as Cilium reads its maps without a pause.
+-a always,exit -F arch=b64 -S bpf -F a0=5 -k ebpf
+-a always,exit -F arch=b64 -S memfd_create -S memfd_secret -k memfd
+-a always,exit -F arch=b64 -S kexec_load -S kexec_file_load -k kexec
+## Shocker container escape: it opens a file by handle, so no path rule sees it.
+## Not auid-scoped: it runs from a container, auid unset.
+-a always,exit -F arch=b64 -S open_by_handle_at -k shocker
+-a always,exit -F arch=b64 -S process_vm_writev -k process_vm_write
+## A file handle taken from another process (CVE-2026-46333).
+-a always,exit -F arch=b64 -S pidfd_getfd -k process_vm_read
+## Reading another process, by people. strace does it thousands of times a second,
+## and running strace is logged.
+-a always,exit -F arch=b64 -S process_vm_readv -F auid!=unset -F exe!=/usr/bin/strace -k process_vm_read
+## RingReaper does its file and network calls inside a ring, where no rule sees them.
+-a always,exit -F arch=b64 -S io_uring_setup -k io_uring
+## Kernel TLS set on a socket, the start of Dirty Wrap (CVE-2026-145930). The nginx
+## service uses it, and a person can run nginx with a module of their own.
+-a never,exit -F arch=b64 -S setsockopt -F a1=6 -F a2=31 -F auid=unset -F exe=/usr/sbin/nginx -k ktls_ignore
+-a always,exit -F arch=b64 -S setsockopt -F a1=6 -F a2=31 -k ktls
+{% if lvl >= 3 %}
+-a always,exit -F arch=b64 -S userfaultfd -F auid!=unset -k userfaultfd
+{% endif %}
+
+## --- Namespaces and containers ----------------------------------------------
+## A user namespace (CLONE_NEWUSER), the first step of many kernel attacks. clone3
+## has its flags in memory, where a rule can't read them.
+-a always,exit -F arch=b64 -S unshare -F a0&0x10000000 -k namespace
+-a always,exit -F arch=b64 -S clone -F a0&0x10000000 -k namespace
+## A disk device (0x6000) by anyone, before runc is skipped: in a container it is the
+## host's disk. A container start makes nine ordinary character devices.
+-a always,exit -F arch=b64 -S mknodat -F a2&=0x6000 -k specialfiles
+-a always,exit -F arch=b64 -S mknod -F a1&=0x6000 -k specialfiles
+{% if lsm in ['apparmor', 'both'] %}
+{% if lvl >= 2 %}
+## A person's own runtime entering a namespace, before the skips below it.
+{% for role in ['runc', 'crun'] %}
+-a always,exit -F arch=b64 -S setns -S pivot_root -F auid!=unset -F subj_role={{ role }} -k namespace
+{% endfor %}
+{% endif %}
+## A process inside a container that mounts, enters a namespace or makes a device.
+## A container has a label of its own and the host's is unconfined. runc and crun
+## have labels too, so they are skipped, one field a rule: two subj_role fields in
+## one failed to load at boot. The kernel rejects a label AppArmor hasn't loaded,
+## hence the unit's After=.
+{% for role in ['runc', 'crun'] %}
+-a never,exit -F arch=b64 -S mount -S umount2 -S fsopen -S fsconfig -S fsmount -S move_mount -S open_tree -S fspick -S mount_setattr -S setns -S unshare -S pivot_root -S mknod -S mknodat -F subj_role={{ role }} -k runtime_skip
+{% endfor %}
+-a always,exit -F arch=b64 -S mount -S umount2 -S fsopen -S fsconfig -S fsmount -S move_mount -S open_tree -S fspick -S mount_setattr -S setns -S unshare -S pivot_root -S mknod -S mknodat -F subj_role!=unconfined -k container_escape
+{% endif %}
+{% if lsm in ['selinux', 'both'] %}
+-a always,exit -F arch=b64 -S mount -S umount2 -S fsopen -S fsconfig -S fsmount -S move_mount -S open_tree -S fspick -S mount_setattr -S setns -S unshare -S pivot_root -S mknod -S mknodat -F subj_type=container_t -k container_escape
+{% endif %}
+{% if lvl >= 2 %}
+-a always,exit -F arch=b64 -S setns -S pivot_root -F auid!=unset -k namespace
+{% endif %}
+
+## --- Kernel modules, sysctl ------------------------------------------------
+-a always,exit -F perm=x -F auid!=unset -F path=/sbin/insmod -k mod
+-a always,exit -F perm=x -F auid!=unset -F path=/sbin/modprobe -k mod
+-a always,exit -F perm=x -F auid!=unset -F path=/sbin/rmmod -k mod
+-a always,exit -F arch=b64 -S finit_module -S init_module -S delete_module -k mod
+-w /etc/modprobe.conf -p wa -k mod
+-w /etc/modules -p wa -k mod
+{{ folder('/etc/modprobe.d', 'mod') }}
+{{ folder('/etc/modules-load.d', 'mod') }}
+## PAM modules: a dropped or patched module is a credential backdoor (Plague, 2025).
+{% for pam in ['/usr/lib64/security', '/usr/lib/security', '/usr/lib/x86_64-linux-gnu/security', '/usr/lib/aarch64-linux-gnu/security'] if pam in hyperi_linux_present_dirs | default([]) %}
+{{ wdir(pam, 'wa', 'pam_module') }}
+{% endfor %}
+-w /etc/sysctl.conf -p wa -k sysctl_config
+{{ folder('/etc/sysctl.d', 'sysctl_config') }}
+## The live settings, such as core_pattern, the program the kernel runs on a crash. A
+## container has a /proc of its own, so a write through that isn't seen here.
+-a always,exit -F arch=b64 -F perm=wa -F dir=/proc/sys/kernel -k sysctl_config
+{% if lvl >= 2 %}
+-w /usr/sbin/sysctl -p x -k sysctl_exec
+{% endif %}
+
+## --- Time ------------------------------------------------------------------
+-a always,exit -F arch=b64 -S settimeofday -S clock_settime -k clock
+-w /etc/localtime -p wa -k clock
+## By people, as time daemons make the call every few seconds. The C library's
+## adjtimex calls clock_adjtime, so a rule on adjtimex alone never matched.
+-a always,exit -F arch=b64 -S clock_adjtime -S adjtimex -F auid!=unset -k clock
+{% if lvl >= 3 %}
+## Timestomping from a session. Daemons (auid unset) touch files constantly.
+-a always,exit -F arch=b64 -S utimes -S utimensat -F auid!=unset -k time
+{% endif %}
+
+## --- Scheduled tasks, init and systemd persistence --------------------------
+{% for name in ['cron.d', 'cron.daily', 'cron.hourly', 'cron.weekly', 'cron.monthly'] %}
+{{ folder('/etc/' ~ name, 'cron') }}
+{% endfor %}
+-w /etc/crontab       -p wa -k cron
+-w /etc/anacrontab    -p wa -k cron
+-w /etc/cron.allow    -p wa -k cron
+-w /etc/cron.deny     -p wa -k cron
+-w /etc/at.allow      -p wa -k at
+-w /etc/at.deny       -p wa -k at
+## User crontabs: Debian keeps them in /var/spool/cron/crontabs/, EL in
+## /var/spool/cron/. One rule on /var/spool/cron covers both.
+{{ wdir('/var/spool/cron', 'wa', 'cron') }}
+-w /etc/inittab -p wa -k init
+{{ folder('/etc/init.d', 'init') }}
+{{ folder('/etc/init', 'init') }}
+-w /etc/rc.local -p wa -k rclocal
+{{ folder('/etc/update-motd.d', 'motd') }}
+{{ folder('/etc/udev/rules.d', 'udev') }}
+{{ folder('/etc/xdg/autostart', 'autostart') }}
+## By people. Monitoring runs systemctl on every check, and the unit files are
+## watched whoever changes them.
+-a always,exit -F arch=b64 -F path=/bin/systemctl -F perm=x -F auid!=unset -k systemd
+-w /usr/bin/loginctl -p x -k systemd
+{{ wdir('/etc/systemd', 'wa', 'systemd') }}
+{% if lvl == 1 %}
+{{ wdir('/usr/lib/systemd/system', 'wa', 'systemd') }}
+{{ wdir('/usr/local/lib/systemd/system-generators', 'wa', 'systemd') }}
+{% else %}
+{{ wdir('/usr/lib/systemd', 'wa', 'systemd') }}
+{{ wdir('/usr/local/lib/systemd', 'wa', 'systemd') }}
+{{ wdir('/run/systemd/system', 'wa', 'systemd') }}
+{% endif %}
+## Units that start with no login (npm worms, 2026). For people it is a rule on each
+## folder as it exists now, as a dir= rule for each home would cost every syscall.
+{{ wdir('/var/lib/systemd/linger', 'wa', 'systemd') }}
+{{ wdir('/root/.config/systemd', 'wa', 'systemd') }}
+{% set units = ['.config', '.config/systemd/user', '.config/systemd/user/default.target.wants'] %}
+{{ in_homes(units, '-a always,exit -F arch=b64 -F path=FILE -F perm=wa -k systemd', people) -}}
+{{ in_homes(['.config'], '-a always,exit -F arch=b64 -F path=FILE -F perm=wa -k systemd', ['/root']) -}}
+{{ in_homes(['.config/autostart'], '-a always,exit -F arch=b64 -F path=FILE -F perm=wa -k autostart') -}}
+{% if lvl >= 2 %}
+## Kernel, initramfs and bootloader. Only package updates write here.
+{{ wdir('/boot', 'wa', 'boot') }}
+-a always,exit -F arch=b64 -F path=/usr/bin/crontab -F perm=x -F auid!=unset -F auid>=1000 -k cron
+-a always,exit -F arch=b64 -F path=/usr/bin/at      -F perm=x -F auid!=unset -F auid>=1000 -k at
+{{ wdir('/var/spool/at', 'wa', 'at', optional=true) }}
+-w /sbin/init   -p wa -k init
+{{ wdir('/usr/lib/udev/rules.d', 'wa', 'udev') }}
+{{ wdir('/run/udev/rules.d', 'wa', 'udev') }}
+{% endif %}
+
+## --- Accounts, sudo, credentials -------------------------------------------
+-w /etc/sudoers   -p wa -k sudoers
+{{ wdir('/etc/sudoers.d', 'wa', 'sudoers') }}
+-w /usr/bin/passwd -p x -k passwd
+-w /usr/sbin/useradd  -p x -k account_tools
+-w /usr/sbin/userdel  -p x -k account_tools
+-w /usr/sbin/usermod  -p x -k account_tools
+-w /etc/group   -p wa -k localgroup
+-w /etc/passwd  -p wa -k localuser
+-w /etc/gshadow -k shadow
+## Authentication reads shadow on every login, sudo and cron job. Those readers
+## are dropped first, which leaves any other process reading it. Writes go above
+## them, as a file opened to read and write would take the read rule's key.
+-w /etc/shadow  -p wa -k shadow_write
+## OpenSSH 9.8 split sshd into the two below it, and sshd reads shadow no more.
+{# The links name every path in the draft, there or not. #}
+{% set split_sshd = sshd_sessions | reject('in', hyperi_linux_absent | default([])) | list %}
+{% if not hyperi_linux_links | default({}) or not split_sshd %}
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/sshd -k shadow_ignore
+{% endif %}
+{% for session in sshd_sessions %}
+-a never,exit -F path=/etc/shadow -F perm=r -F exe={{ session }} -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe={{ session | replace('-session', '-auth') }} -k shadow_ignore
+{% endfor %}
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/cron -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/crond -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/sbin/unix_chkpwd -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/sudo -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/su -k shadow_ignore
+-a never,exit -F path=/etc/shadow -F perm=r -F exe=/usr/bin/login -k shadow_ignore
+-w /etc/shadow  -p r -k shadow
+## nsswitch.conf picks the passwd/shadow backend: repointing it bypasses auth.
+-w /etc/nsswitch.conf -p wa -k nsswitch
+-w /etc/environment -p wa -k environment
+-w /bin/su -p x -k su
+-w /usr/bin/sudo -p x -k sudo
+-w /usr/bin/pkexec -p x -k CVE_2021_4034
+{{ wdir('/etc/pam.d', 'wa', 'pam') }}
+## Legacy single-file PAM config, still used by older and minimal systems.
+-w /etc/pam.conf -p wa -k pam
+-w /etc/security/limits.conf -p wa -k pam
+{{ folder('/etc/security/limits.d', 'pam') }}
+-w /etc/security/pam_env.conf -p wa -k pam
+-w /usr/sbin/setcap -p x -k setcap
+## polkit rules grant root actions without sudo.
+{{ folder('/etc/polkit-1', 'polkit') }}
+{{ folder('/etc/polkit-1/rules.d', 'polkit') }}
+## Domain authentication: repointing Kerberos or SSSD bypasses the directory.
+-w /etc/krb5.conf -p wa -k authconfig
+{{ folder('/etc/krb5.conf.d', 'authconfig') }}
+{{ folder('/etc/sssd', 'authconfig') }}
+{{ folder('/etc/sssd/conf.d', 'authconfig') }}
+{% if lvl >= 2 %}
+-w /usr/sbin/groupadd -p x -k account_tools
+-w /usr/sbin/groupmod -p x -k account_tools
+-w /usr/sbin/addgroup -p x -k account_tools
+-w /usr/sbin/adduser  -p x -k account_tools
+## gpasswd and chage: account changes the useradd and group* watches miss.
+-a always,exit -F arch=b64 -F path=/usr/bin/gpasswd -F perm=x -F auid!=unset -F auid>=1000 -k account_tools
+-a always,exit -F arch=b64 -F path=/usr/bin/chage   -F perm=x -F auid!=unset -F auid>=1000 -k chage
+-w /etc/security/opasswd -k opasswd
+-w /usr/bin/ldapsearch -p x -k ldap
+-w /usr/bin/dbus-send -p x -k CVE_2021_3560
+-w /usr/bin/gdbus -p x -k CVE_2021_3560
+{% endif %}
+## A person's cloud, cluster and registry logins being read (Shai-Hulud, 2025 and
+## 2026). The file being there is normal, and so are most of these reads. A build
+## runner is a service, so its jobs have no login id.
+{{ in_homes(logins | map(attribute='path') | list, '-a always,exit -F arch=b64 -F path=FILE -F perm=r' ~ ('' if 'build' in want else ' -F auid!=unset') ~ ' -k cred_read') -}}
+{% if 'developer' in want or 'build' in want %}
+## Changes to files that make an editor or an AI agent run something.
+{{ in_homes(hyperi_linux_developer_autorun_files, '-a always,exit -F arch=b64 -F path=FILE -F perm=wa -k autorun') -}}
+{% endif %}
+{% if 'developer' in want %}
+## Changes to an editor's list of extensions.
+{{ in_homes(hyperi_linux_developer_extension_files, '-a always,exit -F arch=b64 -F path=FILE -F perm=wa -k extension') -}}
+{% endif %}
+
+## --- Code injection and shell persistence ----------------------------------
+## Writing into another process (POKETEXT, POKEDATA, POKEUSER) or attaching to one
+## (ATTACH, SEIZE). Every other request is a debugger at work, thousands a second.
+-a always,exit -F arch=b64 -S ptrace -F a0>=4 -F a0<=6 -k ptrace
+-a always,exit -F arch=b64 -S ptrace -F a0=16 -k ptrace
+-a always,exit -F arch=b64 -S ptrace -F a0=0x4206 -k ptrace
+-w /usr/bin/strace -p x -k ptrace
+-w /usr/bin/gdb    -p x -k ptrace
+-w /etc/ld.so.preload -p wa -k ldpreload
+{{ folder('/etc/profile.d', 'shellprofile') }}
+-w /etc/profile    -p wa -k shellprofile
+-w /root/.bashrc       -p wa -k rootbash
+-w /etc/ssh/sshd_config   -p wa -k sshd
+{{ wdir('/etc/ssh/sshd_config.d', 'wa', 'sshd') }}
+{{ wdir('/root/.ssh', 'wa', 'root_ssh') }}
+## The programs behind every login (Velvet Ant, 2026).
+{% for exe in ['/usr/sbin/sshd', '/usr/bin/ssh', '/usr/bin/scp', '/usr/bin/ssh-keygen'] %}
+-w {{ exe }} -p wa -k ssh_binary
+{% endfor %}
+{% for session in sshd_sessions %}
+-w {{ session }} -p wa -k ssh_binary
+-w {{ session | replace('-session', '-auth') }} -p wa -k ssh_binary
+{% endfor %}
+-w /etc/ld.so.conf   -p wa -k ldpath
+{{ folder('/etc/ld.so.conf.d', 'ldpath') }}
+-w /etc/shells     -p wa -k shellprofile
+-w /etc/bashrc     -p wa -k shellprofile
+-w /etc/bash.bashrc -p wa -k shellprofile
+-w /etc/csh.cshrc  -p wa -k shellprofile
+-w /etc/csh.login  -p wa -k shellprofile
+{% if lvl >= 2 %}
+-w /root/.bash_profile -p wa -k rootbash
+-w /root/.profile      -p wa -k rootbash
+{% endif %}
+## Each login account's authorized_keys, added by the role per host.
+{% for home in people if home in present %}
+{% if home ~ '/.ssh' in present %}
+-w {{ home }}/.ssh/authorized_keys -p wa -k ssh_keys
+{% else %}
+-w {{ home }}/.ssh -p wa -k ssh_keys
+{% endif %}
+{% if lvl >= 3 or 'developer' in want %}
+{% for rc in ['.bashrc', '.bash_profile', '.profile', '.zshrc', '.zshenv'] %}
+-w {{ home }}/{{ rc }} -p wa -k shellprofile
+{% endfor %}
+{% endif %}
+{% endfor %}
+
+## --- Rare, high-signal socket use ------------------------------------------
+## Rare, so in low. AF_ALG (a0=38) is the kernel crypto API: ransomware
+## encrypting there leaves no library trace. Not auid-scoped, as ransomware
+## usually runs from a compromised service. A refused one counts too (Copy Fail,
+## CVE-2026-31431).
+-a always,exit -F arch=b64 -S socket -F a0=38 -k af_alg
+## Packet and raw sockets: sniffers and covert channels. BPFDoor opens its packet
+## socket (17) as SOCK_DGRAM. SOCK_RAW is 3 in the type's low bits, below its flags.
+## Netlink (16) opens raw ones all day.
+-a always,exit -F arch=b64 -S socket -F a0=17 -k raw_socket
+-a always,exit -F arch=b64 -S socket -F a1&=3 -F a0!=16 -k raw_socket
+## SO_ATTACH_FILTER (a1=SOL_SOCKET=1, a2=26): a BPF filter on a socket, packet capture.
+-a always,exit -F arch=b64 -S setsockopt -F a1=1 -F a2=26 -k socket_bpf
+
+## --- Mounts, devices, host identity, network config ------------------------
+## Any device a person makes, not only a disk.
+-a always,exit -F arch=b64 -S mknod -S mknodat -F auid!=unset -k specialfiles
+-a always,exit -F arch=b64 -S mount -S umount2 -S fsopen -S fsconfig -S fsmount -S move_mount -S open_tree -S fspick -S mount_setattr -F auid!=unset -k mount
+-w /usr/bin/udisksctl -p x -k mount
+-w /etc/fstab -p wa -k mount
+-w /etc/exports -p wa -k recon_shares
+-a always,exit -F arch=b64 -S sethostname -S setdomainname -k hostname
+-w /etc/hosts -p wa -k hosts
+-w /etc/hostname  -p wa -k hostname
+-w /etc/issue     -p wa -k issue
+-w /etc/issue.net -p wa -k issue
+-w /etc/nftables.conf -p wa -k firewall
+{{ folder('/etc/iptables', 'firewall') }}
+{% for exe in ['/usr/sbin/iptables', '/usr/sbin/nft'] %}
+-a always,exit -F arch=b64 -F path={{ exe }} -F perm=x -F auid!=unset -k firewall
+{% endfor %}
+-w /etc/sysconfig/network -p wa -k network
+{{ folder('/etc/sysconfig/network-scripts', 'network') }}
+{{ folder('/etc/network', 'network') }}
+{{ folder('/etc/network/if-up.d', 'network') }}
+{{ folder('/etc/NetworkManager', 'networkmanager') }}
+{{ folder('/etc/NetworkManager/dispatcher.d', 'networkmanager') }}
+-w /etc/aliases  -p wa -k mail
+{{ folder('/etc/postfix', 'mail') }}
+{{ folder('/etc/exim4', 'mail') }}
+{% if lvl >= 2 %}
+## chroot from a session: sudo --chroot (CVE-2025-32463) and jail escapes.
+-a always,exit -F arch=b64 -S chroot -F auid!=unset -F auid>=1000 -k chroot
+-w /usr/bin/firewall-cmd -p x -k firewall
+-w /usr/sbin/ufw -p x -k firewall
+{% endif %}
+
+## --- Configuration management -----------------------------------------------
+{{ folder('/etc/chef', 'chef') }}
+{{ folder('/etc/salt', 'salt') }}
+{{ folder('/etc/puppet/ssl', 'puppet') }}
+
+## --- Defence evasion and anti-forensics ------------------------------------
+## Documented bypasses of the Neo23x0 config (CheraghiMilad/bypass-Neo23x0-auditd-config).
+## syslog(2) 4 and 5 clear the kernel ring buffer, 6 mutes it.
+## sigma: lnx_auditd_clean_disable_dmesg_via_syslog.yml
+-a always,exit -F arch=b64 -S syslog -F a0>=4 -F a0<=5 -k dmesg_clear
+-a always,exit -F arch=b64 -S syslog -F a0=6 -k dmesg_off
+## personality(ADDR_NO_RANDOMIZE) - disabling ASLR to make an exploit reliable.
+## sigma: lnx_auditd_disable_aslr_protection.yml
+-a always,exit -F arch=b64 -S personality -F a0=0x40000 -k aslr_off
+## Our own transport's config - we forward via rsyslog, so tampering here
+## blinds the pipeline. sigma: lnx_auditd_logging_config_change.yml
+-w /etc/rsyslog.conf -p wa -k logging
+{{ folder('/etc/rsyslog.d', 'logging') }}
+{{ folder('/etc/syslog-ng', 'logging') }}
+-w /etc/syslog.conf -p wa -k logging
+{% if hyperi_linux_tls_check_on | default(false) | bool %}
+## The TLS check: its program and profile, then its state and records, which its
+## own account writes every hour with no login behind it.
+{% for path in ['/usr/lib/hyperi-tls', '/etc/hyperi-tls'] %}
+-a always,exit -F arch=b64 -F perm=wa -F dir={{ path }} -k logging
+{% endfor %}
+{% for path in ['/var/lib/hyperi-tls', '/var/log/hyperi-tls'] %}
+-a always,exit -F arch=b64 -F perm=wa -F dir={{ path }} -F uid!={{ hyperi_linux_tls_check_account.uid | default(0) }} -k logging
+-a always,exit -F arch=b64 -F perm=wa -F dir={{ path }} -F uid={{ hyperi_linux_tls_check_account.uid | default(0) }} -F auid!=unset -k logging
+{% endfor %}
+{% endif %}
+## setenforce 0 writes /sys/fs/selinux/enforce, which no /etc watch sees.
+-a always,exit -F arch=b64 -F path=/usr/sbin/setenforce -F perm=x -k selinux
+{% if lvl >= 2 %}
+## Relabelling and policy booleans from a session (STIG).
+{% for tool in ['/usr/bin/chcon', '/usr/sbin/setfiles', '/usr/sbin/semanage', '/usr/sbin/setsebool'] %}
+-a always,exit -F arch=b64 -F path={{ tool }} -F perm=x -F auid!=unset -F auid>=1000 -k selinux
+{% endfor %}
+{% endif %}
+## systemd-run reparents a payload to PID 1, away from the caller's auid.
+-a always,exit -F arch=b64 -F path=/usr/bin/systemd-run -F perm=x -F auid!=unset -k systemd_run
+{{ folder('/etc/selinux', 'selinux') }}
+## AppArmor is the Ubuntu/Debian MAC, which the SELinux watches miss.
+{{ folder('/etc/apparmor', 'apparmor') }}
+{{ folder('/etc/apparmor.d', 'apparmor') }}
+{{ folder('/etc/apparmor.d/disable', 'apparmor') }}
+-a always,exit -F arch=b64 -F path=/sbin/apparmor_parser -F perm=x -k apparmor
+-w /usr/bin/shred -p x -k shred
+-w /usr/bin/wipe  -p x -k wipe
+-w /usr/bin/chattr -p x -k chattr
+## The system logs, changed by anything but the daemon that writes them.
+{% for log in ['auth.log', 'secure', 'syslog', 'messages'] %}
+{% if 'compliance' not in want %}
+-a never,exit -F path=/var/log/{{ log }} -F perm=wa -F auid=unset -F exe=/usr/sbin/rsyslogd -k login_ignore
+{% endif %}
+-w /var/log/{{ log }} -p wa -k login
+{% endfor %}
+{% if lvl >= 2 %}
+-w /usr/bin/scrub -p x -k scrub
+-w /usr/bin/dd    -p x -k dd
+{% endif %}
+
+## --- Network connections ---------------------------------------------------
+{% if lvl >= 2 %}
+## bash opening a connection by itself: /dev/tcp, the shortest reverse shell. A script
+## that waits for a port does it too.
+{{ connect(2, '-F exe=/usr/bin/bash -k shell_connect') }}
+{{ connect(10, '-F exe=/usr/bin/bash -k shell_connect') }}
+{% endif %}
+{% if 'connections' in want %}
+## Every connect, by services too, for a host with no flow logs.
+{{ connect(2, '-k connect4 -k network_connect_4') }}
+{{ connect(10, '-k connect6') }}
+{% elif lvl >= 3 %}
+## Every connect by a person: the largest event source on a busy host, so medium
+## dropped it in v4.2. No success=1, as a connect that doesn't block returns
+## EINPROGRESS, and curl, nginx and most servers use those.
+## Dual-keyed: SigmaHQ's network_service_scanning matches network_connect_4,
+## once the receiver has decoded two keys' hex. Keep both.
+{{ connect(2, '-F auid!=unset -k connect4 -k network_connect_4') }}
+{{ connect(10, '-F auid!=unset -k connect6') }}
+{% endif %}
+
+## --- Tools: download, remote access, decode --------------------------------
+## Dual-keyed: SigmaHQ's susp_c2_commands matches susp_activity, once the
+## receiver has decoded two keys' hex. Keep both.
+-w /usr/bin/wget  -p x -k wget -k susp_activity
+-w /usr/bin/curl  -p x -k curl -k susp_activity
+-w /usr/bin/ssh   -p x -k ssh -k susp_activity
+-w /usr/bin/socat -p x -k socat -k susp_activity
+-w /bin/nc        -p x -k nc -k susp_activity
+-w /usr/bin/ncat  -p x -k ncat -k susp_activity
+-w /usr/sbin/stunnel -p x -k stunnel
+-w /usr/bin/stunnel  -p x -k stunnel
+## Tunnels out (Anubis, 2026).
+{% for exe in ['cloudflared', 'tailscale', 'tailscaled', 'ngrok', 'frpc', 'frps', 'gost', 'chisel'] %}
+-w /usr/bin/{{ exe }} -p x -k tunnel
+-w /usr/local/bin/{{ exe }} -p x -k tunnel
+{% endfor %}
+{% if lvl >= 2 %}
+-w /usr/bin/ftp   -p x -k ftp -k susp_activity
+-w /usr/bin/scp   -p x -k scp -k susp_activity
+-w /usr/bin/sftp  -p x -k sftp -k susp_activity
+-w /bin/nc.openbsd     -p x -k nc -k susp_activity
+-w /bin/nc.traditional -p x -k nc -k susp_activity
+-w /usr/bin/rdesktop  -p x -k rat -k susp_activity
+-w /usr/bin/xfreerdp  -p x -k rat -k susp_activity
+-w /usr/bin/teamviewer -p x -k rat
+-w /usr/bin/certutil -p x -k certutil
+-w /usr/bin/unzip   -p x -k unzip
+-w /usr/bin/base64  -p x -k base64 -k susp_activity
+-w /usr/bin/openssl -p x -k openssl
+{% endif %}
+
+## --- Power state -----------------------------------------------------------
+-w /sbin/shutdown -p x -k power
+-w /sbin/reboot   -p x -k power
+## reboot(2) itself, whichever binary or symlink made the call.
+-a always,exit -F arch=b64 -S reboot -k power
+{% if lvl >= 2 %}
+-w /sbin/poweroff -p x -k power
+-w /sbin/halt     -p x -k power
+{% endif %}
+
+## --- Containers -------------------------------------------------------------
+## By people: a service runs these on every container start and health check.
+-a always,exit -F arch=b64 -F path=/usr/bin/docker -F perm=x -F auid!=unset -k docker
+-a always,exit -F arch=b64 -F path=/usr/bin/podman -F perm=x -F auid!=unset -k podman
+-a always,exit -F arch=b64 -F path=/usr/bin/runc -F perm=x -F auid!=unset -k runc
+-a always,exit -F arch=b64 -F path=/usr/bin/crun -F perm=x -F auid!=unset -k crun
+-a always,exit -F arch=b64 -F path=/usr/bin/ctr -F perm=x -F auid!=unset -k ctr
+-a always,exit -F arch=b64 -F path=/usr/bin/crictl -F perm=x -F auid!=unset -k crictl
+## A replaced runc runs as root on every container start.
+{% for exe in ['runc', 'crun', 'podman', 'containerd', 'dockerd', 'conmon'] %}
+-w /usr/bin/{{ exe }} -p wa -k runtime_binary
+-w /usr/sbin/{{ exe }} -p wa -k runtime_binary
+{% endfor %}
+-w /var/run/docker.sock -p rwa -k docker_sock
+{{ folder('/etc/docker', 'docker_config') }}
+{% if lvl >= 2 %}
+-w /usr/bin/dockerd -p x -k docker
+-w /usr/bin/containerd -p x -k containerd
+-w /usr/bin/kubelet    -p x -k kubelet
+{% endif %}
+
+## --- Package managers -------------------------------------------------------
+{% if lvl >= 2 %}
+-w /usr/bin/rpm -p x -k pkg
+-w /usr/bin/yum -p x -k pkg
+-w /usr/bin/dnf -p x -k pkg
+-w /usr/bin/zypper -p x -k pkg
+-w /usr/bin/dpkg -p x -k pkg
+-w /usr/bin/apt-get -p x -k pkg
+-w /usr/bin/apt-add-repository -p x -k pkg
+-w /usr/bin/pip  -p x -k pkg
+-w /usr/bin/pip3 -p x -k pkg
+-w /usr/bin/npm  -p x -k pkg
+-w /usr/bin/gem  -p x -k pkg
+{% endif %}
+{% if lvl >= 3 %}
+-w /sbin/yast  -p x -k pkg
+-w /sbin/yast2 -p x -k pkg
+-w /usr/bin/aptitude -p x -k pkg
+-w /usr/bin/snap -p x -k pkg
+-w /usr/bin/cpan -p x -k pkg
+-w /usr/bin/luarocks -p x -k pkg
+{% endif %}
+{% if lvl >= 3 %}
+
+## --- High: interpreters, privilege context, failed access ------------------
+-a always,exit -F arch=b64 -S execve -F auid=0 -F path=/usr/bin/bash -F perm=x -k root_shell
+-a always,exit -F arch=b64 -S execve -F path=/usr/bin/python3 -F perm=x -F auid!=unset -k python
+-a always,exit -F arch=b64 -S execve -F path=/usr/bin/python  -F perm=x -F auid!=unset -k python
+-a always,exit -F arch=b64 -S execve -F path=/usr/bin/perl    -F perm=x -F auid!=unset -k perl
+## Failures alone. v4.2 dropped the rule on every change, as each sudo and cron job
+## makes several and setuid_exec has the command.
+-a always,exit -F arch=b64 -S setuid -S setgid -S setreuid -S setregid -S setresuid -S setresgid -F exit=-EPERM -k setid_fail
+## Denied, not merely missing: ENOENT probes (ld.so.preload on every exec) are noise.
+-a always,exit -F arch=b64 -S open -S openat -F exit=-EACCES -F auid!=unset -F auid>=1000 -F dir=/etc -k denied
+-a always,exit -F arch=b64 -S open -S openat -F exit=-EPERM  -F auid!=unset -F auid>=1000 -F dir=/etc -k denied
+-a always,exit -F arch=b64 -S openat2 -F exit=-EACCES -F auid!=unset -F auid>=1000 -F dir=/etc -k denied
+{% if 'compliance' not in want %}
+-a always,exit -F arch=b64 -S open -S openat -F exit=-EACCES -F auid!=unset -F auid>=1000 -F dir=/root -k denied
+-a always,exit -F arch=b64 -S open -S openat -F exit=-EPERM  -F auid!=unset -F auid>=1000 -F dir=/root -k denied
+-a always,exit -F arch=b64 -S openat2 -F exit=-EACCES -F auid!=unset -F auid>=1000 -F dir=/root -k denied
+{% endif %}
+## Made by a person. Some databases take a semaphore for every lock.
+-a always,exit -F arch=b64 -S msgget -S semget -S shmget -F auid!=unset -k ipc
+
+## --- High: recon and staging tools -----------------------------------------
+## Scoped to sessions: scripts and monitoring agents run these constantly. The
+## web overlay covers commands a compromised web server runs.
+-a always,exit -F arch=b64 -F path=/usr/bin/whoami  -F perm=x -F auid!=unset -k recon_user
+-a always,exit -F arch=b64 -F path=/usr/bin/id      -F perm=x -F auid!=unset -k recon_user
+-a always,exit -F arch=b64 -F path=/bin/hostname    -F perm=x -F auid!=unset -k recon_host
+-a always,exit -F arch=b64 -F path=/bin/uname       -F perm=x -F auid!=unset -k recon_host
+-a always,exit -F arch=b64 -F path=/usr/bin/last    -F perm=x -F auid!=unset -k recon_user
+-a always,exit -F arch=b64 -F path=/usr/bin/cp      -F perm=x -F auid!=unset -k stage
+-a always,exit -F arch=b64 -F path=/usr/bin/mv      -F perm=x -F auid!=unset -k stage
+-a always,exit -F arch=b64 -F path=/usr/bin/tar     -F perm=x -F auid!=unset -k archive
+-a always,exit -F arch=b64 -F path=/usr/bin/gzip    -F perm=x -F auid!=unset -k archive
+-a always,exit -F arch=b64 -F path=/usr/bin/zip     -F perm=x -F auid!=unset -k archive
+-a always,exit -F arch=b64 -F path=/usr/bin/bzip2   -F perm=x -F auid!=unset -k archive
+-a always,exit -F arch=b64 -F path=/usr/bin/zstd    -F perm=x -F auid!=unset -k archive
+-a always,exit -F arch=b64 -F path=/usr/bin/xz      -F perm=x -F auid!=unset -k archive
+## Rarely run, high-signal whoever runs them. Each logs an EXECVE record with
+## argv, at a fraction of the cost of a broad -S execve. Those with
+## susp_activity are dual-keyed as above.
+-w /usr/bin/nmap     -p x -k recon_scan -k susp_activity
+-w /usr/bin/ss       -p x -k recon_network -k susp_activity
+-w /usr/bin/netstat  -p x -k recon_network -k susp_activity
+-w /usr/sbin/tcpdump -p x -k sniff
+-w /usr/sbin/traceroute -p x -k recon_network
+-w /usr/bin/tshark   -p x -k sniff -k susp_activity
+-w /usr/bin/wireshark -p x -k sniff -k susp_activity
+-w /sbin/iptables    -p x -k recon_security
+-w /usr/sbin/nft     -p x -k recon_security
+-w /sbin/ifconfig    -p x -k recon_security
+-w /usr/bin/getenforce -p x -k recon_security
+-w /usr/bin/showmount  -p x -k recon_shares
+-w /usr/sbin/exportfs  -p x -k recon_shares
+-w /usr/sbin/getcap  -p x -k getcap
+-w /usr/bin/steghide -p x -k steg
+
+## --- High: third-party management agents -----------------------------------
+{% if "/opt/BESClient" in hyperi_linux_present_dirs | default([]) %}
+-a always,exit -F arch=b64 -S open -S openat -F success=0 -F dir=/opt/BESClient -k besclient
+{% endif %}
+{{ wdir('/var/opt/BESClient', 'wa', 'besclient', optional=true) }}
+{% endif %}
+
+{% if lvl >= 3 or 'compliance' in want %}
+## --- Login records and boot -------------------------------------------------
+## The programs that maintain these files are dropped first, so the watches
+## catch anything else writing or truncating them.
+{% if 'compliance' not in want %}
+-a never,exit -F path=/var/run/utmp -F perm=wa -F exe=/usr/lib/systemd/systemd-logind -k session_ignore
+{% for sshd in ['/usr/sbin/sshd'] + sshd_sessions %}
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe={{ sshd }} -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe={{ sshd }} -k session_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe={{ sshd }} -k login_ignore
+{% endfor %}
+{% endif %}
+-w /var/run/utmp -p wa -k session
+-w /var/log/wtmp -p wa -k session
+-w /var/log/btmp -p wa -k session
+-w /var/log/faillog -p wa -k login
+-w /var/log/lastlog -p wa -k login
+-w /var/log/tallylog -p wa -k login
+{% endif %}
+{% if 'compliance' in want %}
+
+## --- Compliance: the rules the DISA STIGs and CIS name that no level has ----
+## docs/rulesets.md says where we differ. The deletes, permission changes and failed
+## opens they ask for are with the wide rules.
+-w /var/log/faillock -p wa -k login
+-w /var/log/sudo.log -p wa -k login
+## journald writes this folder all day, so anything but it.
+-a always,exit -F arch=b64 -F dir=/var/log/journal -F perm=wa -F exe!=/usr/lib/systemd/systemd-journald -k login
+{# medium watches these seven in the same words, under keys that say more. #}
+{% set watched = ['chage', 'chcon', 'crontab', 'gpasswd', 'semanage', 'setfiles', 'setsebool'] if lvl >= 2 else [] %}
+{% for tool in ['chacl', 'chage', 'chcon', 'chfn', 'chmod', 'chsh', 'crontab', 'gpasswd', 'mount', 'newgrp', 'passmass', 'rm', 'setfacl', 'ssh-agent', 'sudoedit', 'umount'] if tool not in watched %}
+-a always,exit -F arch=b64 -F path=/usr/bin/{{ tool }} -F perm=x -F auid!=unset -F auid>=1000 -k privileged
+{% endfor %}
+{% for tool in ['fdisk', 'init', 'pam_timestamp_check', 'postdrop', 'postqueue', 'semanage', 'setfiles', 'setsebool', 'unix2_chkpwd', 'unix_chkpwd', 'unix_update', 'userhelper'] if tool not in watched %}
+-a always,exit -F arch=b64 -F path=/usr/sbin/{{ tool }} -F perm=x -F auid!=unset -F auid>=1000 -k privileged
+{% endfor %}
+{% for folder in ssh_folders %}
+-a always,exit -F arch=b64 -F path={{ folder }}/ssh-keysign -F perm=x -F auid!=unset -F auid>=1000 -k privileged
+{% endfor %}
+{% endif %}
+
+## --- Wide rules -------------------------------------------------------------
+## LAST, because the first match gives the key: every narrower rule above keeps its.
+## Anything written in /etc that no rule above named, and by 32-bit programs too.
+-a always,exit -F arch=b64 -F perm=wa -F dir=/etc -k etc_write
+-a always,exit -F arch=b32 -F perm=wa -F dir=/etc -k etc_write
+## A shell started on the host by a service's account, other than root: often the
+## first thing a hacked web app does (React2Shell, Dec 2025).
+{% for sh in ['bash', 'dash'] %}
+{% for uid in hyperi_linux_automation_uids | default([]) %}
+-a never,exit -F path=/usr/bin/{{ sh }} -F perm=x -F auid=unset -F uid={{ uid }} -k automation_ignore
+{% endfor %}
+-a always,exit -F arch=b64 -F path=/usr/bin/{{ sh }} -F perm=x -F auid=unset -F uid!=0 -k service_shell
+{% endfor %}
+{% if hyperi_containers | bool %}
+## Commands run in containers. On AppArmor a host program with a profile of its own
+## shows up here too, as no rule can tell it from a container.
+{% if lsm in ['apparmor', 'both'] %}
+-a always,exit -F arch=b64 -S execve -S execveat -F subj_role!=unconfined -k container_exec
+{% endif %}
+{% if lsm in ['selinux', 'both'] %}
+-a always,exit -F arch=b64 -S execve -S execveat -F subj_type=container_t -k container_exec
+-a always,exit -F arch=b64 -S execve -S execveat -F subj_type=spc_t -k container_exec
+{% endif %}
+{% endif %}
+{% if lvl >= 2 %}
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/home -k root_home
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/usr/local/bin -k root_localbin
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -F dir=/opt -k root_opt
+{% endif %}
+{% if 'compliance' in want and lsm in ['selinux', 'both'] %}
+## What cron runs (RHEL 9 STIG). Its jobs have a login id, so the rules below take them too.
+-a always,exit -F arch=b64 -S execve -S execveat -F subj_type=crond_t -k cron
+{% endif %}
+## A program that gives its user root, by its setuid or setgid bit. Above the watches
+## until v4.2, where it took the key of sudo, su, passwd and pkexec (CVE_2021_4034).
+-a always,exit -F arch=b64 -S execve -S execveat -F euid=0 -C uid!=euid -k setuid_exec
+{% if 'compliance' in want %}
+## The same for an account that isn't root (CIS).
+-a always,exit -F arch=b64 -S execve -S execveat -F euid!=0 -F auid!=unset -C uid!=euid -k setuid_exec
+{% endif %}
+{% if lvl >= 2 %}
+-a always,exit -F arch=b64 -S execve -S execveat -F egid=0 -C gid!=egid -k setgid_exec
+{% endif %}
+{% if (lvl >= 2 or every_command) and hyperi_linux_automation_uids | default([]) %}
+## The site's automation accounts, which run several commands a task.
+{% for uid in hyperi_linux_automation_uids %}
+-a never,exit -F arch=b64 -S execve -S execveat -F auid={{ uid }} -k automation_ignore
+{% endfor %}
+{% endif %}
+{% if lvl >= 2 %}
+## Every command a person runs as another account, after sudo or su, and every one
+## under a root login. Root's cron jobs have a login id too.
+-a always,exit -F arch=b64 -S execve -S execveat -F auid!=unset -F auid>=1000 -C auid!=uid -k admin_exec
+-a always,exit -F arch=b64 -S execve -S execveat -F auid=0 -k root_exec
+{% endif %}
+{% if lvl >= 3 %}
+## Root reading or changing another user's home from a session, one event a file.
+-a always,exit -F arch=b64 -F perm=rwa -F uid=0 -F auid!=unset -F auid>=1000 -F dir=/home -C auid!=obj_uid -k power_abuse
+-a always,exit -F arch=b64 -S swapon -S swapoff -F auid!=unset -k swap
+{% endif %}
+{% if 'compliance' in want %}
+## Opens and truncates a person was refused, anywhere.
+{% for error in ['EACCES', 'EPERM'] %}
+-a always,exit -F arch=b64 -S creat -S open -S openat -S openat2 -S open_by_handle_at -S truncate -S ftruncate -F exit=-{{ error }} -F auid!=unset -F auid>=1000 -k denied
+{% endfor %}
+{% endif %}
+{% if lvl >= 3 or 'compliance' in want %}
+## Permission changes from a session.
+-a always,exit -F arch=b64 -S chmod -S fchmod -S fchmodat -S fchmodat2 -S chown -S fchown -S fchownat -S lchown -S setxattr -S lsetxattr -S fsetxattr -S removexattr -S lremovexattr -S fremovexattr -F auid!=unset -F auid>=1000 -k perm_mod
+{% if 'compliance' in want %}
+-a always,exit -F arch=b64 -S setxattr -S lsetxattr -S fsetxattr -S removexattr -S lremovexattr -S fremovexattr -F auid=0 -k perm_mod
+{% endif %}
+## Deletes by people and by root, one event a file. low had root's until v4.2, and
+## medium had people's.
+-a always,exit -F arch=b64 -S rmdir -S unlink -S unlinkat -S rename -S renameat -S renameat2 -F auid!=unset -F auid>=1000 -k filedel
+{% endif %}
+{% if lvl >= 3 %}
+-a always,exit -F arch=b64 -S rmdir -S unlink -S unlinkat -S rename -S renameat -S renameat2 -F auid=0 -k filedel_root
+## MUST keep auid!=unset: daemons have auid unset and uid 0, so auid!=uid
+## would match every daemon execve.
+-a always,exit -F arch=b64 -S execve -S execveat -F auid!=unset -C auid!=uid -k priv_ctx_exec
+{% endif %}
+{% if every_command %}
+## Every command a session runs. v4.2 took out the excludes in front of it, which had
+## left ten common commands (grep, ls, cat and the rest) out since v2.9.
+-a always,exit -F arch=b64 -S execve -S execveat -F auid!=unset -k session_exec
+{% endif %}
+
+## --- Lock ------------------------------------------------------------------
+## No rule changes until reboot. Must be last.
+-e 2
+{% endfilter %}

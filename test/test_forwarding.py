@@ -16,10 +16,7 @@ import pytest
 
 import harness
 
-CHECK = (
-    "runuser -u hyperi-tls -- /usr/bin/python3 -I"
-    " /usr/lib/hyperi-tls/hyperi_tls_check.py"
-)
+CHECK = "runuser -u hyperi-tls -- /usr/bin/python3 -I /usr/lib/hyperi-tls/tls_check.py"
 RECORDS = "/var/log/hyperi-tls/records.ndjson"
 AXES = {"tls.versions", "tls.ciphers", "tls.groups", "tls.signatures"}
 
@@ -83,7 +80,7 @@ def assert_reports_compliance(name: str) -> None:
         line = json.dumps(record, separators=(",", ":"))
         harness.assert_delivered_once(line, "syslog", settle=0, tag=" hyperi-tls:")
 
-    program = "/usr/lib/hyperi-tls/hyperi_tls_judge.py"
+    program = "/usr/lib/hyperi-tls/tls_judge.py"
     harness.exec_in(name, f"chmod o+w {program}")
     refused = harness.exec_in(name, CHECK)
     assert refused.returncode == 1
@@ -117,8 +114,8 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         found = harness.exec_in(name, find_loader).returncode == 0
         assert found is (distro["id"] != "rocky-10")
         settings = {
-            "hyperi_audit_compliance": compliance,
-            "hyperi_audit_attack_labels": labels,
+            "hyperi_linux_profiles": ["tls-check"] if compliance else [],
+            "hyperi_attack_labels": labels,
         }
         ran = harness.converge(distro, settings)
         said = " ".join(ran.stdout.split())
@@ -155,6 +152,12 @@ def test_audit_forwarding(distro: Mapping, receiver: str) -> None:
         # local0, at notice or info.
         sent = r"<13[34]>\w{3} [ \d]\d [\d:]{8} \S+ hyperi-auditd: type=SYSCALL "
         assert re.match(sent, line), line
+        look = (
+            harness.HERE.parent / "ansible/roles/hyperi_linux/files/receiver_ports.sh"
+        )
+        harness.run(["docker", "cp", str(look), f"{name}:/tmp/look.sh"])
+        held = harness.exec_in(name, "sh /tmp/look.sh 12201 12205 2>/dev/null")
+        assert (held.returncode, held.stdout) == (0, "")
         if compliance:
             assert "-F dir=/usr/lib/hyperi-tls" in rules
             assert_shared_cases_pass(name)
@@ -190,7 +193,7 @@ $ActionForwardDefaultTemplate site"""
         )
         early = f"rm {late} && sed -i '1i {address}' /etc/rsyslog.conf"
         assert harness.exec_in(name, early).returncode == 0
-        harness.converge(distro, {"hyperi_audit_compliance": True})
+        harness.converge(distro, {"hyperi_linux_profiles": ["tls-check"]})
         harness.ensure_audit_log(name)
         harness.start_rsyslog(name)
         harness.assert_rsyslog_config_valid(name)

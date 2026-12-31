@@ -2,7 +2,7 @@ name: release
 
 # Every push to main arrives through a PR whose checks passed. semantic-release
 # releases fix:/feat: merges, commits CHANGELOG.md back as the org GitHub App
-# (the main ruleset's bypass), and the tarball is attached to the release.
+# (the main ruleset's bypass), and the tarball and the collection are attached to the release.
 
 on:
   push:
@@ -48,6 +48,11 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: .github/release
 
+      # What builds the collection, before anything is published.
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - name: Install Ansible
+        run: uv sync --locked --project test
+
       - name: Release
         env:
           GITHUB_TOKEN: ${{ steps.bot.outputs.token }}
@@ -58,7 +63,7 @@ jobs:
         run: .github/release/node_modules/.bin/semantic-release
 
       # A release leaves its tag on HEAD. No tag means nothing was released.
-      - name: Attach the tarball
+      - name: Attach the tarball and the collection
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
         run: |
@@ -68,4 +73,4 @@ jobs:
             exit 0
           fi
           ./build-tarball.sh
-          gh release upload "${tag}" "edge-integration-linux-${tag}.tar.gz"
+          gh release upload "${tag}" "edge-integration-linux-${tag}.tar.gz" "hyperi-linux-${tag#v}.tar.gz"

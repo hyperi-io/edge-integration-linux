@@ -11,7 +11,7 @@ The role supports current Linux releases and end-of-life ones back to RHEL and C
 | Rocky 9, 10 | current | |
 | AlmaLinux 9 | current | |
 | Rocky 8 | current | Its `python3` is 3.6, so deploy to it with the pinned Ansible below. |
-| Amazon Linux 2023 | current | Its repositories have no RELP module, so use `tcp` or `syslog-tls`. |
+| Amazon Linux 2023 | current | Its repositories have no RELP module, so use `tcp` or `tls`. |
 | Amazon Linux 2027 | preview | No RELP module either. |
 | Azure Linux 4 | current | |
 | openSUSE Leap 16.1 | current | |

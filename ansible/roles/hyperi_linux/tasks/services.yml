@@ -1,0 +1,90 @@
+---
+- name: Enable rsyslog and auditd at boot
+  ansible.builtin.service:
+    name: "{{ item }}"
+    enabled: true
+  loop: [rsyslog, auditd]
+
+- name: Start rsyslog and auditd
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+  loop: [rsyslog, auditd]
+
+# SUSE's rsyslog package turns on the journal's forwarding. A journal that was running
+# before the package came keeps its old config, and rsyslog gets no local syslog.
+- name: Look for a forwarding setting newer than the running journal
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - >-
+        since=$(systemctl show --timestamp=unix -p ActiveEnterTimestamp --value systemd-journald);
+        find /usr/lib/systemd/journald.conf.d -name '*rsyslog*' -newerct "$since"
+  register: hyperi_linux_journal_old
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  when: ansible_facts['os_family'] == 'Suse'
+
+- name: Have the journal read that setting
+  ansible.builtin.systemd:
+    name: systemd-journald
+    state: restarted
+  when: hyperi_linux_journal_old.stdout | default('') | length > 0
+
+- name: Fingerprint each service's config
+  ansible.builtin.command:
+    argv: "{{ ['find', '-L'] + item.value + ['-type', 'f', '-exec', 'sha256sum', '{}', '+'] }}"
+  loop: "{{ hyperi_linux_service_config | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: hyperi_linux_config_sums
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Read the fingerprints last applied
+  ansible.builtin.slurp:
+    src: "{{ hyperi_linux_stamp }}"
+  register: hyperi_linux_stamp_read
+  failed_when: false
+
+- name: Decide which services to restart
+  ansible.builtin.set_fact:
+    hyperi_linux_fingerprints: "{{ hyperi_linux_now }}"
+    hyperi_linux_restart_auditd: >-
+      {{ hyperi_linux_restart_needed | default(false) | bool
+         or hyperi_linux_now.auditd != hyperi_linux_applied.auditd | default('') }}
+    hyperi_linux_restart_rsyslog: >-
+      {{ hyperi_linux_restart_needed | default(false) | bool
+         or hyperi_linux_now.rsyslog != hyperi_linux_applied.rsyslog | default('') }}
+  vars:
+    hyperi_linux_now: >-
+      {{ dict(hyperi_linux_config_sums.results | map(attribute='item.key')
+              | zip(hyperi_linux_config_sums.results | map(attribute='stdout_lines')
+                    | map('sort') | map('join', '\n') | map('hash', 'sha256'))) }}
+    # e30= is base64 for {}: no stamp yet.
+    hyperi_linux_applied: "{{ hyperi_linux_stamp_read.content | default('e30=') | b64decode | from_json }}"
+
+- name: Restart the services whose config changed
+  when:
+    - hyperi_linux_restart_auditd | bool or hyperi_linux_restart_rsyslog | bool
+    - not ansible_check_mode
+  block:
+    - name: Restart auditd and rsyslog
+      ansible.builtin.include_tasks: restart.yml
+
+    # After restart.yml, so the next run retries a restart or a load that failed.
+    - name: Record the config just applied
+      ansible.builtin.copy:
+        dest: "{{ hyperi_linux_stamp }}"
+        content: "{{ hyperi_linux_fingerprints | to_nice_json }}\n"
+        owner: root
+        group: root
+        mode: "0600"
+
+- name: Say what a real run would restart
+  ansible.builtin.debug:
+    msg: "A real run would restart auditd: {{ hyperi_linux_restart_auditd }}, rsyslog: {{ hyperi_linux_restart_rsyslog }}"
+  when: ansible_check_mode

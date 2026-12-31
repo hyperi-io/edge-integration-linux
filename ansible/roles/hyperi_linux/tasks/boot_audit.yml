@@ -1,0 +1,50 @@
+---
+- name: Put audit=1 on the kernel's boot line, or take off what the role put there
+  ansible.builtin.script:
+    cmd: >-
+      boot_audit.sh {{ 'on' if hyperi_linux_state == 'present' and hyperi_linux_boot_audit | bool else 'off' }}
+      {{ hyperi_linux_boot_note }} {{ 'dry' if ansible_check_mode else '' }}
+    # A home folder mounted noexec can't run a file itself.
+    executable: /bin/sh
+  check_mode: false
+  register: hyperi_linux_boot
+  changed_when: hyperi_linux_boot_did in ['added', 'removed']
+  vars:
+    # Over ssh the boot loader's own output comes back on stdout as well.
+    hyperi_linux_boot_did: "{{ hyperi_linux_boot.stdout_lines | map('trim') | select | list | last | default('') }}"
+
+- name: Say what the host boots with
+  ansible.builtin.debug:
+    msg: "{{ hyperi_linux_boot_says[hyperi_linux_boot_did] }}"
+  when: hyperi_linux_boot_did in hyperi_linux_boot_says
+  vars:
+    hyperi_linux_boot_did: "{{ hyperi_linux_boot.stdout_lines | map('trim') | select | list | last | default('') }}"
+    hyperi_linux_boot_says:
+      added: "{{ hyperi_linux_boot_later }}"
+      waiting: "{{ hyperi_linux_boot_later }}"
+      removed: This host boots without the role's audit=1 from its next reboot.
+      ignored: >-
+        This host has restarted since the role set audit=1 and still boots without it, so its
+        boot loader reads another config. docs/security-considerations.md has more.
+      site: >-
+        This host's boot config has an audit= of its own that isn't audit=1, so the role left it.
+      pending: >-
+        This host's boot config has an audit=1 of its own that not every kernel has yet, so the
+        role left it. Write the boot menu again to put it in force.
+      failed: >-
+        The boot loader's own tool failed, so the role took its audit=1 back off this host's boot
+        line. Run again with -v for what the tool said.
+      lost: >-
+        The role added audit=1 and the boot menu came out without it, or with another audit=
+        beside it, so the role took it back off. A later file in /etc/default/grub.d can set the
+        boot line afresh.
+      left: >-
+        The boot loader the role put audit=1 in has changed or its tool failed, so that audit=1
+        can still be there. /var/lib/hyperi_audit has the note of it, and docs/troubleshooting.md
+        has more.
+      none: >-
+        The role can't put audit=1 on this host's boot line, as it's a container or its boot
+        loader isn't one the role knows. docs/security-considerations.md has more.
+    hyperi_linux_boot_later: >-
+      This host boots with audit=1 from its next reboot. Until then the kernel drops the events
+      it holds if auditd stalls for about 2 seconds, and doesn't count them.

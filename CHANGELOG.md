@@ -2,6 +2,32 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Endpoint alignment
+
+hyperi-agent and the Linux, Windows and macOS integrations grew apart over years. Their settings, profiles and plays now have the same names. The old names do nothing, and Ansible doesn't warn about them. A bare `hyperi_profiles` stops the run.
+
+| Before | Now |
+|---|---|
+| the role `hyperi_audit`, run from `site.yml` | the role `hyperi_linux` in the collection `hyperi.linux`, run with `hyperi.linux.fleet` |
+| `environments/` | an inventory of your own, with each host in the group `linux` |
+| `hyperi_audit_state` | `hyperi_linux_state`, and `hyperi_linux_purge` |
+| `hyperi_audit_profiles`, `hyperi_profiles` | `hyperi_linux_profiles`, or `hyperi_profiles_<group>` for each group |
+| `hyperi_audit_containers` | `hyperi_containers` |
+| `hyperi_audit_attack_labels` | `hyperi_attack_labels` |
+| `hyperi_audit_forward` | `hyperi_forward` |
+| `hyperi_audit_receiver_address`, `collector_address` | `hyperi_receiver_address` |
+| `hyperi_audit_port_audit`, `hyperi_audit_port_syslog` | `hyperi_receiver_port_audit`, `hyperi_receiver_port_syslog` |
+| `hyperi_audit_transport`, with `syslog-tls` | `hyperi_receiver_transport`, with `tls` |
+| `hyperi_audit_tls_mode` | `hyperi_receiver_tls_verify`, `true` by default. `anon` is `false`, `server` is `true` and `mutual` is `true` with both client files |
+| `hyperi_audit_tls_ca_file` | `hyperi_receiver_tls_ca_file`, empty for the distro's own list |
+| `hyperi_audit_tls_client_cert`, `hyperi_audit_tls_client_key` | `hyperi_receiver_tls_client_cert_file`, `hyperi_receiver_tls_client_key_file` |
+| `hyperi_audit_tls_permitted_peer` | `hyperi_receiver_tls_server_name` |
+| `hyperi_audit_compliance: true` | `tls-check` in the profiles |
+| `hyperi_audit_compliance_profile` | `hyperi_tls_check_profile` |
+| `TLS compliance` in the title and message of a TLS record | `TLS check`. `compliance.control` is as it was |
+| a message on a host that boots without `audit=1` | the role puts it on the boot line where it can, for the next reboot. `hyperi_linux_boot_audit: false` adds nothing, and takes off what the role put there |
+| `hyperi_audit_cloud_copy`, `_cloudwatch_address`, `_automation_users`, `_service_accounts`, `_service_folders`, `_secret_readers`, `_user_watch_max`, `_start_services` | the same names, starting `hyperi_linux_` |
+
 ## [4.1.3](https://github.com/hyperi-io/edge-integration-linux/compare/v4.1.2...v4.1.3) (2026-12-31)
 
 ### Bug Fixes

@@ -1,0 +1,48 @@
+---
+- name: Look for rsyslog's connections to the receiver
+  ansible.builtin.script:
+    cmd: "receiver_ports.sh {{ hyperi_linux_receiver_ports | join(' ') }}"
+    # A home folder mounted noexec can't run a file itself.
+    executable: /bin/sh
+  register: hyperi_linux_ports_open
+  changed_when: false
+  failed_when: false
+
+# A certificate either end turns down is in this log alone.
+- name: Read what rsyslog said last
+  ansible.builtin.command:
+    argv: [journalctl, -t, rsyslogd, --since=-2min, -n, "5", -o, cat, --no-pager]
+  register: hyperi_linux_rsyslog_said
+  changed_when: false
+  failed_when: false
+  when: hyperi_linux_ports_open.rc != 0
+
+- name: Check that the receiver takes the records
+  ansible.builtin.assert:
+    that: hyperi_linux_ports_open.rc == 0
+    fail_msg: >-
+      rsyslog holds no connection to {{ hyperi_linux_to.address }}, port
+      {{ hyperi_linux_ports_open.stdout_lines | default([]) | join(' and ') or 'unknown' }}.
+      Records wait on this host's disk. rsyslog said: {{ hyperi_linux_rsyslog_said.stdout_lines | default([]) | join(' | ') or 'nothing' }}
+    quiet: true
+
+# The copy has a queue of its own, so one that's down never holds up the receiver's.
+- name: Look for rsyslog's connection to the cloud copy
+  ansible.builtin.script:
+    cmd: "receiver_ports.sh {{ hyperi_linux_cloud.port }}"
+    executable: /bin/sh
+  register: hyperi_linux_copy_open
+  changed_when: false
+  failed_when: false
+  when: hyperi_linux_cloud | length > 0
+
+- name: Warn that the cloud copy isn't connected
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: rsyslog holds no connection to {{ hyperi_linux_cloud.name }} at {{ hyperi_linux_cloud.address }},
+      port {{ hyperi_linux_cloud.port }}, so it gets no copy.
+  when: hyperi_linux_copy_open.rc | default(0) != 0
+
+- name: Run the site's own arrival check
+  ansible.builtin.include_tasks: "{{ hyperi_linux_arrival_check }}"
+  when: hyperi_linux_arrival_check | length > 0

@@ -5,19 +5,21 @@ config sets a work directory, or its address too late.
 """
 
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 from typing import cast
 
 import pytest
 import yaml
+from jinja2.nativetypes import NativeEnvironment
 
 import harness
-from ruleset import filters
+import ruleset
+from ruleset import filters, variables
 
 _REPO = Path(__file__).resolve().parent.parent
-
-FLEET = _REPO / "docs/deploying-to-a-fleet.md"
 
 SUDO = "-w /etc/sudoers -p wa -k sudo"
 NET = "-w /etc/sysconfig/network -p wa -k net"
@@ -74,7 +76,7 @@ def test_a_key_starts_with_its_techniques_with_labels_on(
 
 
 def test_the_keys_that_log_are_the_ones_in_the_shared_list() -> None:
-    template = _REPO / "roles/hyperi_audit/templates/hyperi-audit.rules.j2"
+    template = _REPO / "ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2"
     lines = template.read_text(encoding="utf-8").splitlines()
     pattern = r"(?:-k |-F key=|wdir\([^,]+, '\w+', '|folder\([^,]+, ')([\w.-]+)"
     # A never rule's key is never logged.
@@ -258,6 +260,8 @@ def test_a_service_that_starts_programs_keeps_its_account_quiet() -> None:
 def test_a_service_nothing_asked_for_or_not_here_is_left_out() -> None:
     assert filters.services_here(NGINX, ["low"], HERE, PASSWD) == []
     assert filters.services_here(NGINX, ["haproxy"], HERE, PASSWD) == []
+    out = filters.services_here(NGINX, ["web"], HERE, PASSWD, leave_out=["nginx"])
+    assert out == []
     # Debian has www-data and a folder for private keys with no web server.
     for here in ({}, {"/etc/nginx/key": "f"}):
         assert filters.services_here(NGINX, ["web"], here, PASSWD) == []
@@ -279,6 +283,12 @@ def test_the_record_has_the_line_a_deploy_changes() -> None:
         "flush": "flush = data",
         "num_logs": "",
     }
+
+
+def test_a_setting_the_site_changed_since_is_known() -> None:
+    text = "freq = 100\nflush=incremental_async\n"
+    written = {"freq": 200, "flush": "incremental_async", "num_logs": 5}
+    assert filters.conf_changed(text, written) == ["freq", "num_logs"]
 
 
 def test_an_account_has_one_key_whoever_names_it() -> None:
@@ -380,11 +390,52 @@ def test_exec_paths_lists_each_watched_program_once() -> None:
     assert filters.file_paths(text) == ["/etc/sudoers"]
 
 
+def test_the_role_follows_the_links_it_should(tmp_path: Path) -> None:
+    """The role's own shell look-up, then the filter that reads it."""
+    tool, core = tmp_path / "tool", tmp_path / "core"
+    tool.write_text("", encoding="utf-8")
+    core.write_text("", encoding="utf-8")
+    for n in range(10):
+        (tmp_path / f"core-{n}").hardlink_to(core)
+    (tmp_path / "log").symlink_to(tool)
+    (tmp_path / "history").symlink_to("/dev/null")
+    (tmp_path / "loop").symlink_to(tmp_path / "loop")
+    (tmp_path / "odd name").write_text("", encoding="utf-8")
+    (tmp_path / "odd").symlink_to(tmp_path / "odd name")
+    # An account's link to root's file.
+    (tmp_path / "aimed").symlink_to("/etc/passwd")
+    at = {x: f"{tmp_path}/{x}" for x in ("log", "history", "loop", "odd", "aimed")}
+    text = "\n".join(
+        [
+            *(f"-w {path} -p wa -k f" for path in at.values()),
+            *(f"-w {tmp_path}/{x} -p x -k x" for x in ("core", "none")),
+            f"-w {at['log']} -p x -k x",
+            f"-a never,exit -F exe={at['log']} -k e",
+            f"-a never,exit -F exe={tmp_path}/none -k e",
+        ]
+    )
+    known = ruleset.variables()
+    script, odd = known["hyperi_linux_resolve"], known["hyperi_linux_odd_path"]
+    asked = ["sh", "-c", script, "sh", odd, *filters.paths(text)]
+    out = subprocess.run(asked, capture_output=True, encoding="utf-8", check=True)
+    facts = filters.resolved(text, out.stdout.splitlines())
+    kept = {at[x]: at[x] for x in ("history", "loop", "odd")}
+    if os.getuid():
+        kept[at["aimed"]] = at["aimed"]
+    same = {x: x for x in (str(core), f"{tmp_path}/none")}
+    aimed = {at["aimed"]: "/etc/passwd"} | {at["log"]: str(tool)}
+    assert facts["links"] == aimed | same | kept
+    assert facts["shared"] == [str(core)]
+    assert facts["absent"] == [f"{tmp_path}/none"]
+
+
 @pytest.mark.parametrize(
     ("name", "line", "is_set"),
     [
         ("rsyslog.conf", "$WorkDirectory /var/spool/rsyslog", True),
         ("rsyslog.conf", "$WorkDirectory\t/data", True),
+        ("rsyslog.conf", "$WorkDirectory /data/", True),
+        ("rsyslog.conf", "$WorkDirectory /data # the big disk", True),
         ("rsyslog.conf", 'global(workDirectory="/data")', True),
         ("rsyslog.conf", 'global(\n\tworkDirectory = "/data"\n)', True),
         ("rsyslog.conf", 'global(a="#" workDirectory="/data")', True),
@@ -399,6 +450,15 @@ def test_exec_paths_lists_each_watched_program_once() -> None:
         ("rsyslog.conf", 'input(file="/a") global(workDirectory="/data")', True),
         ("rsyslog.conf", 'global(myWorkDirectory="/data")', False),
         ("rsyslog.conf", "$WorkDirectoryMax /data", False),
+        ("rsyslog.conf", 'set $!workdirectory = "/data";', False),
+        ("rsyslog.conf", 'set $.workdirectory = "/data";', False),
+        ("rsyslog.conf", 'global(/*c*/workDirectory="/data")', True),
+        ("rsyslog.conf", 'global(workDirectory=\n"/data")', True),
+        ("rsyslog.conf", '/*\nglobal(workDirectory="/data")\n*/', False),
+        ("rsyslog.conf", 'template(string="\\"") global(workDirectory="/data")', True),
+        ("rsyslog.conf", "$IncludeConfig /x/*.conf\n$WorkDirectory /data", True),
+        ("rsyslog.conf", ':msg, contains, "/*"\n$WorkDirectory /data', True),
+        ("rsyslog.conf", 'if $workdirectory == "/data" then stop', False),
         ("rsyslog.conf", "*.info /var/log/messages # no WorkDirectory here", False),
         ("rsyslog.d/10-site.conf", "$workdirectory /data", True),
         ("rsyslog.d/10-site.conf.bak", "$WorkDirectory /data", False),
@@ -414,12 +474,11 @@ def test_the_hosts_own_work_directory_is_found(
     (tmp_path / "rsyslog.conf").touch()
     (tmp_path / "rsyslog.d/50-gone.conf").symlink_to(tmp_path / "gone")
     (tmp_path / name).write_text(f"{line}\n", encoding="utf-8")
-    assert _sets_a_work_directory(tmp_path) is is_set
-    # A removal looks for the role's queue there, so it needs the folder's name, and the
-    # role's own file names one too.
-    listed = _run_on("hyperi_audit_workdir_lines", tmp_path, "remove.yml").split()
     folder = ["/var/spool/rsyslog"] if "spool" in line else ["/data"]
-    assert listed == (folder if is_set or "99-hyperi" in name else [])
+    assert _work_directories("rsyslog.yml", tmp_path) == (folder if is_set else [])
+    # A removal looks for the role's queue there, and the role's own file names one too.
+    found = _work_directories("remove.yml", tmp_path)
+    assert found == (folder if is_set or "99-hyperi" in name else [])
 
 
 def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
@@ -427,7 +486,9 @@ def test_a_work_directory_behind_a_symlink_is_found(tmp_path: Path) -> None:
     (tmp_path / "rsyslog.conf").touch()
     (tmp_path / "managed").write_text("$WorkDirectory /data\n", encoding="utf-8")
     (tmp_path / "rsyslog.d/10-site.conf").symlink_to(tmp_path / "managed")
-    assert _sets_a_work_directory(tmp_path)
+    # A file with no newline at its end doesn't run into the next.
+    (tmp_path / "rsyslog.conf").write_text("*.info /var/log/x", encoding="utf-8")
+    assert _work_directories("rsyslog.yml", tmp_path) == ["/data"]
 
 
 _LOAD = 'module(load="imuxsock")'
@@ -455,22 +516,25 @@ def test_an_address_set_after_the_log_socket_is_found(
     (tmp_path / "rsyslog.conf").write_text(f"{main}\n", encoding="utf-8")
     site = tmp_path / "rsyslog.d/10-site.conf"
     site.write_text(f"{drop_in}\n", encoding="utf-8")
-    said = _run_on("hyperi_audit_late_address", tmp_path)
+    said = _run_on("hyperi_linux_late_address", tmp_path)
     assert said == (f"{tmp_path / found}\n" if found else "")
 
 
-def _sets_a_work_directory(etc: Path) -> bool:
-    return bool(_run_on("hyperi_audit_workdir", etc))
+def _work_directories(file: str, etc: Path) -> list[str]:
+    config = _run_on("hyperi_linux_rsyslog_text", etc, file)
+    return filters.work_directories(config)
 
 
 def _run_on(register: str, etc: Path, file: str = "rsyslog.yml") -> str:
     """Run a command of the role's on a copy of /etc, and return what it printed."""
-    tasks = _REPO / "roles/hyperi_audit/tasks" / file
+    tasks = _REPO / "ansible/roles/hyperi_linux/tasks" / file
     argv = next(
         t["ansible.builtin.command"]["argv"]
         for t in yaml.safe_load(tasks.read_text(encoding="utf-8"))
         if t.get("register") == register
     )
+    if isinstance(argv, str):
+        argv = NativeEnvironment().from_string(argv).render(variables())
     return harness.run([re.sub(r"^/etc\b", str(etc), arg) for arg in argv]).stdout
 
 
@@ -522,37 +586,3 @@ def test_only_a_syslog_receiver_on_loopback_gives_a_port(
 )
 def test_a_config_with_no_receiver_in_use_gives_no_port(config: str) -> None:
     assert filters.ops_agent_ports(config) == []
-
-
-def test_the_fleet_page_reboots_only_a_host_that_needs_it(tmp_path: Path) -> None:
-    text = re.findall(r"(?s)```yaml\n(.*?)```", FLEET.read_text(encoding="utf-8"))
-    play = next(y for x in text for y in yaml.safe_load(x) if "post_tasks" in y)
-    reboot = next(x["when"] for x in play["post_tasks"] if x["name"] == "Reboot")
-    # Whether the role asked, whether it is going, was there, is locked, and the answer.
-    cases = [
-        (True, False, True, False, True),
-        (False, False, True, True, False),
-        (False, True, True, True, True),
-        (False, True, True, False, False),
-        (False, True, False, True, False),
-    ]
-    tasks = []
-    for asked, removing, had, locked, wanted in cases:
-        facts = {
-            "reboot_due": {"stat": {"exists": asked}},
-            "removing": removing,
-            "had_role": {"results": [{"stat": {"exists": had}}]},
-            "kernel": {"stdout": f"enabled {2 if locked else 1}"},
-        }
-        ran = f"ran is {'not ' if wanted else ''}skipped"
-        tasks += [
-            {"debug": {}, "when": reboot, "vars": facts, "register": "ran"},
-            {"assert": {"that": ran, "fail_msg": str(facts)}},
-        ]
-    test = [{"hosts": "localhost", "gather_facts": False, "tasks": tasks}]
-    (tmp_path / "play.yml").write_text(yaml.safe_dump(test), encoding="utf-8")
-    harness.run(
-        ["ansible-playbook", "-i", "localhost,", str(tmp_path / "play.yml")],
-        cwd=harness.HERE,
-        env=harness.ansible_env(),
-    )

@@ -1,0 +1,74 @@
+---
+- name: Check the addresses
+  ansible.builtin.assert:
+    that: item.value | length == 0 or item.value is match(hyperi_linux_hostname_re) or item.value is match(hyperi_linux_ipv6_re)
+    fail_msg: "{{ item.key }} must be a host name or IP address, with no port (got '{{ item.value }}')"
+    quiet: true
+  loop: >-
+    {{ {'hyperi_receiver_address': hyperi_receiver_address,
+        'hyperi_linux_cloudwatch_address': hyperi_linux_cloudwatch_address} | dict2items }}
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Check the ports
+  ansible.builtin.assert:
+    that:
+      # With a zero in front the shell reads it as octal.
+      - item.value | string is match('^[1-9][0-9]{0,4}\\Z')
+      - item.value | int <= 65535
+    fail_msg: "{{ item.key }} must be a TCP port, 1-65535 (got '{{ item.value }}')"
+    quiet: true
+  loop: >-
+    {{ {'hyperi_receiver_port_audit': hyperi_receiver_port_audit,
+        'hyperi_receiver_port_syslog': hyperi_receiver_port_syslog} | dict2items }}
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Check the TLS settings
+  when: hyperi_receiver_transport in ['tls', 'relp-tls']
+  block:
+    - name: Check that the TLS file paths are absolute and unquoted
+      ansible.builtin.assert:
+        that: item.value | length == 0 or item.value is match('^/[^"\\\\\s]+\\Z')
+        fail_msg: "{{ item.key }} must be an absolute path with no quotes or whitespace (got '{{ item.value }}')"
+        quiet: true
+      loop: >-
+        {{ {'hyperi_receiver_tls_ca_file': hyperi_receiver_tls_ca_file,
+            'hyperi_receiver_tls_client_cert_file': hyperi_receiver_tls_client_cert_file,
+            'hyperi_receiver_tls_client_key_file': hyperi_receiver_tls_client_key_file} | dict2items }}
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Check that the client certificate has its key
+      ansible.builtin.assert:
+        that: (hyperi_receiver_tls_client_cert_file | length > 0) == (hyperi_receiver_tls_client_key_file | length > 0)
+        fail_msg: Set hyperi_receiver_tls_client_cert_file and hyperi_receiver_tls_client_key_file together, or neither
+        quiet: true
+
+    # Without a client certificate librelp goes anonymous and checks nobody, whatever
+    # tls.authMode says (isAnonAuth in its tcp.c).
+    - name: Check that relp-tls can do what is asked
+      ansible.builtin.assert:
+        that: hyperi_receiver_transport != 'relp-tls' or (hyperi_receiver_tls_verify | bool) == (hyperi_receiver_tls_client_cert_file | length > 0)
+        fail_msg: >-
+          relp-tls checks both ends or neither. Set the two client files and leave hyperi_receiver_tls_verify
+          on, or turn it off and set neither file
+        quiet: true
+
+    - name: Check the server name
+      ansible.builtin.assert:
+        that: hyperi_receiver_tls_server_name is match('^[^"\\\\\s]*\\Z')
+        fail_msg: "hyperi_receiver_tls_server_name must have no quotes or whitespace (got '{{ hyperi_receiver_tls_server_name }}')"
+        quiet: true
+
+    # rsyslog compares names, so an address matches no certificate.
+    - name: Require a server name when the receiver address is an IP
+      ansible.builtin.assert:
+        that: >-
+          not hyperi_receiver_tls_verify | bool
+          or hyperi_receiver_tls_server_name | length > 0
+          or not (hyperi_linux_asked_for is match('^[0-9.]+$') or ':' in hyperi_linux_asked_for)
+        fail_msg: The receiver's address is an IP, so set hyperi_receiver_tls_server_name to the name in its certificate
+        quiet: true
+      vars:
+        hyperi_linux_asked_for: "{{ hyperi_receiver_address or hyperi_linux_cloudwatch_address }}"

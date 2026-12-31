@@ -1,72 +1,67 @@
 # Configuration reference
 
-Every variable the `hyperi_audit` role reads, what each ruleset level and overlay adds, and the `auditd.conf` values the role sets. Defaults live in `roles/hyperi_audit/defaults/main.yml`, and the ruleset in `roles/hyperi_audit/templates/hyperi-audit.rules.j2`. Set the variables in your inventory's `vars:` block, in `group_vars/`, or with `--extra-vars`.
+Every variable the `hyperi_linux` role reads, what each ruleset level and overlay adds, and the `auditd.conf` values the role sets. Defaults live in `ansible/roles/hyperi_linux/defaults/main.yml`, and the ruleset in `ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2`. Set the variables in your inventory's `vars:` block, in `group_vars/` in the inventory's folder, or with `--extra-vars`.
 
 ## Role variables
+
+A name with no `linux` in it means the same to the Windows and macOS roles and [hyperi-agent](https://github.com/hyperi-io/hyperi-agent), where they have it ([which system has which](https://github.com/hyperi-io/edge-integration-linux/blob/main/shared/rules/settings.json)). Set it once for all of them. A Mac can also take the transport `https`, which this role rejects, so set that in the `macos` group.
 
 The role checks its inputs before it touches the host, so a bad value fails the run in the first few tasks with a message naming the variable. The contents of a TLS profile are checked later, by the check itself once it is installed.
 
 | Variable | Default | Accepts | Effect |
 |---|---|---|---|
-| `hyperi_audit_receiver_address` | the value of `collector_address`, else empty | host name or IP address | The receiver for both streams. With forwarding on, empty sends to a [cloud log service](transport.md#cloud-log-services) or fails the run where the host has none. A value that holds anything but letters, digits, `.`, `:` and `-` fails the run. |
-| `hyperi_audit_cloud_copy` | `false` | `true`, `false` | With forwarding on and a receiver set, `true` also sends to the host's [cloud log service](transport.md#cloud-log-services) and fails the run where it has none. |
-| `hyperi_audit_cloudwatch_address` | empty | host name or IP address | The CloudWatch Logs syslog endpoint, used ahead of any agent on the host. Empty looks it up on AWS where the role needs a [cloud log service](transport.md#cloud-log-services) and the host has no agent. |
-| `hyperi_audit_forward` | `true` | `true`, `false` | `false` keeps auditd and its ruleset, removes the rsyslog forwarder and needs no receiver. If the forwarder set rsyslog's work directory ([transport](transport.md)), that setting goes too. Set your own first if other inputs use it. Use `false` on hosts where [hyperi-agent](https://github.com/hyperi-io/hyperi-agent) reads `audit.log` and the system log and ships them, so each record reaches the receiver once. |
-| `hyperi_audit_profiles` | the value of `hyperi_profiles`, else `[medium]` | a list of levels, overlays and service names, in any order | What to log. Everything named adds up. The highest level named wins and with none it is `medium`. See [Profiles](#profiles). |
-| `hyperi_audit_automation_users` | `[]` | account names, never `root` | Accounts whose commands are left out, such as the one your deployment tool logs in with. What they change is still logged, and so is each run of a program the rules name, such as `docker` or `curl`. |
-| `hyperi_audit_service_accounts` | `[]` | account names, never `root` | Accounts whose every command is logged under `service_exec`, or `webshell` where a web service has the account. For a service the role can't find by itself, such as a Node app. |
-| `hyperi_audit_service_folders` | `[]` | full paths of letters, digits, `.`, `_` and `-`, with no `/` at the end | Folders to log changes in, under `service_config`. For a container's config kept in a folder on the host. |
-| `hyperi_audit_secret_readers` | `[]` | full paths of programs, as above | Programs other than the service that may read its keys and data, such as restic. A backup run by cron counts as a person and logs each file it reads without this. Naming a script such as certbot does nothing, as the kernel sees its interpreter. |
-| `hyperi_audit_containers` | `false` | `true`, `false` | `true` logs the commands run inside containers too, under `container_exec`. It needs AppArmor or SELinux on ([containers](containers.md)). On a Kubernetes node each health check that runs a command is an event. |
-| `hyperi_audit_user_watch_max` | `20` | integer, 0 or more | How many login accounts get the rules on files in a home folder, such as `authorized_keys`, cloud logins and systemd units. Accounts with a login shell and a home directory qualify. |
-| `hyperi_audit_transport` | `tcp` | `tcp`, `syslog-tls`, `relp`, `relp-tls` | How both streams leave the host. See [transport](transport.md). |
-| `hyperi_audit_tls_mode` | `anon` | `anon`, `server`, `mutual` | TLS trust for `syslog-tls` and `relp-tls`. `relp-tls` takes `anon` or `mutual`. Ignored for `tcp` and `relp`. |
-| `hyperi_audit_tls_ca_file` | empty | absolute path on the endpoint | CA that signed the receiver's certificate. Required for `server` and `mutual`. |
-| `hyperi_audit_tls_client_cert` | empty | absolute path on the endpoint | The endpoint's certificate. Required for `mutual`. |
-| `hyperi_audit_tls_client_key` | empty | absolute path on the endpoint | The endpoint's private key. Required for `mutual`. |
-| `hyperi_audit_tls_permitted_peer` | empty | a certificate name, no spaces or quotes | The name the receiver's certificate must carry under `server` and `mutual`. Empty means the receiver address, or the service's name for a CloudWatch Logs `vpce-` name. Required when the receiver address is an IP. |
-| `hyperi_audit_attack_labels` | `false` | `true`, `false` | `true` starts an audit key with its MITRE ATT&CK technique id, where one maps ([ATT&CK labels](#attck-labels)). |
-| `hyperi_audit_port_audit` | `12201` | 1 to 65535 | Your receiver's port for the audit stream. A [cloud log service](transport.md#cloud-log-services) has its own. |
-| `hyperi_audit_port_syslog` | `12205` | 1 to 65535 | Your receiver's port for the syslog stream. |
-| `hyperi_audit_compliance` | `false` | `true`, `false` | `true` installs an hourly check that reports what TLS the host's own libraries offer ([TLS compliance reports](tls-compliance.md)). Also audits changes to the check's four folders, under the key `logging` (`T1685_logging` with labels on). Setting this or `hyperi_audit_forward` to `false` removes the check. Its account and records stay until the role itself is removed ([uninstall](uninstall.md)). |
-| `hyperi_audit_compliance_profile` | `cnsa2` | `cnsa2`, `cnsa2-strict` or a mapping | The profile the check judges against. |
-| `hyperi_audit_state` | `present` | `present`, `absent` | `absent` takes the role off the host and puts back what it changed ([uninstall](uninstall.md)). `hyperi_audit_start_services` is the one other setting it reads. |
-| `hyperi_audit_start_services` | `true` | boolean | `false` writes the config and leaves services alone, `hyperi-tls.timer` included. The container harness uses it, because its containers run no init. |
+| `hyperi_receiver_address` | empty | host name or IP address | The receiver for both streams. With forwarding on, empty sends to a [cloud log service](transport.md#cloud-log-services) or fails the run where the host has none. A value that holds anything but letters, digits, `.`, `:` and `-` fails the run. |
+| `hyperi_linux_cloud_copy` | `false` | `true`, `false` | With forwarding on and a receiver set, `true` also sends to the host's [cloud log service](transport.md#cloud-log-services) and fails the run where it has none. |
+| `hyperi_linux_cloudwatch_address` | empty | host name or IP address | The CloudWatch Logs syslog endpoint, used ahead of any agent on the host. Empty looks it up on AWS where the role needs a [cloud log service](transport.md#cloud-log-services) and the host has no agent. |
+| `hyperi_forward` | `true` | `true`, `false` | `false` keeps auditd and its ruleset, removes the rsyslog forwarder and needs no receiver. If the forwarder set rsyslog's work directory ([transport](transport.md)), that setting goes too. Set your own first if other inputs use it. Use `false` on hosts where [hyperi-agent](https://github.com/hyperi-io/hyperi-agent) reads `audit.log` and the system log and ships them, so each record reaches the receiver once. |
+| `hyperi_profiles_<group>` | none | a list of levels, overlays, service names and `tls-check`, in any order, with at least one in it | What to log, by inventory group. `hyperi_profiles_host` is the host's own list. Everything named adds up over all the host's groups. The highest level wins. With none it is `medium`. See [Profiles](#profiles). |
+| `hyperi_linux_profiles` | `[]` | the same, or empty | Replaces what the host's groups bring, for this role alone. Empty keeps theirs. |
+| `hyperi_leave_out` | `[]` | overlays and service names | Takes these off, whichever group brings them. A level in it stops the run. |
+| `hyperi_linux_automation_users` | `[]` | account names, never `root` | Accounts whose commands are left out, such as the one your deployment tool logs in with. What they change is still logged, and so is each run of a program the rules name, such as `docker` or `curl`. |
+| `hyperi_linux_service_accounts` | `[]` | account names, never `root` | Accounts whose every command is logged under `service_exec`, or `webshell` where a web service has the account. For a service the role can't find by itself, such as a Node app. |
+| `hyperi_linux_service_folders` | `[]` | full paths of letters, digits, `.`, `_` and `-`, with no `/` at the end | Folders to log changes in, under `service_config`. For a container's config kept in a folder on the host. |
+| `hyperi_linux_secret_readers` | `[]` | full paths of programs, as above | Programs other than the service that may read its keys and data, such as restic. A backup run by cron counts as a person and logs each file it reads without this. Naming a script such as certbot does nothing, as the kernel sees its interpreter. |
+| `hyperi_containers` | `false` | `true`, `false` | `true` logs the commands run inside containers too, under `container_exec`. It needs AppArmor or SELinux on ([containers](containers.md)). On a Kubernetes node each health check that runs a command is an event. |
+| `hyperi_linux_user_watch_max` | `20` | integer, 0 or more | How many login accounts get the rules on files in a home folder, such as `authorized_keys`, cloud logins and systemd units. Accounts with a login shell and a home directory qualify. |
+| `hyperi_receiver_transport` | `tcp` | `tcp`, `tls`, `relp`, `relp-tls` | How both streams leave the host ([transport](transport.md)). `relp-tls` needs both client files, or `hyperi_receiver_tls_verify: false` and neither. |
+| `hyperi_receiver_tls_verify` | `true` | `true`, `false` | `false` encrypts and doesn't check whose certificate it is ([TLS](transport.md#tls-checks-the-receivers-certificate)). Ignored for `tcp` and `relp`. |
+| `hyperi_receiver_tls_ca_file` | empty | absolute path on the endpoint | The CA that signed the receiver's certificate. Empty takes the ones the distro trusts. |
+| `hyperi_receiver_tls_client_cert_file` | empty | absolute path on the endpoint | The host's own certificate, for a receiver that asks for one. |
+| `hyperi_receiver_tls_client_key_file` | empty | absolute path on the endpoint | The key of that certificate. Set both or neither. |
+| `hyperi_receiver_tls_server_name` | empty | a certificate name, no spaces or quotes | The name the receiver's certificate must have. Empty means the receiver address, or the service's name for a CloudWatch Logs `vpce-` name. Required when the receiver address is an IP and the certificate is checked. |
+| `hyperi_attack_labels` | `false` | `true`, `false` | `true` starts an audit key with its MITRE ATT&CK technique id, where one maps ([ATT&CK labels](#attck-labels)). |
+| `hyperi_receiver_port_audit` | `12201` | 1 to 65535 | Your receiver's port for the audit stream. A [cloud log service](transport.md#cloud-log-services) has its own. |
+| `hyperi_receiver_port_syslog` | `12205` | 1 to 65535 | Your receiver's port for the syslog stream. |
+| `hyperi_tls_check_profile` | `cnsa2` | `cnsa2`, `cnsa2-strict` or a mapping | What the hourly TLS check compares with. `tls-check` in the profiles turns the check on ([TLS check](tls-check.md)). |
+| `hyperi_noise_filter`, `hyperi_noise_filter_except` | `true`, `[]` | | Nothing on Linux. On Windows and macOS they leave known noise out. In auditd the first matching rule wins, so a rule for that would change what the ones under it do. |
+| `hyperi_linux_state` | `present` | `present`, `absent` | `absent` takes the role off the host and puts back what it changed ([uninstall](uninstall.md)). It also reads `hyperi_linux_purge` and `hyperi_linux_start_services`. |
+| `hyperi_linux_purge` | `false` | `true`, `false` | With `absent`, `true` also deletes the records the receiver never took, and `/var/log/audit` where the role installed auditd. |
+| `hyperi_linux_arrival_check` | empty | full path of a task file | Runs after the connection check, on hosts that forward and start services, to see that an event reached your receiver ([how](deploying-to-a-fleet.md#checking-that-an-event-arrives)). A wrong path fails at that step. |
+| `hyperi_linux_boot_audit` | `true` | `true`, `false` | `true` puts `audit=1` on the kernel's boot line, which the host takes at its next reboot ([why](security-considerations.md#boot-with-audit1)). `false` takes off what the role put there. |
+| `hyperi_linux_start_services` | `true` | boolean | `false` writes the config and leaves services alone, `hyperi-tls.timer` included. The container harness uses it, because its containers run no init. |
 
 TLS file paths must be absolute with no quotes or whitespace, because they land inside rsyslog config.
 
 ### ATT&CK labels
 
-A key names what a rule watches for, such as `root_tmp` for a program root ran from `/tmp`. With `hyperi_audit_attack_labels: true` it starts with the MITRE ATT&CK technique id where one maps: `T1059_root_tmp`. A key with two techniques has both ids, as in `T1040_T1049_sniff`. An id says the event is relevant to a technique. It isn't a detection.
+A key names what a rule watches for, such as `root_tmp` for a program root ran from `/tmp`. With `hyperi_attack_labels: true` it starts with the MITRE ATT&CK technique id where one maps: `T1059_root_tmp`. A key with two techniques has both ids, as in `T1040_T1049_sniff`. An id says the event is relevant to a technique. It isn't a detection.
 
 - The ids come from [shared/rules/labels/linux.json](../shared/rules/labels/linux.json), the list hyperi-agent uses too. An id MITRE retires changes there. So a key's id can change with a release but the name after it doesn't.
 - `network_connect_4` and `susp_activity` never get an id, because SigmaHQ's rules match them whole.
 - Turning labels on or off renames the keys. Change your saved searches with it. A host with locked rules sends the old keys until its next reboot. The receiver gets both forms until your last host has rebooted.
 
-### Deprecated variables
-
-`collector_address` still works and will go in a later major release. It is read as the receiver when `hyperi_audit_receiver_address` is unset.
-
-These are gone and the role stops where one is still set:
-
-| Was | Now |
-|---|---|
-| `hyperi_audit_level: medium` | `hyperi_audit_profiles: [medium]` |
-| `hyperi_audit_use_cases: [webserver]` | `web` in `hyperi_audit_profiles` |
-| `hyperi_audit_use_cases: [container-host]` | `container` in `hyperi_audit_profiles` |
-| `hyperi_audit_use_cases: [edge]` | nothing. `medium` no longer logs every connection |
-| `hyperi_audit_profile_override: internet` | `hyperi_audit_profiles: [medium, web]` |
-| `hyperi_audit_webserver_users` | the role finds the account of each web server it knows. `hyperi_audit_service_accounts` takes your app's own, and one the list hasn't got such as `lighttpd`, under the key `service_exec` |
-
 ## Profiles
 
-`hyperi_audit_profiles` takes a level, any overlays and any service by name:
+Give each inventory group its list. A host gets the lists of every group it's in:
 
 ```yaml
-hyperi_audit_profiles: [medium, web, postgresql]
+# group_vars/all.yml
+hyperi_profiles_all: [medium]
+# group_vars/webservers.yml
+hyperi_profiles_webservers: [web, postgresql]
 ```
 
-Unset, it takes `hyperi_profiles`, one list for the Linux, Windows and macOS roles and hyperi-agent. Set `hyperi_audit_profiles` where the Linux hosts need a list of their own.
+The variable is `hyperi_profiles_` and the group's name, with anything but letters, digits and `_` turned to `_`. The run stops on one that names no group of the host. It also stops on a bare `hyperi_profiles`. There's more in [the shared fleet steps](../shared/ansible/shared/fleet.md#profiles).
 
 - A level says how much to log about people and the system. An overlay adds what matters for the services a host runs.
 - Nothing in the list takes a rule away, and the order doesn't matter. `medium` holds all of `low`, and `high` holds all of `medium`.
@@ -126,7 +121,7 @@ An overlay adds rules for the services in it that the host has. Name one service
 
 | Overlay | Services |
 | --- | --- |
-| `web` | `nginx`, `apache`, `tomcat`, `node`, `php-fpm`, `caddy` |
+| `web` | `nginx`, `lighttpd`, `apache`, `tomcat`, `node`, `php-fpm`, `caddy` |
 | `proxy` | `nginx`, `caddy`, `haproxy`, `squid`, `traefik`, `envoy`, `varnish`, `keepalived` |
 | `dns` | `coredns`, `bind`, `unbound`, `dnsmasq`, `powerdns`, `knot`, `nsd` |
 | `dhcp` | `kea`, `isc-dhcpd` |
@@ -160,15 +155,15 @@ What each service adds, where it has one:
 | `webshell`, `service_exec` | Any command its account runs, `curl` and the other tools with keys of their own included. With `web` or the service named, a web service's account gets `webshell`. Under `proxy` alone it's `service_exec`. Left out where the service starts programs by design, such as mail servers, or where its config says it does, such as PostgreSQL with an archive command |
 | `webroot_exec` | With `web`, a program run from a web root |
 
-The list of paths and accounts is in [services.yml](../roles/hyperi_audit/vars/services.yml). It's made from the list hyperi-agent and our Windows and macOS integrations share, and [profile-exceptions.yml](https://github.com/hyperi-io/edge-integration-linux/blob/main/scripts/profile-exceptions.yml) has where this role differs and why. [Coverage](coverage.md) has what each profile sees.
+The list of paths and accounts is in [services.yml](../ansible/roles/hyperi_linux/vars/services.yml). It's made from the list hyperi-agent and our Windows and macOS integrations share, and [profile-exceptions.yml](https://github.com/hyperi-io/edge-integration-linux/blob/main/scripts/profile-exceptions.yml) has where this role differs and why. [Coverage](coverage.md) has what each profile sees.
 
 - `connections` is for hosts with no flow logs. At 100 connections a second and about 1 KB an event, the default 500 MB of audit log holds about 85 minutes.
 - `build` watches those login files without logging every command. A runner's jobs have no login session, so there a read logs for any process, `docker`, `podman` and `ssh` reading their own included.
-- `node` has no unit, config or account of its own to find. Name its account in `hyperi_audit_service_accounts`.
+- `node` has no unit, config or account of its own to find. Name its account in `hyperi_linux_service_accounts`.
 - A service built from source is found only at the paths in the list. The role says when an overlay found none of its services, so name its account and folder.
-- Monitoring agents such as Zabbix start a shell for each check, and that logs as `service_shell`. Name the agent's account in `hyperi_audit_automation_users` to leave it out.
+- Monitoring agents such as Zabbix start a shell for each check, and that logs as `service_shell`. Name the agent's account in `hyperi_linux_automation_users` to leave it out.
 - Proxmox mounts `/etc/pve` after the rules are locked at boot, so changes there aren't seen. Its own task log has them.
-- A service told to use another config path by its start-up flags isn't covered. Name the folder in `hyperi_audit_service_folders`.
+- A service told to use another config path by its start-up flags isn't covered. Name the folder in `hyperi_linux_service_folders`.
 
 ### A developer's machine
 
@@ -188,7 +183,7 @@ The list of paths and accounts is in [services.yml](../roles/hyperi_audit/vars/s
 - Files inside a project aren't watched, such as `.env`, `.vscode/tasks.json` and `.git/hooks`. A rule takes one path, with no wildcards.
 - An ssh key with a name of its own isn't watched. The rule covers `id_rsa`, `id_ecdsa`, `id_ed25519` and the two hardware key names. A rule on all of `~/.ssh` would be checked on every system call, once for each account.
 
-The files are in [vars/main.yml](../roles/hyperi_audit/vars/main.yml).
+The files are in [vars/main.yml](../ansible/roles/hyperi_linux/vars/main.yml).
 
 ## auditd.conf
 

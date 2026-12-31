@@ -1,6 +1,6 @@
 # edge-integration-linux architecture
 
-edge-integration-linux is one Ansible role, `hyperi_audit`, that turns a Linux host into an audit source: auditd writes kernel audit records to a file, and rsyslog follows that file and forwards it, with the host's syslog, to a syslog receiver such as EdgeStream Hub.
+edge-integration-linux is one Ansible role, `hyperi_linux`, that turns a Linux host into an audit source: auditd writes kernel audit records to a file, and rsyslog follows that file and forwards it, with the host's syslog, to a syslog receiver such as EdgeStream Hub.
 
 ```mermaid
 flowchart LR
@@ -49,7 +49,7 @@ With your own receiver, audit records and syslog leave the host through one rsys
 4. Everything rsyslog receives from local programs goes to the syslog port, TCP 12205 by default, except lines [the tag filter](security-considerations.md) keeps on the host. The audit lines never reach that catch-all, so each record arrives once.
 5. Each stream has a separate disk-assisted queue. While the syslog receiver is unreachable, records spool to rsyslog's work directory, up to 1 GB a stream, survive an rsyslog restart, and retry without limit.
 
-With `hyperi_audit_compliance` on, a systemd timer also runs a short check each hour that writes records to a file, and rsyslog sends that file to the syslog port through a queue of its own ([TLS compliance reports](tls-compliance.md)). Any other line logged on the host under `hyperi-tls` stays there, with the check on or off.
+With `tls-check` in the profiles, a systemd timer also runs a short check each hour that writes records to a file, and rsyslog sends that file through a queue of its own to the syslog port, or to the audit port of a cloud agent ([TLS check](tls-check.md)). Any other line logged on the host under `hyperi-tls` stays there, with the check on or off.
 
 The transport is plain TCP unless you pick TLS or RELP ([transport](transport.md)).
 
@@ -61,13 +61,13 @@ The transport is plain TCP unless you pick TLS or RELP ([transport](transport.md
 | auditd | The distro's audit daemon. The role sets nine `auditd.conf` values and loads the rules. | [configuration](configuration.md#auditdconf) |
 | audit.log | The file between auditd and rsyslog, readable by rsyslog's group. | [ADR 0001](decisions/0001-auditd-to-file-to-rsyslog-not-audisp.md) |
 | Local programs | Anything that logs through syslog on the host. | |
-| TLS check | Off by default. A timer runs it each hour. | [TLS compliance reports](tls-compliance.md) |
-| records.ndjson | The file between the TLS check and rsyslog. | [TLS compliance reports](tls-compliance.md#what-runs-on-the-host) |
+| TLS check | Off by default. A timer runs it each hour. | [TLS check](tls-check.md) |
+| records.ndjson | The file between the TLS check and rsyslog. | [TLS check](tls-check.md#what-runs-on-the-host) |
 | rsyslog | The distro's rsyslog with one drop-in, `/etc/rsyslog.d/99-hyperi-rsyslog.conf`. | [transport](transport.md) |
 
 ## External dependencies
 
-The role installs these distro packages: `rsyslog`, `audit` (`auditd` on Debian and Ubuntu), `audit-rules` and `findutils` where they're missing, the [rsyslog module](transport.md) for a TLS or RELP transport, and the SELinux policy tools on SELinux hosts where the role forwards. Turning the [TLS reports](tls-compliance.md#what-runs-on-the-host) on also installs `python3`, `logrotate`, `util-linux`, the package with `useradd` and our own Python program. The role upgrades `rsyslog`, its module and the audit package to the distro's latest release on every run.
+The role installs these distro packages: `rsyslog`, `audit` (`auditd` on Debian and Ubuntu), `audit-rules` and `findutils` where they're missing, the [rsyslog module](transport.md) for a TLS or RELP transport, `ca-certificates` (and `ca-certificates-mozilla` on SUSE) where TLS checks the receiver against the distro's own list, and the SELinux policy tools on SELinux hosts where the role forwards. Turning the [TLS check](tls-check.md#what-runs-on-the-host) on also installs `python3`, `logrotate`, `util-linux`, the package with `useradd` and our own Python program. The role upgrades `rsyslog`, its module and the audit package to the distro's latest release on every run.
 
 The syslog receiver is the one swappable part. Any receiver that takes syslog over TCP works, and EdgeStream Hub is HyperI's (https://hyperi-io.github.io/edgestream-hub/). Ansible runs on a control node and reaches each host over SSH, so the hosts need no agent.
 
@@ -78,14 +78,15 @@ The role runs the same tasks on every host in the same order, and each task deci
 ```mermaid
 flowchart LR
     accTitle: L4 Detail -- Role task flow
-    accDescr: The role validates its inputs, installs packages, installs or removes the TLS check, writes the rsyslog drop-in, the auditd config and rules and the SELinux policy, decides whether to restart, then restarts the services and loads the rules.
+    accDescr: The role validates its inputs and installs packages and the TLS check where the profiles have it. It writes the rsyslog drop-in, the auditd config and rules and the SELinux policy, restarts what changed and loads the rules, then checks rsyslog is connected to the receiver. When one of those steps fails, the last config that worked goes back where there is one.
 
-    validate["Validate inputs"] --> install["Packages,<br/>TLS check"] --> write["Write rsyslog,<br/>auditd, SELinux"] --> decide["Decide restart"] --> restart["Restart, load<br/>rules"]
+    install["Validate, install<br/>packages"] --> write["Write rsyslog,<br/>auditd, SELinux"] --> restart["Restart,<br/>load rules"] --> verify["Check the<br/>connection"]
+    verify -. "a step failed" .-> back["Put back the<br/>last config"]
 
     classDef default fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
 ```
 
-*Figure 2. L4 Detail -- Role task flow. The SELinux policy is written on SELinux hosts, and the last two steps are skipped when `hyperi_audit_start_services` is false. A removal runs `remove.yml` in place of all this.* Up: [L3 Components -- edge-integration-linux endpoint](architecture.md).
+*Figure 2. L4 Detail -- Role task flow. The SELinux policy is written on SELinux hosts that forward. The restart is skipped when `hyperi_linux_start_services` is false. The connection check is skipped then and when `hyperi_forward` is false. The boot line comes after all that, and a TLS check that's turned off goes last. A removal runs `remove.yml` in place of all this.* Up: [L3 Components -- edge-integration-linux endpoint](architecture.md).
 
 What changes from host to host:
 
@@ -101,7 +102,7 @@ What changes from host to host:
 
 ## Design considerations
 
-- Both streams are plaintext by default, and `syslog-tls` or `relp-tls` encrypts what goes to the receiver. A [cloud copy](transport.md#cloud-log-services) is always plain TCP. [Security considerations](security-considerations.md) covers what the role changes on the host.
+- Both streams are plaintext by default. `tls` or `relp-tls` encrypts what goes to the receiver. A [cloud copy](transport.md#cloud-log-services) is always plain TCP. [Security considerations](security-considerations.md) covers what the role changes on the host.
 - The disk-assisted queues hold records through a receiver outage. `--backlog_wait_time 0` trades lost events for a host that never stalls on a full kernel backlog.
 - The role fingerprints each service's config, `auditd.conf` and `rules.d` for auditd and `rsyslog.conf`, `rsyslog.d` and the SELinux policy source for rsyslog. It restarts a service when its fingerprint differs from the one in `/var/lib/hyperi_audit/applied.json`, and writes that file only after the restart and rule load succeed. A run that fails part-way is finished by the next one. It then logs how many of the merged rules the kernel holds.
 - Every rule costs each syscall it can match, so the ruleset uses the cheapest form each watch allows ([the cost of a rule](rulesets.md#the-cost-of-a-rule)).

@@ -123,12 +123,12 @@ What each adds to the level under it.
 | A service's keys or secrets are read by another program | every service overlay | `service_secret` | T1552 | Reports: [1](https://www.crowdstrike.com/en-us/blog/crowdstrike-observed-llm-assisted-campaign-against-apereo-cas/) |
 | A virtual machine is stopped, or its backups lose their protection, by command | `hypervisor` | `service_tool` | T1489, T1490 | Reports: [1](https://privum.cloud/blog/proxmox-ransomware-pay2key-backups-hypervisor-security/) |
 | A database is set to run commands on its host, or does | `database` | `service_exec` | T1505.001, T1059 | The command it runs, not the setting. Not Oracle's, nor PostgreSQL's where it archives with a command of its own. Reports: [1](https://www.wiz.io/blog/postgresql-cryptomining) |
-| One program opens several services' login files | `developer`, `build` | `cred_read` | T1552.001 | The files in hyperi_audit_login_files and hyperi_audit_developer_login_files, where their folder was there when the rules loaded. An ssh key whose name isn't one of the five standard ones isn't seen. Reports: [1](https://securitylabs.datadoghq.com/articles/shai-hulud-2.0-npm-worm/) |
+| One program opens several services' login files | `developer`, `build` | `cred_read` | T1552.001 | The files in hyperi_linux_login_files and hyperi_linux_developer_login_files, where their folder was there when the rules loaded. An ssh key whose name isn't one of the five standard ones isn't seen. Reports: [1](https://securitylabs.datadoghq.com/articles/shai-hulud-2.0-npm-worm/) |
 | A hook, tool list or editor task is written that an AI agent or editor runs by itself | `developer`, `build` | `autorun` | T1546 | Files in a home folder, not in a project. ~/.claude.json is left out, as Claude Code rewrites it all day. Reports: [1](https://labs.cloudsecurityalliance.org/research/csa-research-note-agent-instruction-file-poisoning-20261027/) [2](https://www.stepsecurity.io/blog/mini-shai-hulud-is-back-a-self-spreading-supply-chain-attack-hits-the-npm-ecosystem) |
 | An editor extension is installed or updated | `developer` | `extension` | T1176.002 | When and by what, not which extension |
 | Settings, denied file opens and tools run that the DISA STIGs and CIS name and no level has | `compliance` | `privileged`, `denied`, `perm_mod`, `filedel` | - | - |
 | Somebody signs in over a VPN, with the account and the address | `vpn` | system log | T1133 | From the VPN's own log. No audit rule can see it |
-| The TLS settings of the host and its services, against a profile | `tls-check` | - | - | Turned on by `hyperi_audit_compliance`, with forwarding on, and not by a profile |
+| The TLS settings of the host and its services, against a profile | `tls-check` | - | - | Needs forwarding on. On Linux it reads the defaults of OpenSSL and GnuTLS, not the services' settings |
 
 ## What the standards ask for
 

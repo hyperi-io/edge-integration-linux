@@ -3,6 +3,7 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../test"
+uv run --locked python ../scripts/copy_shared.py
 uv run --locked python ../scripts/render_services.py
 uv run --locked python ../scripts/render_docs.py
 uv run --locked ansible-playbook render_reference.yml

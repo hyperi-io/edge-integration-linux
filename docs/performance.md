@@ -2,7 +2,7 @@
 
 <!-- doc-age: history -->
 
-What each audit ruleset costs a working server, and how many events auditd can take. To change a table or chart, change its file in `docs/data/` and run `test/lab/bench_docs.py page`.
+What each audit ruleset costs a working server, and how many events auditd can take. To change a table or chart, change its file in `docs/data/` and run `cd test && uv run --locked python lab/bench_docs.py page` with `merrow` on your `PATH`. The stall table is edited by hand.
 
 ## One rule and one event
 
@@ -10,7 +10,7 @@ What each audit ruleset costs a working server, and how many events auditd can t
 
 | Clock cycles | Check a rule on a call | Log an event | Checks one event pays for |
 | --- | ---: | ---: | ---: |
-| debian-13 | 11 | 156,249 | 13,748 |
+| debian-13 | 11 | 151,959 | 14,293 |
 | rocky-9 | 10 | 510,049 | 50,985 |
 
 <!-- /bench -->
@@ -30,8 +30,8 @@ Kernel 6.12.122+deb13-cloud-amd64 on two cores of a 12th Gen Intel(R) Core(TM) i
 | Level | Rules checked on every call | Job nearest its cap | CPU added | Cap |
 | --- | ---: | --- | ---: | ---: |
 | low | 59 | Valkey, GETs on 200 connections | +19% | 25% |
-| medium | 75 | nginx, proxying each request | +28% | 30% |
-| high | 98 | nginx, a 1 KB file | +34% | 40% |
+| medium | 75 | nginx, a 1 KB file | +25% | 30% |
+| high | 98 | Valkey, GETs on 200 connections | +35% | 40% |
 
 <!-- /bench -->
 
@@ -46,13 +46,13 @@ CPU for each request or job, against no rules:
 
 | Workload | stig | low | medium | high | two runs with no rules |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| nginx, a 1 KB file | +9% | +17% | +24% | +34% | 1% |
-| nginx, proxying each request | +9% | +17% | +28% | +32% | 3% |
-| PostgreSQL, one-row reads | +3% | +8% | +10% | +13% | 2% |
-| PostgreSQL, writes | +12% | +11% | +11% | +11% | 3% |
-| Valkey, GETs on 200 connections | +3% | +19% | +21% | +32% | 5% |
-| make, 150 C files | +5% | +8% | +11% | +21% | 4% |
-| unpack, chmod and delete 2,000 files | +146% | +11% | +16% | +339% | 6% |
+| nginx, a 1 KB file | +8% | +18% | +25% | +34% | 1% |
+| nginx, proxying each request | +8% | +14% | +21% | +30% | 1% |
+| PostgreSQL, one-row reads | +3% | +6% | +8% | +12% | 1% |
+| PostgreSQL, writes | +8% | +10% | +5% | +13% | 2% |
+| Valkey, GETs on 200 connections | +7% | +19% | +22% | +35% | 5% |
+| make, 150 C files | +5% | +8% | +9% | +20% | 0% |
+| unpack, chmod and delete 2,000 files | +171% | +24% | +19% | +362% | 6% |
 
 <!-- /bench -->
 
@@ -62,12 +62,12 @@ One system call, or the few it takes to open and close a file, make a connection
 
 | Clock cycles a call | no rules | stig | low | medium | high |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `getppid`, the cheapest call there is | 330 | 519 | 777 | 1,038 | 1,444 |
-| write 64 bytes | 841 | 1,067 | 1,468 | 1,722 | 2,058 |
-| open and close a file | 3,494 | 4,795 | 5,681 | 6,423 | 6,527 |
-| stat a file | 1,493 | 2,228 | 2,931 | 3,405 | 3,776 |
-| TCP connect, accept and close | 42,970 | 45,590 | 50,010 | 49,790 | 99,290 |
-| start a program | 1,202,000 | 1,320,000 | 1,370,000 | 1,261,000 | 2,079,000 |
+| `getppid`, the cheapest call there is | 334 | 480 | 780 | 929 | 1,376 |
+| write 64 bytes | 817 | 1,048 | 1,417 | 1,629 | 2,054 |
+| open and close a file | 3,451 | 4,784 | 5,574 | 6,715 | 7,079 |
+| stat a file | 1,468 | 2,243 | 2,939 | 3,384 | 3,617 |
+| TCP connect, accept and close | 42,958 | 45,699 | 47,631 | 50,706 | 91,796 |
+| start a program | 1,166,400 | 1,295,870 | 1,228,840 | 1,376,510 | 1,914,820 |
 
 <!-- /bench -->
 
@@ -289,7 +289,7 @@ A stalled disk can stop auditd reading for a second or two. What the kernel does
 - `lost` said 0 every time, so nothing on the host shows it.
 - A deeper backlog doesn't help. Once auditd's socket is full the kernel waits about half a second, and without `audit=1` it then throws away everything it holds ([`kauditd_hold_skb`](https://github.com/torvalds/linux/blob/v6.12/kernel/audit.c)).
 
-So boot with [`audit=1`](security-considerations.md#boot-with-audit1). `test/lab/stall.py` runs it again, and each count is in [the data](https://github.com/hyperi-io/edge-integration-linux/blob/main/docs/data/auditd-stall.tsv).
+So the role boots a host with [`audit=1`](security-considerations.md#boot-with-audit1). `test/lab/stall.py` runs it again, and each count is in [the data](https://github.com/hyperi-io/edge-integration-linux/blob/main/docs/data/auditd-stall.tsv).
 
 ## How it is measured
 

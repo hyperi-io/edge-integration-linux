@@ -273,8 +273,25 @@ def cmd_conf(args: argparse.Namespace) -> None:
     wait_until(lambda: "auditd" in process_ids(), "auditd to start")
 
 
+def nowhere(rule: str) -> bool:
+    """Return True for a rule on a folder or a program this VM lacks."""
+    program = re.search(r"-F exe!?=(\S+)", rule)
+    if program and not Path(program[1]).exists():
+        return True
+    path = re.search(r"(?:^-w |-F (?:path|dir)=)(\S+)", rule)
+    if not path:
+        return False
+    folder = path[1].endswith("/") or "-F dir=" in rule
+    return not (Path(path[1]) if folder else Path(path[1]).parent).exists()
+
+
 def cmd_load(args: argparse.Namespace) -> None:
-    """Load a ruleset without its final lock, and print what the kernel took."""
+    """Load a ruleset without its final lock, and print what the kernel took.
+
+    Raises:
+        SystemExit: The kernel refused a rule for more than a missing folder, so the
+            figures would be for fewer rules than a host has.
+    """
     run("auditctl", "-D")
     # A ruleset leaves its limits behind, and these are what `none` should have.
     run("auditctl", "-b", "8192")
@@ -299,6 +316,9 @@ def cmd_load(args: argparse.Namespace) -> None:
         refused = [
             kept[int(n) - 1] for n in re.findall(r"error in line (\d+)", done.stdout)
         ]
+        # The kernel holds a repeated rule already.
+        if wrong := [x for x in refused if not nowhere(x) and kept.count(x) == 1]:
+            raise SystemExit(f"{args.rules}: the kernel refused {wrong}")
     if args.backlog:
         run("auditctl", "-b", args.backlog)
     rules = [x for x in run("auditctl", "-l").splitlines() if x.startswith("-")]

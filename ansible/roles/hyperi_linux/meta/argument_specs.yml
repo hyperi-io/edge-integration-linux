@@ -1,0 +1,107 @@
+---
+argument_specs:
+  main: &spec
+    short_description: Deploys or removes the audit ruleset and the rsyslog forwarder
+    options:
+      hyperi_linux_state:
+        description: Whether the role is on the host. absent takes it off again.
+        choices: [present, absent]
+        default: present
+      hyperi_linux_purge:
+        description: With absent, also deletes the records the receiver never took, and the audit log where the role installed auditd.
+        type: bool
+        default: false
+      hyperi_linux_profiles:
+        description: Replaces the profiles the host's groups bring.
+        type: raw
+        default: []
+      hyperi_linux_cloud_copy:
+        description: Sends a copy to the cloud provider's log service, beside the receiver.
+        type: bool
+        default: false
+      hyperi_linux_cloudwatch_address:
+        description: The CloudWatch Logs syslog endpoint. Empty looks it up.
+        default: ""
+      hyperi_linux_automation_users:
+        description: Accounts whose commands are left out. Never root.
+        type: raw
+        default: []
+      hyperi_linux_service_accounts:
+        description: Accounts whose every command is logged. Never root.
+        type: raw
+        default: []
+      hyperi_linux_service_folders:
+        description: Folders to log changes in.
+        type: raw
+        default: []
+      hyperi_linux_secret_readers:
+        description: Programs that may read a service's keys and data unlogged.
+        type: raw
+        default: []
+      hyperi_linux_user_watch_max:
+        description: How many login accounts get the rules on files in a home folder.
+        type: raw
+        default: 20
+      hyperi_linux_boot_audit:
+        description: Puts audit=1 on the kernel's boot line, from the next reboot.
+        type: bool
+        default: true
+      hyperi_linux_arrival_check:
+        description: A task file of your own run last, to check that events arrived.
+        default: ""
+      hyperi_linux_start_services:
+        description: false writes the config and restarts nothing.
+        type: bool
+        default: true
+      hyperi_receiver_address:
+        description: Host name or IP address of the receiver. Empty sends to the cloud provider's log service.
+        default: ""
+      hyperi_receiver_transport:
+        description: How both streams leave the host.
+        choices: [tcp, tls, relp, relp-tls]
+        default: tcp
+      hyperi_receiver_port_audit:
+        description: The receiver's port for the audit records.
+        type: int
+        default: 12201
+      hyperi_receiver_port_syslog:
+        description: The receiver's port for the host's syslog.
+        type: int
+        default: 12205
+      hyperi_receiver_tls_verify:
+        description: Whether the receiver's certificate is checked.
+        type: bool
+        default: true
+      hyperi_receiver_tls_ca_file:
+        description: The CA that signed the receiver's certificate. Empty takes the ones the distro trusts.
+        default: ""
+      hyperi_receiver_tls_client_cert_file:
+        description: The host's own certificate, for a receiver that asks for one.
+        default: ""
+      hyperi_receiver_tls_client_key_file:
+        description: The key of that certificate.
+        default: ""
+      hyperi_receiver_tls_server_name:
+        description: The name in the receiver's certificate. Empty takes the receiver's address.
+        default: ""
+      hyperi_forward:
+        description: false where hyperi-agent on the same host sends.
+        type: bool
+        default: true
+      hyperi_attack_labels:
+        description: Puts MITRE ATT&CK ids in front of the audit keys.
+        type: bool
+        default: false
+      hyperi_containers:
+        description: Logs the commands run in containers too.
+        type: bool
+        default: false
+      hyperi_leave_out:
+        description: Overlays and services to leave off, whichever group brings them.
+        type: raw
+        default: []
+      hyperi_tls_check_profile:
+        description: What tls-check compares with, by name or as a mapping.
+        type: raw
+        default: cnsa2
+  check: *spec

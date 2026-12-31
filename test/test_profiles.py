@@ -4,8 +4,10 @@ Each case names keys the deployed ruleset must and must not carry. A key belongs
 to one layer or overlay, so a wrong selection shows up as a missing or extra key.
 """
 
+import json
 import re
 from collections.abc import Mapping
+from pathlib import Path
 
 import pytest
 
@@ -14,7 +16,7 @@ import harness
 # (extra vars, keys that must appear, keys that must not)
 SELECTIONS = [
     (
-        {"hyperi_audit_profiles": ["low"]},
+        {"hyperi_linux_profiles": ["low"]},
         ["root_tmp", "service_shell", "etc_write", "ssh_binary"],
         ["admin_exec", "chroot", "perm_mod"],
     ),
@@ -24,111 +26,34 @@ SELECTIONS = [
         ["perm_mod", "connect4", "session_exec", "webshell", "exclude"],
     ),
     (
-        {"hyperi_audit_profiles": ["high", "low"]},
+        {"hyperi_linux_profiles": ["high", "low"]},
         ["perm_mod", "connect4", "session_exec", "service_shell"],
         ["webshell", "exclude"],
     ),
     # The image has the folder for private keys and no web server.
     (
-        {"hyperi_audit_profiles": ["web"]},
+        {"hyperi_linux_profiles": ["web"]},
         ["admin_exec"],
         ["webshell", "service_secret", "session_exec"],
     ),
     (
-        {"hyperi_audit_automation_users": ["daemon"]},
+        {"hyperi_linux_automation_users": ["daemon"]},
         ["automation_ignore", "admin_exec"],
         [],
     ),
     (
         {
-            "hyperi_audit_service_accounts": ["daemon"],
-            "hyperi_audit_service_folders": ["/srv"],
+            "hyperi_linux_service_accounts": ["daemon"],
+            "hyperi_linux_service_folders": ["/srv"],
         },
         ["service_exec", "service_config"],
         ["webshell"],
     ),
 ]
 
-# (extra vars, a fragment of the message the run must fail with)
-INVALID = [
-    ({"hyperi_audit_profiles": ["extreme"]}, "hyperi_audit_profiles must be a list"),
-    ({"hyperi_audit_profiles": "medium"}, "hyperi_audit_profiles must be a list"),
-    ({"hyperi_audit_profiles": ["iis", "iiss"]}, "hyperi_audit_profiles must be a"),
-    ({"hyperi_audit_level": "low"}, "hyperi_audit_webserver_users are gone"),
-    ({"hyperi_audit_use_cases": ["web"]}, "hyperi_audit_webserver_users are gone"),
-    ({"hyperi_audit_webserver_users": ["x"]}, "hyperi_audit_webserver_users are gone"),
-    ({"hyperi_audit_profile_override": "x"}, "hyperi_audit_webserver_users are gone"),
-    ({"hyperi_audit_automation_users": ["root"]}, "account names without root"),
-    ({"hyperi_audit_automation_users": {"x": 1}}, "account names without root"),
-    ({"hyperi_audit_service_accounts": {"x": 1}}, "must be a list of account names"),
-    ({"hyperi_audit_service_accounts": ["root"]}, "can't have root in it"),
-    ({"hyperi_audit_service_accounts": None}, "must be a list of account names"),
-    ({"hyperi_audit_service_folders": ["srv/app"]}, "must be a list of full paths"),
-    ({"hyperi_audit_service_folders": ["/"]}, "must be a list of full paths"),
-    ({"hyperi_audit_secret_readers": ["/usr/bin/x\n"]}, "must be a list of full paths"),
-    (
-        {"hyperi_audit_attack_labels": None},
-        "hyperi_audit_attack_labels must be true or false",
-    ),
-    ({"hyperi_audit_compliance": "maybe"}, "hyperi_audit_compliance must be true"),
-    ({"hyperi_audit_transport": "udp"}, "hyperi_audit_transport must be one of"),
-    (
-        {"hyperi_audit_transport": "syslog-tls", "hyperi_audit_tls_mode": "none"},
-        "hyperi_audit_tls_mode must be one of",
-    ),
-    (
-        {"hyperi_audit_transport": "relp-tls", "hyperi_audit_tls_mode": "server"},
-        "relp-tls does not support tls_mode=server",
-    ),
-    (
-        {"hyperi_audit_transport": "syslog-tls", "hyperi_audit_tls_mode": "server"},
-        "hyperi_audit_tls_ca_file must be set",
-    ),
-    (
-        {
-            "hyperi_audit_transport": "syslog-tls",
-            "hyperi_audit_tls_mode": "mutual",
-            "hyperi_audit_tls_ca_file": "/etc/pki/ca.pem",
-            "hyperi_audit_tls_client_cert": "/etc/pki/client.pem",
-        },
-        "must both be set for tls_mode=mutual",
-    ),
-    (
-        {
-            "hyperi_audit_transport": "syslog-tls",
-            "hyperi_audit_tls_mode": "server",
-            "hyperi_audit_tls_ca_file": "relative/ca.pem",
-        },
-        "must be an absolute path",
-    ),
-    (
-        {
-            "hyperi_audit_transport": "syslog-tls",
-            "hyperi_audit_tls_mode": "server",
-            "hyperi_audit_tls_ca_file": "/etc/pki/ca.pem",
-            "hyperi_audit_receiver_address": "203.0.113.9",
-        },
-        "hyperi_audit_tls_permitted_peer must be set",
-    ),
-    ({"hyperi_audit_port_audit": "0"}, "must be a TCP port"),
-    ({"hyperi_audit_port_syslog": "70000"}, "must be a TCP port"),
-    ({"hyperi_audit_port_syslog": "12205x"}, "must be a TCP port"),
-    ({"hyperi_audit_receiver_address": "a,b"}, "must be a host name or IP address"),
-    (
-        {"hyperi_audit_receiver_address": "collector.example:6514"},
-        "must be a host name or IP address",
-    ),
-    ({"hyperi_audit_receiver_address": "-r.example"}, "must be a host name or IP"),
-    ({"hyperi_audit_user_watch_max": "-1"}, "must be a whole number"),
-    ({"hyperi_audit_receiver_address": ""}, "receiver address is not set"),
-    ({"hyperi_audit_forward": "maybe"}, "hyperi_audit_forward must be true or false"),
-]
-
 
 def _id(extra_vars: Mapping[str, object]) -> str:
-    return "-".join(
-        f"{k.removeprefix('hyperi_audit_')}={v}" for k, v in extra_vars.items()
-    )
+    return "-".join(f"{k.removeprefix('hyperi_')}={v}" for k, v in extra_vars.items())
 
 
 @pytest.mark.parametrize(
@@ -158,7 +83,7 @@ def test_attack_labels_are_off_until_a_site_turns_them_on(
     distro, name = representative
     for setting, key in (
         ({}, "root_tmp"),
-        ({"hyperi_audit_attack_labels": True}, r"T\d{4}[\w.]*_root_tmp"),
+        ({"hyperi_attack_labels": True}, r"T\d{4}[\w.]*_root_tmp"),
         ({}, "root_tmp"),
     ):
         harness.converge(distro, extra_vars=setting)
@@ -180,7 +105,7 @@ def test_a_persons_link_moves_no_rule_but_to_a_file_they_own(
     chown -hR site ."""
     assert harness.exec_in(name, script).returncode == 0
     try:
-        harness.converge(distro, extra_vars={"hyperi_audit_profiles": ["low"]})
+        harness.converge(distro, extra_vars={"hyperi_linux_profiles": ["low"]})
         rules = harness.read_file(name, harness.RULES_PATH)
         assert re.search(r"-F dir=/etc -k etc_write$", rules, re.MULTILINE)
         assert re.search(r"-F dir=/etc/sudoers.d -k sudoers$", rules, re.MULTILINE)
@@ -220,7 +145,7 @@ def test_rhel_6_stops_the_run_before_it_changes_anything(
         said = " ".join(ran.stdout.split())
         wanted = f"7 and later, and this host runs {distribution} 6.10"
         assert wanted in said, said[-3000:]
-        assert "TASK [hyperi_audit : Load the services" not in ran.stdout
+        assert "TASK [hyperi.linux.hyperi_linux : Install" not in ran.stdout
         assert not harness.exec_in(name, f"ls {ours}").stdout
     finally:
         undo = f"mv /tmp/os-release /etc/os-release && rm /etc/{release_file}"
@@ -243,18 +168,13 @@ def test_an_old_rsyslog_stops_the_run_before_any_config(
         assert ran.returncode != 0
         said = " ".join(ran.stdout.split())
         assert "7 or later, and this host has 6.6.0" in said, said[-3000:]
-        assert "TASK [hyperi_audit : Create the rsyslog drop-in" not in ran.stdout
+        assert (
+            "TASK [hyperi.linux.hyperi_linux : Create the rsyslog drop-in"
+            not in ran.stdout
+        )
         assert not harness.exec_in(name, f"ls {ours}").stdout
     finally:
         harness.exec_in(name, f"rm {stub}")
-
-
-def test_legacy_variable_still_names_the_receiver(
-    representative: tuple[Mapping, str],
-) -> None:
-    distro, name = representative
-    harness.converge(distro, extra_vars={"collector_address": "legacy-receiver"})
-    assert "legacy-receiver" in harness.read_file(name, harness.FORWARDER_PATH)
 
 
 def test_forward_off_keeps_the_rules_and_removes_the_forwarder(
@@ -266,9 +186,9 @@ def test_forward_off_keeps_the_rules_and_removes_the_forwarder(
     harness.converge(
         distro,
         extra_vars={
-            "hyperi_audit_forward": False,
-            "hyperi_audit_receiver_address": "",
-            "hyperi_audit_transport": "relp",
+            "hyperi_forward": False,
+            "hyperi_receiver_address": "",
+            "hyperi_receiver_transport": "relp",
         },
     )
     assert harness.exec_in(name, "dpkg -s rsyslog-relp").returncode != 0
@@ -278,15 +198,52 @@ def test_forward_off_keeps_the_rules_and_removes_the_forwarder(
     assert re.search(r"-k pam$", rules, re.MULTILINE)
 
 
-@pytest.mark.parametrize(
-    ("extra_vars", "message"), INVALID, ids=[_id(ev) for ev, _ in INVALID]
-)
-def test_invalid_input_fails_the_run(
-    extra_vars: dict[str, object],
-    message: str,
-    representative: tuple[Mapping, str],
+def _fleet(folder: Path, hosts: Mapping[str, Mapping]) -> tuple[int, str]:
+    """Run the fleet play over some hosts, each with its own variables."""
+    shared = {
+        "ansible_connection": "community.docker.docker",
+        "ansible_user": "root",
+        "hyperi_receiver_address": harness.RECEIVER_ADDRESS,
+        "hyperi_linux_start_services": False,
+    }
+    inventory = {"all": {"vars": shared, "children": {"linux": {"hosts": hosts}}}}
+    (folder / "hosts.yml").write_text(json.dumps(inventory), encoding="utf-8")
+    ran = harness.run(
+        ["ansible-playbook", "-i", str(folder / "hosts.yml"), "hyperi.linux.fleet"],
+        check=False,
+        cwd=harness.HERE,
+        env=harness.ansible_env(),
+    )
+    return ran.returncode, " ".join(ran.stdout.split())
+
+
+def test_the_fleet_play_leaves_out_a_host_that_does_not_answer(
+    representative: tuple[Mapping, str], tmp_path: Path
 ) -> None:
-    distro, _ = representative
-    result = harness.converge(distro, extra_vars=extra_vars, check=False)
-    assert result.returncode != 0, f"run with {extra_vars} succeeded"
-    assert message in result.stdout, result.stdout[-3000:]
+    _, name = representative
+    harness.exec_in(name, f"rm -f {harness.RULES_PATH}")
+    nobody = {
+        "ansible_connection": "ssh",
+        "ansible_host": "127.0.0.1",
+        "ansible_port": 1,
+    }
+    hosts = {"here": {"ansible_host": name}, "gone": nobody}
+    code, said = _fleet(tmp_path, hosts)
+    assert code != 0
+    assert "didn't answer and are as they were: gone" in said, said[-3000:]
+    assert "-k etc_write" in harness.read_file(name, harness.RULES_PATH)
+
+
+def test_a_bad_setting_on_one_host_stops_the_fleet_play_before_any_change(
+    representative: tuple[Mapping, str], tmp_path: Path
+) -> None:
+    _, name = representative
+    harness.exec_in(name, f"rm -f {harness.RULES_PATH}")
+    hosts = {
+        "here": {"ansible_host": name},
+        "typo": {"ansible_host": name, "hyperi_profiles_webserver": ["web"]},
+    }
+    code, said = _fleet(tmp_path, hosts)
+    assert code != 0
+    assert "hyperi_profiles_webserver is set" in said, said[-3000:]
+    assert harness.exec_in(name, f"test -e {harness.RULES_PATH}").returncode != 0

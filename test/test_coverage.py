@@ -24,10 +24,10 @@ BY = {
     if "linux" in row["on"]
 }
 KNOWN = ruleset.variables()
-LEVELS = KNOWN["hyperi_audit_levels"]
+LEVELS = KNOWN["hyperi_linux_levels"]
 SERVICE_OVERLAYS = {
     overlay
-    for service in KNOWN["hyperi_audit_services"].values()
+    for service in KNOWN["hyperi_linux_services"].values()
     for overlay in service["overlays"]
 }
 RECORDS = {
@@ -35,7 +35,7 @@ RECORDS = {
     *("USER_AUTH", "USER_LOGIN", "USER_START"),
 }
 HOME = ruleset.homes("/home/u")
-EVERYTHING = ("high", *KNOWN["hyperi_audit_overlays"])
+EVERYTHING = ("high", *KNOWN["hyperi_linux_overlays"])
 # low has these for fewer files.
 MORE_FILES = ({"cred_read"}, {"shellprofile"})
 
@@ -64,7 +64,7 @@ def test_no_rule_throws_a_record_away_that_shows_a_goal() -> None:
 
 
 def test_each_key_the_page_takes_from_the_shared_labels_is_a_rule_here() -> None:
-    extra = HOME | {"hyperi_audit_containers": True}
+    extra = HOME | {"hyperi_containers": True}
     rules = ruleset.parse(ruleset.render(EVERYTHING, lsm="both", extra=extra))
     held = {key for rule in rules if not rule.never for key in rule.keys}
     assert {x for named in render_docs.shared_keys().values() for x in named} <= held

@@ -425,7 +425,7 @@
       "keys": [
         "cred_read"
       ],
-      "note": "The files in hyperi_audit_login_files and hyperi_audit_developer_login_files, where their folder was there when the rules loaded. An ssh key whose name isn't one of the five standard ones isn't seen"
+      "note": "The files in hyperi_linux_login_files and hyperi_linux_developer_login_files, where their folder was there when the rules loaded. An ssh key whose name isn't one of the five standard ones isn't seen"
     },
     "home-searched-for-secrets": {
       "keys": [
@@ -584,7 +584,8 @@
       "note": "from the VPN's own log. No audit rule can see it"
     },
     "tls-settings-checked": {
-      "differs": "turned on by `hyperi_audit_compliance`, with forwarding on, and not by a profile"
+      "differs": "needs forwarding on",
+      "note": "on Linux it reads the defaults of OpenSSL and GnuTLS, not the services' settings"
     },
     "host-started-or-stopped": {
       "records": [

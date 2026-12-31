@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-import hyperi_tls_judge as judge
 import pytest
+import tls_judge as judge
 
 from judge_cases import read, records_of, same
 

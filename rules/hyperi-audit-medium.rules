@@ -1,6 +1,6 @@
-# Generated from roles/hyperi_audit/templates/hyperi-audit.rules.j2 by test/render_reference.yml. Do not edit.
+# Generated from ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2 by test/render_reference.yml. Do not edit.
 # HyperI auditd ruleset. Level medium, overlays: none, ATT&CK labels off.
-# Source: edge-integration-linux, roles/hyperi_audit/templates/hyperi-audit.rules.j2
+# Source: edge-integration-linux, ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2
 # License: Apache-2.0. Copyright (c) 2026 HYPERI PTY LIMITED.
 #
 # LINEAGE. Forked from Neo23x0 (Florian Roth) "Best Practice Auditd

@@ -1,4 +1,4 @@
-# 5. Profiles only add, and one list picks them
+# 5. Profiles only add, and group lists join
 
 Status: accepted. Replaces the settings and overlays in point 1 of [ADR 0002](0002-layered-ruleset-and-dir-watch-form.md).
 
@@ -6,9 +6,9 @@ The `edge` and `container-host` overlays took rules out, so what a host logged d
 
 ## Decision
 
-1. `hyperi_audit_profiles` is one list of levels, overlays and services by name, in any order. The highest level named wins and with none it is `medium`.
+1. Profiles are levels, overlays and services by name, in any order. A host gets the lists of all its inventory groups joined (`hyperi_profiles_<group>`), or `hyperi_linux_profiles` alone where that's set. The highest level named wins and with none it is `medium`.
 2. A level or overlay never takes out what another logs. The template puts the narrowest rule first, and `test/test_combinations.py` checks every pair on both security modules.
-3. Most overlays are a name for a group of services. The services, their files and their accounts are data in `roles/hyperi_audit/vars/services.yml`, which `scripts/render_services.py` writes from the list hyperi-agent keeps for all our endpoint projects. `scripts/profile-exceptions.yml` has where we differ. The role writes rules for the ones it finds on the host.
+3. Most overlays are a name for a group of services. The services, their files and their accounts are data in `ansible/roles/hyperi_linux/vars/services.yml`, which `scripts/render_services.py` writes from the list hyperi-agent keeps for all our endpoint projects. `scripts/profile-exceptions.yml` has where we differ. The role writes rules for the ones it finds on the host.
 4. `low` logs changes and operations. `medium` adds the commands people run as root or as another account. `high` adds every command a person runs, each file they delete or change the mode, owner or date of, and each connection they make.
 5. Commands inside containers are off until a site turns them on.
 

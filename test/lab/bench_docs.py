@@ -34,7 +34,7 @@ PAGE = DOCS / "performance.md"
 SOURCE = "# source: test/lab/bench_docs.py"
 RUN = [
     *("distro", "kernel", "cpu", "date", "round", "rules", "loaded", "walked"),
-    *("walked_full", "workload"),
+    *("walked_full", "checksum", "workload"),
 ]
 FIGURES = ["rate", "p99_ms", "kcycles", "ghz", "events", "lost"]
 SYSCALLS = {

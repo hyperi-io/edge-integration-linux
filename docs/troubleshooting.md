@@ -4,39 +4,44 @@ Most failures name themselves: the role checks its inputs before it changes anyt
 
 | Message contains | Cause | Fix |
 |---|---|---|
-| `receiver address is not set` | Neither `hyperi_audit_receiver_address` nor `collector_address` is set and the host has no [cloud log service](transport.md#cloud-log-services) to send to. | Set `hyperi_audit_receiver_address` in the inventory, or pass `-e hyperi_audit_receiver_address=<host>`. Or set up a cloud log service as the message says. On AWS a line above it, `Found no CloudWatch Logs syslog endpoint`, names the lookup that failed. |
-| `hyperi_audit_cloud_copy is on` | The host has no cloud log service to copy to. | Set one up as the message says, or turn the copy off. |
-| `must be a host name or IP address` | The receiver address or `hyperi_audit_cloudwatch_address` isn't one host name or IP address. | Fix the variable the message names: no port, scheme or list. |
-| `here: set hyperi_audit_transport` | The cloud log service the role found doesn't take that transport. | Use one the message names, or set a receiver. |
-| `out of -e and the role's parameters` | The role found a cloud log service, and an extra variable or a role parameter holds another receiver or port. Both outrank what the role sets. | Remove it, or set `hyperi_audit_receiver_address` to a receiver. |
-| `must be true or false` | The switch the message names has another value. | Use `true` or `false`. One message names `hyperi_audit_compliance_profile` as well, so check that too. |
-| `hyperi_audit_state must be present or absent` | It has another value. | `present` deploys and `absent` [removes](uninstall.md). |
-| `hyperi_audit_user_watch_max must be a whole number` | It has another value. | Use 0 or more. |
-| `must be one of` | A transport or TLS mode the role doesn't know. | Use a value from [configuration](configuration.md#role-variables). |
-| `are gone` | The inventory still has one of the four settings in the message. The `assertion` line above it says which. | Delete it and use what replaced it ([old and new](configuration.md#deprecated-variables)). |
-| `hyperi_audit_profiles must be a list of` | It has a single value, or a name that isn't a level, an overlay or a service the role knows. | Write it as a list, such as `[medium, web]`, and check each name against the message and [services.yml](../roles/hyperi_audit/vars/services.yml). |
-| `must be a list of` | Another list setting has a single value, or an entry the role can't use, such as a path that ends in `/`. | Write it as a list, and fix the entry the message names. |
-| `can't have root in it` | `hyperi_audit_service_accounts` names `root`. | Take it out. `medium` logs the commands a person runs as root. |
-| `must be a TCP port` | A port outside 1 to 65535, or not a number. | Fix the variable the message names. Where it names a cloud service's port, fix that agent's config. |
-| `relp-tls does not support tls_mode=server` | librelp negotiates mutual authentication for any authenticated mode. | Use `anon` or `mutual` with `relp-tls`. |
-| `has no RELP module` | Amazon Linux 2023 and later don't package one. | Set `hyperi_audit_transport` to `tcp` or `syslog-tls`. |
-| `hyperi_audit_tls_ca_file must be set` | `server` and `mutual` check the receiver against a CA. | Point it at the CA file on the endpoint. |
-| `must both be set for tls_mode=mutual` | `mutual` needs the endpoint's certificate and key. | Set `hyperi_audit_tls_client_cert` and `hyperi_audit_tls_client_key`. |
+| `receiver address is not set` | `hyperi_receiver_address` isn't set and the host has no [cloud log service](transport.md#cloud-log-services) to send to. | Set `hyperi_receiver_address` in the inventory, or pass `-e hyperi_receiver_address=<host>`. Or set up a cloud log service as the message says. On AWS a line above it, `Found no CloudWatch Logs syslog endpoint`, names the lookup that failed. |
+| `hyperi_linux_cloud_copy is on` | The host has no cloud log service to copy to. | Set one up as the message says, or turn the copy off. |
+| `must be a host name or IP address` | The receiver address or `hyperi_linux_cloudwatch_address` isn't one host name or IP address. | Fix the variable the message names: no port, scheme or list. |
+| `here: set hyperi_receiver_transport` | The cloud log service the role found doesn't take that transport. | Use one the message names, or set a receiver. |
+| `unable to convert to bool` or `must be true or false` | The switch the message names has another value. | Use `true` or `false`. |
+| `unable to convert to int` | A port that isn't a number. | Fix the variable the message names. |
+| `hyperi_linux_user_watch_max must be a whole number` | It has another value. | Use 0 or more. |
+| `must be one of` | `hyperi_linux_state` or `hyperi_receiver_transport` has a value the role doesn't know. | Use a value from [configuration](configuration.md#role-variables). |
+| `needs a group in its name` | A bare `hyperi_profiles`. | Name it after a group, such as `hyperi_profiles_all`. |
+| `is in no group` | `hyperi_profiles_<group>` for a group the host isn't in. | Fix the name or put the host in the group. |
+| `could be the list of more than one group` | Two of the host's groups turn into the same variable name. | Rename a group. |
+| `has to be a list of names` | `hyperi_profiles_<group>`, `hyperi_linux_profiles` or `hyperi_leave_out` is a single value or holds something other than names, or a group's list is empty. | Write it as a list, `[web]`. |
+| `takes no level` | `hyperi_leave_out` names a level. | Name a lower level in the group's list. |
+| `is in this play and sends for itself` | The play has hyperi-agent's role too, and both would send. | Set `hyperi_forward` to `false`. |
+| `which is no profile` | A name in no shared list. | Use `low`, `medium`, `high`, `tls-check`, an [overlay](configuration.md#overlays) or a service in [services.yml](../ansible/roles/hyperi_linux/vars/services.yml). |
+| `rsyslog holds no connection to` | Nothing answers there or one end turned the other's certificate down. The message has rsyslog's last lines. | Fix the address, port, firewall or certificate and run again. The records wait on the host's disk. |
+| `must be a list of` | Another list setting has a single value, or an entry the role can't use, such as a path that ends in `/` or the account `root`. | Write it as a list and fix the entry the message names. `medium` logs the commands a person runs as root. |
+| `must be a TCP port` | A port outside 1 to 65535, or one with a zero in front. | Fix the variable the message names. Where it names a cloud service's port, fix that agent's config. |
+| `relp-tls checks both ends or neither` | The certificate check is on with no client files, or off with them. With no client certificate librelp checks nobody. | Set the two client files and leave `hyperi_receiver_tls_verify` on or turn it off and set neither. |
+| `has no RELP module` | Amazon Linux 2023 and later don't package one. | Set `hyperi_receiver_transport` to `tcp` or `tls`. |
+| `together, or neither` | One of the two client files is set. | Set `hyperi_receiver_tls_client_cert_file` and `hyperi_receiver_tls_client_key_file`. |
 | `must be an absolute path` | A TLS file path is relative, or holds quotes or whitespace. | Use an absolute path with neither. |
-| `hyperi_audit_tls_permitted_peer must be set` | The receiver is addressed by IP, and the certificate check needs a name. | Set it to the name in the receiver's certificate. |
+| `so set hyperi_receiver_tls_server_name` | A certificate has a name and the receiver is set by IP address. | Set it to the name in the receiver's certificate. |
+| `must have no quotes or whitespace` | The server name has one. | Take it out. |
 | `this role supports RHEL and CentOS 7 and later` | The host runs RHEL, CentOS, Oracle Linux or Scientific Linux 6. | Move it to a [supported release](supported-distros.md). |
 | `this role needs rsyslog 7 or later` | The host is older than any release the role supports. | Move it to a [supported release](supported-distros.md). |
 | `could not parse versions` | `rsyslogd -v` or `ausearch -v` printed something unexpected. | Run both by hand on the host and check the packages installed. |
-| `hyperi_audit_compliance must be true or false` | One of the two TLS check settings has a value the role can't use. | Use `true` or `false`, and a profile's name or a mapping ([configuration](configuration.md#role-variables)). |
-| `hyperi_audit_compliance needs` | The host's python3, rsyslog or systemd is too old for the TLS check. | Set `hyperi_audit_compliance: false` for that host. |
+| `must be a profile's name or a mapping` | `hyperi_tls_check_profile` is a list, a number or a path. | Use a profile's name or a mapping ([configuration](configuration.md#role-variables)). |
+| `tls-check needs` | The host's python3, rsyslog or systemd is too old for the TLS check. | Set `hyperi_leave_out: [tls-check]` for that host. |
 | `not run:` and `can be changed by an account` | Another account can change that file or folder, so the TLS check won't run with it. The words are in its summary record and in `journalctl -t hyperi-compliance`. | Find out who changed it. Give the path to root, take write access from everyone else and run the role again to write its files afresh. |
 | `not run:` and `could not be looked at` | That file is gone, or the check's account can't reach it. | Run the role again. |
 | `the check stopped on an error` | The TLS check failed. The words are in its summary record. | Read the error with `journalctl -t hyperi-compliance`. |
 | `not run: /etc/machine-id is empty` | The host has no id to report under. | Run `systemd-machine-id-setup`. |
-| `is not a key of a profile`, `is not valid`, `is not a known name`, `is there twice`, `no built-in profile is named`, `is not a built-in profile`, `is a built-in profile's` | A mistake in `hyperi_audit_compliance_profile`, which the message names. | Fix it ([the format](../shared/compliance/profile-rules.md)). |
+| `is not a key of a profile`, `is not valid`, `is not a known name`, `is there twice`, `no built-in profile is named`, `is a built-in profile's` | A mistake in `hyperi_tls_check_profile`, which the message names. | Fix it ([the format](../shared/compliance/profile-rules.md)). |
 | `has -a task,never` | The file it names has a rule that turns syscall auditing off, so no other rule fires. The run stopped before it changed anything. | Remove that line, run the role again and reboot. |
 | `sets $LocalHostIPIF too late` | The directive comes after rsyslog loads imuxsock. rsyslog can then crash when it queues a local line on disk, and the lines still in memory go with it. The run stopped before it wrote the forwarder. It looks in `/etc/rsyslog.conf` and the `.conf` files in `/etc/rsyslog.d` alone. | Move the line to the top of `/etc/rsyslog.conf` and run the role again. |
 | `Check the rsyslog config parses` fails | `rsyslogd -N1` found an error in the merged rsyslog config. | Run `rsyslogd -N1` on the host and fix the line it names. A second `$IncludeConfig /etc/rsyslog.d/*.conf` added by hand is the usual one. |
+| `could not be accessed: Permission denied` | rsyslog can't read a certificate or key. On Ubuntu its AppArmor profile stops it, whatever the file's mode. | Move the file to a folder under `/etc/rsyslog.d`. |
 | `can not be accessed` | rsyslog can't open the work directory its config sets. | Create the directory, or give rsyslog access to it. |
 | `no working or state file directory` | rsyslog has no work directory it can use. | Set one that exists in `/etc/rsyslog.conf`. |
 | `'_AnsiblePathHookFinder' object has no attribute 'find_spec'` | An `ansible-core` 2.12 run on Python 3.12 or later. | Run it with `uvx --python 3.10` ([legacy targets](deploying-to-legacy-targets.md)). |
@@ -45,18 +50,26 @@ Warnings do not stop the run, and each one says something you may want to act on
 
 | Warning | Meaning | Do |
 |---|---|---|
-| `This host boots without audit=1` | If auditd stalls for about 2 seconds the kernel drops the events it holds and doesn't count them. | Add it to the boot line ([how](security-considerations.md#boot-with-audit1)). |
+| `This host boots with audit=1 from its next reboot` | The role has put it on the boot line, and the running kernel started without it. | Reboot when it suits. Each run says so until then. |
+| `The role can't put audit=1 on this host's boot line` | It's a container, a Proxmox host that uses `proxmox-boot-tool`, or its boot loader isn't one the role knows. | Add it [by hand](security-considerations.md#boot-with-audit1), or set `hyperi_linux_boot_audit: false` to hide the message. |
+| `has an audit= of its own that isn't audit=1` | Someone set another value, such as `audit=0`, so the role left it. | Change it to `audit=1` if nothing needs it off. |
+| `has an audit=1 of its own that not every kernel has yet` | It's in the boot config and not in every kernel's options. | Write the boot menu again, such as with `update-grub`, or set it for every kernel with `grubby`. |
+| `The boot loader's own tool failed` | The role couldn't put `audit=1` on the boot line, and took back what it had changed. | Run again with `-v`, fix what the tool says and run the role again. |
+| `the boot menu came out without it` | The role added `audit=1`, and something set the boot line again after it. | Look for a later file in `/etc/default/grub.d` that sets `GRUB_CMDLINE_LINUX` or an `audit=` of its own, and have `audit=1` there. |
+| `The boot loader the role put audit=1 in has changed or its tool failed` | The `audit=1` can still be in that loader's config. | Run again with `-v` and fix what the tool says. Where the host has another boot loader now, take `audit=1` out of the old one's config yourself and delete `/var/lib/hyperi_audit/boot-audit`. The next run then sets the new one. |
+| `still boots without it` | The role set `audit=1` and the host has restarted since, so its boot loader reads another config. | Look at how the host boots, such as its own image or a network boot, and add it there. |
 | `The kernel audit config is locked (enabled=2)` | An earlier run locked the rules. `auditd.conf` changes apply now, and the rules at the next reboot. | Reboot when it suits, then check `auditctl -l`. |
 | `Reboot this host. Its kernel is locked` | A removal took the role off, and the kernel keeps its rules until the next boot. | Reboot. |
-| `The receiver never took the records in` | A removal found records still queued on disk. | Deploy the role again with the same receiver to send them, or delete the files it names. |
-| `There is no /var/lib/hyperi_audit/before.json` | An older release deployed this host, or someone copied the rules there, so a removal can't put back what it had. | Put `auditd.conf` back from config management or a backup, and check the two files the message names. |
-| `Restart auditd and rsyslog. hyperi_audit_start_services is false` | A removal restarted nothing. | Restart both when it suits. rsyslog sends until then. |
+| `The receiver never took the records in` | A removal found records still queued on disk. | Deploy the role again with the same receiver to send them or run the removal again with `hyperi_linux_purge: true` to delete them. |
+| `There is no /var/lib/hyperi_audit/before.json` | The removal has no record of what the host had. A first deploy stopped before it wrote one, an earlier release deployed the host, or someone copied the role's files there by hand. | If the role changed `auditd.conf`, put yours back from config management or a backup. |
+| `Restart auditd and rsyslog. hyperi_linux_start_services is false` | A removal restarted nothing. | Restart both when it suits. rsyslog sends until then. |
 | `Reboot this host` in a deploy | `-a task,never` turned syscall auditing off here. Processes already running stay unaudited, and a locked kernel audits no syscall at all. Every run says so until the reboot. | Reboot. |
-| `none of its services or programs are on this host` | The overlay or service found no config or program it knows, so it added no rules for one. `web` still watches a web root. | Install the service, then run the role again. For one in another place, use `hyperi_audit_service_accounts` and `hyperi_audit_service_folders`. |
-| `This host has no account or folder called` | A name in `hyperi_audit_service_accounts`, `hyperi_audit_automation_users` or `hyperi_audit_service_folders` isn't here. | Nothing, where one list serves a fleet. Else fix the name, or run the role again once it's there. |
-| `this role has no rules for it` | The name is in hyperi-agent's list for another system, such as `iis`. | Nothing. One list can serve a whole fleet. |
-| `A container runtime is installed` | It's there and `hyperi_audit_containers` is `false`. | Leave it, or set it to `true` to log them. |
-| `hyperi_audit_containers needs AppArmor or SELinux` | `hyperi_audit_containers` is `true` and the host has neither on. | Turn one on. No rule can tell a container's command from the host's without a label. |
+| `none of its services or programs are on this host` | The overlay or service found no config or program it knows. It added no rules for one. `web` still watches a web root. | Install the service, then run the role again. For one in another place, use `hyperi_linux_service_accounts` and `hyperi_linux_service_folders`. |
+| `This host has no account or folder called` | A name in `hyperi_linux_service_accounts`, `hyperi_linux_automation_users` or `hyperi_linux_service_folders` isn't here. | Nothing, where one list serves a fleet. Else fix the name or run the role again once it's there. |
+| `so it gets no copy` | The cloud copy isn't connected. The receiver still gets everything. | Check the service's agent or endpoint. |
+| `Nothing here for linux` | The name is in hyperi-agent's list for another system, such as `iis`. | Nothing. One list can serve a whole fleet. |
+| `A container runtime is installed` | It's there and `hyperi_containers` is `false`. | Leave it, or set it to `true` to log them. |
+| `hyperi_containers needs AppArmor or SELinux` | `hyperi_containers` is `true` and the host has neither on. | Turn one on. No rule can tell a container's command from the host's without a label. |
 | `WARNING: Kernel holds N of the M rules` | The kernel loaded fewer rules than `augenrules` merged, beyond the ones the line names as unloadable here (a missing directory, no SELinux, an AppArmor profile that isn't loaded, a repeated rule). On el7 the kernel has no filesystem filter and skips `exclude_tracefs` and `exclude_debugfs`, and that is expected. On a current kernel something else kept a rule out. | A locked kernel takes no rule, so on a test host that isn't locked, load the rules one at a time with `auditctl` to find the line it rejects. |
 | `the merged ruleset does not end in -e 2` | A file in `rules.d` sorts after `hyperi-audit.rules` and sets `-e` itself. | Rename that file to sort first, or drop its `-e` line. |
 
@@ -67,7 +80,7 @@ When records are not arriving, walk the path from the host outward, as root on t
 3. `ls -l /var/log/audit/audit.log` shows a group rsyslog runs in, mode `0640` or wider. On Debian and Ubuntu that is `adm`.
 4. `grep -E '^\s*(\$IncludeConfig|include\().*rsyslog\.d/' /etc/rsyslog.conf` finds an uncommented include, so rsyslog reads `/etc/rsyslog.d/99-hyperi-rsyslog.conf`.
 5. `rsyslogd -N1` reports no errors.
-6. The receiver port answers from the host: `timeout 5 bash -c '</dev/tcp/<receiver>/12201' && echo open`. If not, check firewalls on the path, and on SELinux hosts `semanage port -l | grep 12201`.
-7. With a TLS transport, rsyslog's log names any handshake failure. `No supported cipher suites have been found` under `anon` means the host's crypto policy turns off anonymous ciphers: use `server` or `mutual` ([transport](transport.md)).
+6. Each receiver port in `99-hyperi-rsyslog.conf` answers from the host: `timeout 5 bash -c '</dev/tcp/<receiver>/<port>' && echo open`. If not, check firewalls on the path, and on SELinux hosts `semanage port -l | grep <port>`.
+7. With a TLS transport, rsyslog's log names any handshake failure. `No supported cipher suites have been found` with `hyperi_receiver_tls_verify: false` means the host's crypto policy turns off anonymous ciphers. Turn the check on ([transport](transport.md)). `relp-tls` then needs the two client files as well.
 
 If all seven pass, rsyslog has what it needs to send. Run `logger hyperi-test` and look for that line at the receiver on the syslog port. With a [cloud log service](transport.md#cloud-log-services) as the receiver, test the target and port in `99-hyperi-rsyslog.conf` in step 6 instead. The role sends an Azure or Google agent no syslog line, so look for an audit record there. If it doesn't arrive, `journalctl -u rsyslog` names a suspended action or a failed connection.

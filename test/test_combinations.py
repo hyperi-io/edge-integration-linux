@@ -8,7 +8,7 @@ import pytest
 import ruleset
 
 KNOWN = ruleset.variables()
-PROFILES = [*KNOWN["hyperi_audit_levels"], *KNOWN["hyperi_audit_overlays"]]
+PROFILES = [*KNOWN["hyperi_linux_levels"], *KNOWN["hyperi_linux_overlays"]]
 # Calls that are both things, where the event is logged under the second key.
 TIES = {
     ("admin_exec", "setuid_exec"),
@@ -32,13 +32,13 @@ HOME = ruleset.homes("/home/u")
 @functools.cache
 def render(*profiles: str, lsm: str = "apparmor", containers: bool = False) -> str:
     """Render a mix of profiles for a host with one login account."""
-    extra = HOME | {"hyperi_audit_containers": containers}
+    extra = HOME | {"hyperi_containers": containers}
     return ruleset.render(profiles, lsm=lsm, extra=extra)
 
 
 def alone(name: str, lsm: str) -> str:
     """Render one profile, an overlay with the lightest level under it."""
-    level = [] if name in KNOWN["hyperi_audit_levels"] else ["low"]
+    level = [] if name in KNOWN["hyperi_linux_levels"] else ["low"]
     return render(*level, name, lsm=lsm)
 
 
@@ -65,6 +65,27 @@ def test_a_build_runner_logs_every_read_of_a_login() -> None:
     assert "-k cred_own" not in render("high", "build")
 
 
+@pytest.mark.parametrize("level", ["low", "medium", "high"])
+@pytest.mark.parametrize("folder", [None, "/usr/lib/openssh"])
+def test_a_login_reading_shadow_is_dropped(folder: str | None, level: str) -> None:
+    """OpenSSH before 9.8 is one program, and since then it has two more."""
+    draft = render(level)
+    here = [f"{folder}/sshd-{x}" for x in ("session", "auth")] if folder else []
+    found = [
+        f"1 {int('/sshd-' not in path or path in here)} 0 {path}"
+        for path in ruleset.filters.paths(draft)
+    ]
+    host = {
+        f"hyperi_linux_{name}": value
+        for name, value in ruleset.filters.resolved(draft, found).items()
+    }
+    rules = ruleset.render([level], extra=HOME | host).splitlines()
+    mute = "-a never,exit -F path=/etc/shadow -F perm=r -F exe={} -k shadow_ignore"
+    reads = {line for line in rules if "/sshd" in line and "shadow_ignore" in line}
+    expected = {mute.format(path) for path in here or ["/usr/sbin/sshd"]}
+    assert reads == expected
+
+
 def test_no_mix_drops_a_record_type_a_profile_keeps() -> None:
     def dropped(*profiles: str) -> set[str]:
         return {x for x in render(*profiles).splitlines() if "always,exclude" in x}
@@ -74,7 +95,7 @@ def test_no_mix_drops_a_record_type_a_profile_keeps() -> None:
             assert dropped(*pair) <= dropped(one), pair
 
 
-@pytest.mark.parametrize("service", KNOWN["hyperi_audit_services"])
+@pytest.mark.parametrize("service", KNOWN["hyperi_linux_services"])
 def test_a_service_named_by_itself_adds_to_the_rest(service: str) -> None:
     together = render("high", "compliance", service)
     lost = ruleset.clashes(render("low", service), together, TIES)
@@ -83,7 +104,7 @@ def test_a_service_named_by_itself_adds_to_the_rest(service: str) -> None:
 
 
 @pytest.mark.parametrize("lsm", ["apparmor", "selinux"])
-@pytest.mark.parametrize("level", KNOWN["hyperi_audit_levels"])
+@pytest.mark.parametrize("level", KNOWN["hyperi_linux_levels"])
 def test_commands_in_containers_only_add(level: str, lsm: str) -> None:
     """What runs in one logs under one key, whatever a host's rules say of it."""
     host = {"admin_exec", "root_exec", "session_exec", "setuid_exec", "setgid_exec"}
@@ -101,7 +122,7 @@ def test_only_a_level_gives_a_rule_two_keys(lsm: str) -> None:
         rules = ruleset.parse(render(*profiles, lsm=lsm))
         return {rule.keys for rule in rules if len(rule.keys) > 1}
 
-    assert pairs(*PROFILES, *KNOWN["hyperi_audit_services"]) == pairs("high")
+    assert pairs(*PROFILES, *KNOWN["hyperi_linux_services"]) == pairs("high")
 
 
 def test_the_order_and_repeats_change_nothing() -> None:
@@ -187,6 +208,8 @@ def test_a_mute_moved_in_front_of_a_rule_is_found() -> None:
     assert ruleset.clashes(f"{WATCH}\n{mute}", f"{renamed}\n{mute}", ties) == []
     (found,) = ruleset.clashes(f"{WATCH}\n{mute}", f"{mute}\n{renamed}", ties)
     assert found.startswith("muted: ")
-    other = "-a always,exit -F dir=/etc -F perm=wa -k other"
-    (found,) = ruleset.clashes(WATCH, f"{other}\n{renamed}", ties)
-    assert found.startswith("key taken: ")
+    ties.append(("mine", "third"))
+    for key in ("mine", "third"):
+        wide = WIDE.replace("mine", key)
+        (found,) = ruleset.clashes(WATCH, f"{wide}\n{renamed}", ties)
+        assert found.startswith("key taken: ")

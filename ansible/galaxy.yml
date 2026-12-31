@@ -1,0 +1,17 @@
+---
+namespace: hyperi
+name: linux
+# The release sets its own.
+version: 0.0.0
+readme: README.md
+authors:
+  - HyperI <security@hyperi.io>
+description: Audits Linux hosts with auditd and forwards their audit records and syslog
+license: [Apache-2.0]
+tags: [auditd, rsyslog, logging, security, linux]
+build_ignore: [.ansible]
+dependencies: {}
+repository: https://github.com/hyperi-io/edge-integration-linux
+documentation: https://github.com/hyperi-io/edge-integration-linux/blob/main/docs/README.md
+homepage: https://github.com/hyperi-io/edge-integration-linux
+issues: https://github.com/hyperi-io/edge-integration-linux/issues

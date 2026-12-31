@@ -30,7 +30,7 @@ pytestmark = [
 ]
 
 LEVELS = ("low", "medium", "high")
-OVERLAYS: list[str] = ruleset.variables()["hyperi_audit_overlays"]
+OVERLAYS: list[str] = ruleset.variables()["hyperi_linux_overlays"]
 COMBOS = [
     *([level] for level in LEVELS),
     *(["low", x] for x in OVERLAYS),
@@ -57,6 +57,11 @@ CONNECT = (
     's.bind(("127.0.0.1", 0)); s.listen(); '
     "socket.create_connection(s.getsockname())'"
 )
+# The call returns before the connection is made, as nginx's and curl's do.
+CONNECT_LATER = CONNECT.replace(
+    "socket.create_connection(s.getsockname())",
+    "c = socket.socket(); c.setblocking(False); c.connect_ex(s.getsockname())",
+)
 UNIX_CONNECT = (
     'sudo python3 -c \'import os, socket; p = "/run/podman/podman.sock"; '
     "there = os.path.exists(p); s = socket.socket(socket.AF_UNIX); "
@@ -67,12 +72,19 @@ NGINX = "/usr/sbin/nginx"
 POSTGRES = "/var/lib/pgsql" if SELINUX else "/var/lib/postgresql"
 PTRACE = "python3 -c 'import ctypes; ctypes.CDLL(None).ptrace({}, 0, 0, 0)'"
 ULP = 'socket.socket().setsockopt(6, 31, b"tls")'
-CONFINED = (
+# Under SELinux only a container runtime can give a command a container's label.
+PODMAN = (
+    "podman run --rm --network none --cap-add SYS_ADMIN "
+    "docker.io/library/busybox:1.37 {}"
+)
+APPARMOR = (
     "printf 'profile hyperi-probe flags=(complain) {{}}' > /run/hyperi-probe; "
     "apparmor_parser -r /run/hyperi-probe; "
     "aa-exec -p hyperi-probe -- {}; apparmor_parser -R /run/hyperi-probe; "
     "rm /run/hyperi-probe"
 )
+CONFINED = PODMAN if SELINUX else APPARMOR
+CONFINER = "/usr/bin/podman" if SELINUX else "/usr/bin/aa-exec"
 
 
 def account(*names: str) -> str:
@@ -142,11 +154,22 @@ DETECTIONS = [
         "sudo python3 -c 'import time; "
         "time.clock_settime(time.CLOCK_REALTIME, time.time())'",
     ),
+    # Reading the clock's settings is the same call as changing them.
+    Detection(
+        "clock",
+        ALL,
+        "python3 -c 'import ctypes; "
+        "ctypes.CDLL(None).clock_adjtime(0, ctypes.create_string_buffer(512))'",
+    ),
+    Detection(
+        "raw_socket", ALL, "sudo python3 -c 'import socket; socket.socket(17, 2)'"
+    ),
     Detection("time", HIGH, "touch -d 2001-01-01 /tmp/hyperi-probe-time"),
     # ATTACH is one of the five requests that change another process, TRACEME isn't.
     Detection("ptrace", ALL, PTRACE.format(16)),
     Detection("ptrace", "", PTRACE.format(0)),
     Detection("connect4", HIGH, CONNECT),
+    Detection("connect4", HIGH, CONNECT_LATER),
     Detection(
         "shell_connect", FROM_MEDIUM, "bash -c 'exec 3<>/dev/tcp/127.0.0.1/22' || true"
     ),
@@ -186,10 +209,10 @@ DETECTIONS = [
     Detection(
         "container_escape",
         ALL,
-        CONFINED.format("unshare --mount true"),
+        CONFINED.format("unshare -m true"),
         login=None,
         user="root",
-        needs="/usr/bin/aa-exec",
+        needs=CONFINER,
     ),
     Detection(
         "setuid_set",
@@ -277,7 +300,7 @@ DETECTIONS = [
         CONFINED.format("true"),
         login=None,
         user="root",
-        needs="/usr/bin/aa-exec",
+        needs=CONFINER,
     ),
 ]
 
