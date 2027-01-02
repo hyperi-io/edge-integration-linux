@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.4](https://github.com/hyperi-io/edge-integration-linux/compare/v4.1.3...v4.1.4) (2027-01-02)
+
+### Bug Fixes
+
+* **ansible:** align the endpoint role with the other three ([fe6aa0c](https://github.com/hyperi-io/edge-integration-linux/commit/fe6aa0cbc5ecaddfb5ad67e31daf76379cf7eea0))
+
 ## Endpoint alignment
 
 hyperi-agent and the Linux, Windows and macOS integrations grew apart over years. Their settings, profiles and plays now have the same names. The old names do nothing, and Ansible doesn't warn about them. A bare `hyperi_profiles` stops the run.
