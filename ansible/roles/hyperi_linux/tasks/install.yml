@@ -1,0 +1,148 @@
+---
+- name: Pick the auditd package name
+  ansible.builtin.set_fact:
+    hyperi_linux_auditd_package: "{{ 'auditd' if ansible_facts['os_family'] == 'Debian' else 'audit' }}"
+
+# A fresh Debian or Ubuntu cloud image has an empty package index.
+- name: Refresh the apt package index
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  changed_when: false
+  when: ansible_facts['os_family'] == 'Debian'
+
+# latest: every run brings rsyslog and audit up to the distro's current release.
+- name: Install rsyslog and auditd
+  ansible.builtin.package:
+    name:
+      - rsyslog
+      - "{{ hyperi_linux_auditd_package }}"
+    state: latest # noqa: package-latest
+  register: hyperi_linux_install
+  retries: 6
+  delay: 10
+  until: hyperi_linux_install is success
+  notify: hyperi_linux restart
+
+# EL 10 has auditctl and augenrules in a package that audit only recommends.
+- name: Check whether augenrules came with auditd
+  ansible.builtin.stat:
+    path: /sbin/augenrules
+  register: hyperi_linux_augenrules
+
+- name: Install the rule loader
+  ansible.builtin.package:
+    name: audit-rules
+    state: present
+  register: hyperi_linux_rules_install
+  retries: 6
+  delay: 10
+  until: hyperi_linux_rules_install is success
+  when: not hyperi_linux_augenrules.stat.exists
+  notify: hyperi_linux restart
+
+# A minimal Amazon Linux 2023 has no find, which the tasks below run.
+- name: Install find
+  ansible.builtin.package:
+    name: findutils
+    state: present
+  register: hyperi_linux_findutils
+  retries: 6
+  delay: 10
+  until: hyperi_linux_findutils is success
+
+- name: Read the rsyslog version
+  ansible.builtin.command:
+    argv: [rsyslogd, -v]
+  register: hyperi_linux_rsyslogd_v
+  changed_when: false
+  check_mode: false
+
+# ausearch, not auditctl: auditctl needs CAP_AUDIT_CONTROL even to print its version.
+- name: Read the auditd version
+  ansible.builtin.command:
+    argv: [ausearch, -v]
+  register: hyperi_linux_auditctl_v
+  changed_when: false
+  check_mode: false
+
+- name: Record the versions
+  ansible.builtin.set_fact:
+    hyperi_linux_rsyslog_version: "{{ hyperi_linux_rsyslogd_v.stdout | regex_search('[0-9]+\\.[0-9]+(\\.[0-9]+)?') }}"
+    hyperi_linux_auditd_version: "{{ hyperi_linux_auditctl_v.stdout | regex_search('[0-9]+\\.[0-9]+(\\.[0-9]+)?') }}"
+
+- name: Fail when a version could not be read
+  ansible.builtin.assert:
+    that:
+      - hyperi_linux_rsyslog_version | default('', true) | length > 0
+      - hyperi_linux_auditd_version | default('', true) | length > 0
+    fail_msg: >-
+      could not parse versions from `rsyslogd -v` ({{ hyperi_linux_rsyslogd_v.stdout_lines | first | default('') }})
+      or `ausearch -v` ({{ hyperi_linux_auditctl_v.stdout_lines | first | default('') }})
+    quiet: true
+
+# The forwarder is RainerScript, which rsyslog 7 brought in.
+- name: Stop below rsyslog 7
+  ansible.builtin.assert:
+    that:
+      - hyperi_linux_rsyslog_version is version('7', '>=')
+    fail_msg: "this role needs rsyslog 7 or later, and this host has {{ hyperi_linux_rsyslog_version }}"
+    quiet: true
+
+- name: Log the versions
+  ansible.builtin.debug:
+    msg: "rsyslog {{ hyperi_linux_rsyslog_version }}, auditd {{ hyperi_linux_auditd_version }}"
+
+- name: Install the rsyslog transport module
+  ansible.builtin.package:
+    name: "{{ hyperi_linux_transport_modules[hyperi_receiver_transport.split('-')[0]] }}"
+    state: latest # noqa: package-latest
+  register: hyperi_linux_transport_install
+  retries: 6
+  delay: 10
+  until: hyperi_linux_transport_install is success
+  when: hyperi_receiver_transport != 'tcp' and hyperi_forward | bool
+  notify: hyperi_linux restart
+  vars:
+    hyperi_linux_suse: "{{ ansible_facts['os_family'] == 'Suse' }}"
+    hyperi_linux_transport_modules:
+      tls: "{{ 'rsyslog-module-gtls' if hyperi_linux_suse else ('rsyslog-openssl' if hyperi_linux_tls_driver == 'ossl' else 'rsyslog-gnutls') }}"
+      relp: "{{ 'rsyslog-module-relp' if hyperi_linux_suse else 'rsyslog-relp' }}"
+
+# SUSE has the authorities themselves in a package of their own.
+- name: Install the authorities the distro trusts
+  ansible.builtin.package:
+    name: "{{ ['ca-certificates'] + (['ca-certificates-mozilla'] if ansible_facts['os_family'] == 'Suse' else []) }}"
+    state: present
+  register: hyperi_linux_ca_install
+  retries: 6
+  delay: 10
+  until: hyperi_linux_ca_install is success
+  when:
+    - hyperi_forward | bool and hyperi_receiver_transport in ['tls', 'relp-tls']
+    - hyperi_receiver_tls_verify | bool and hyperi_receiver_tls_ca_file | length == 0
+
+- name: Install the SELinux policy tools
+  when: hyperi_linux_selinux_enabled | bool and hyperi_forward | bool
+  block:
+    - name: Install the SELinux policy compiler and loader
+      ansible.builtin.package:
+        name: "{{ ['checkpolicy', 'policycoreutils'] + (['semodule-utils'] if ansible_facts['os_family'] == 'Debian' else []) }}"
+        state: present
+      register: hyperi_linux_selinux_tools
+      retries: 6
+      delay: 10
+      until: hyperi_linux_selinux_tools is success
+
+    # Package names differ across EL, SUSE and Debian releases. Each is installed
+    # if the release has it.
+    - name: Install the SELinux management tools this release ships
+      ansible.builtin.package:
+        name: "{{ item }}"
+        state: present
+      loop:
+        - policycoreutils-python-utils
+        - policycoreutils-python
+        - libselinux-python
+      register: hyperi_linux_selinux_managers
+      failed_when: false

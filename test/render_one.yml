@@ -2,18 +2,18 @@
 # One ruleset for render.yml.
 - name: Resolve the profiles
   ansible.builtin.set_fact:
-    hyperi_audit_effective_level: "{{ hyperi_audit_levels | select('in', hyperi_audit_profiles) | list | last | default('medium') }}"
-    hyperi_audit_effective_overlays: "{{ hyperi_audit_overlays | select('in', hyperi_audit_profiles) | list }}"
+    hyperi_linux_effective_level: "{{ hyperi_linux_levels | select('in', hyperi_linux_asked) | list | last | default('medium') }}"
+    hyperi_linux_effective_overlays: "{{ hyperi_linux_overlays | select('in', hyperi_linux_asked) | list }}"
 
 - name: Probe the host as the role does
   ansible.builtin.include_tasks:
-    file: ../roles/hyperi_audit/tasks/host_probe.yml
+    file: ../ansible/roles/hyperi_linux/tasks/host_probe.yml
     apply:
       become: true
 
 - name: Write the rendered ruleset
   ansible.builtin.copy:
-    content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../roles/hyperi_audit/templates/hyperi-audit.rules.j2',
-      template_vars={'hyperi_audit_attack_labels': ruleset.labels}) }}"
+    content: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2',
+      template_vars={'hyperi_attack_labels': ruleset.labels}) }}"
     dest: "{{ ruleset.out }}"
     mode: "0644"

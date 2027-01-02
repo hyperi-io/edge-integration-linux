@@ -8,11 +8,13 @@ RUN="r${RANDOM}"
 
 load() {
     local file
-    file="$(mktemp)"
+    file="${P}/rules"
     cat > "${file}"
     auditctl -D > /dev/null
-    auditctl -R "${file}" > /dev/null 2>&1 || echo "  load warnings for: $(tr '\n' ' ' < "${file}")"
-    rm -f "${file}"
+    if ! auditctl -R "${file}" > /dev/null 2>&1; then
+        echo "the kernel refused a rule of: $(tr '\n' ' ' < "${file}")" >&2
+        exit 1
+    fi
 }
 
 count() {
@@ -53,7 +55,7 @@ for t in true false cat head touch; do
     cp "$(readlink -f "$(type -P "${t}")")" "${P}/${t}"
 done
 chmod 0755 "${P}" "${P}"/*
-trap 'rm -rf "${P}"' EXIT
+trap 'auditctl -D > /dev/null; rm -rf "${P}"' EXIT
 
 # E1: always on the exit list, then never on the inode list for one binary.
 load <<EOF

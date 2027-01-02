@@ -1,0 +1,7 @@
+---
+- name: List the host's packages
+  ansible.builtin.command:
+    argv: "{{ hyperi_linux_package_list }}"
+  register: hyperi_linux_packages_had
+  changed_when: false
+  check_mode: false

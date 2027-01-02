@@ -18,8 +18,8 @@ def read(path):
 
 def records_of(case, shared, schemas):
     """Return a case's records and the state after it, as one scan gives them."""
-    import hyperi_tls_check as check
-    import hyperi_tls_judge as judge
+    import tls_check as check
+    import tls_judge as judge
 
     if "untrusted" in case:
         detail = check.refused_detail(case["untrusted"])

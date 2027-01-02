@@ -2,13 +2,13 @@
 
 <!-- doc-age: history -->
 
-Why some rules in `roles/hyperi_audit/templates/hyperi-audit.rules.j2` look the way they do. The template's own comments carry the one-line version. The changelog is in [ruleset history](ruleset-history.md).
+Why some rules in `ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2` look the way they do. The template's own comments carry the one-line version. The changelog is in [ruleset history](ruleset-history.md).
 
 ## Loading on old kernels and arm64
 
 `-i` comes first. It skips any directive, syscall or field the running kernel doesn't know (el7's 3.10, say) instead of aborting the load. auditctl's `fileopt()` checks the ignore flag AFTER a line fails, so even a getopt "unrecognized option" (`--backlog_wait_time` on an auditctl too old to know it) is swallowed.
 
-The skip is right per host because it reacts to the real kernel. Ubuntu 16.04 has an old auditd on a kernel that knows `--backlog_wait_time`, so a static auditd-version gate would strip the CPU fix there. `auditd.conf` is the opposite: an unknown keyword or value is fatal at daemon start, so `hyperi_audit_auditd_conf` in `vars/main.yml` gates those on the auditd version.
+The skip is right per host because it reacts to the real kernel. Ubuntu 16.04 has an old auditd on a kernel that knows `--backlog_wait_time`, so a static auditd-version gate would strip the CPU fix there. `auditd.conf` is the opposite: an unknown keyword or value is fatal at daemon start, so `hyperi_linux_auditd_conf` in `vars/main.yml` gates those on the auditd version.
 
 `-i` doesn't rescue a rule with one unknown syscall name: auditctl drops the WHOLE rule (in `auditctl.c` the parse returns -1 and the rule never reaches the kernel). Appending a newer syscall to a working `-S` list therefore deletes that rule on el7, and `-i` hides it. The role reads the host's table with `ausyscall --dump` and drops the names it lacks, and the published files give each such name a line of its own. That covers arm64 too, which has no `open`, `unlink`, `rename` or `chmod`, only their `*at` forms. A rendered file copied to another host is not refitted.
 

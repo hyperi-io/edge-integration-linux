@@ -1,0 +1,406 @@
+---
+# docs/uninstall.md says what stays on the host. A second run changes nothing.
+
+# The state directory goes last, so the next run finishes one that stopped part way.
+- name: Look for the role, auditd and rsyslog on the host
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ hyperi_linux_state_folder }}"
+    - "{{ hyperi_linux_record }}"
+    - "{{ hyperi_linux_written }}"
+    - "{{ hyperi_linux_packages }}"
+    - "{{ hyperi_linux_removing }}"
+    - "{{ hyperi_linux_boot_note }}"
+    - /etc/audit/rules.d/hyperi-audit.rules
+    - /etc/rsyslog.d/99-hyperi-rsyslog.conf
+    - /etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf
+    - /sbin/auditd
+    - /usr/sbin/rsyslogd
+    - /etc/audit/auditd.conf
+    - /etc/audit/rules.d/audit.rules
+    - /etc/rsyslog.conf
+    - /usr/sbin/semodule
+  register: hyperi_linux_host
+
+- name: Look each of them up by its path
+  ansible.builtin.set_fact:
+    hyperi_linux_has: "{{ dict(hyperi_linux_host.results | map(attribute='item') | zip(hyperi_linux_host.results | map(attribute='stat.exists'))) }}"
+
+- name: Record what there is to remove
+  ansible.builtin.set_fact:
+    hyperi_linux_was_here: "{{ hyperi_linux_has[hyperi_linux_state_folder] or hyperi_linux_has['/etc/audit/rules.d/hyperi-audit.rules']
+      or hyperi_linux_has['/etc/rsyslog.d/99-hyperi-rsyslog.conf'] }}"
+    hyperi_linux_had_forwarder: "{{ hyperi_linux_has['/etc/rsyslog.d/99-hyperi-rsyslog.conf'] or hyperi_linux_has[hyperi_linux_removing] }}"
+
+- name: Check whether the kernel's audit config is locked
+  ansible.builtin.import_tasks: lock_state.yml
+
+# With auditd gone nothing here can tell that the kernel is locked.
+- name: Record whether the kernel is known to be open
+  ansible.builtin.set_fact:
+    hyperi_linux_known_open: "{{ hyperi_linux_has['/sbin/auditd'] and not hyperi_linux_immutable | bool }}"
+
+# auditd's own package has the tool that clears the kernel's rules, so packages go last.
+# A package manager that can't work stops the removal here, with everything in place.
+- name: Check that the package manager can remove them
+  ansible.builtin.script:
+    cmd: "remove_packages.sh {{ hyperi_linux_packages }} check {{ ansible_facts['os_family'] }}"
+    # A home folder mounted noexec can't run a file itself.
+    executable: /bin/sh
+  changed_when: false
+  when: hyperi_linux_has[hyperi_linux_packages] and not ansible_check_mode
+
+- name: Remove the TLS check
+  ansible.builtin.import_tasks: tls_check_off.yml
+
+- name: Remove the TLS check's account and records
+  when: hyperi_linux_was_here | bool
+  block:
+    - name: Remove the TLS check's account
+      ansible.builtin.user:
+        name: hyperi-tls
+        state: absent
+
+    - name: Remove the TLS check's group
+      ansible.builtin.group:
+        name: hyperi-tls
+        state: absent
+
+    - name: Remove the TLS check's records
+      ansible.builtin.command:
+        argv: [find, /var/log/hyperi-tls, -maxdepth, "1", -type, f, -name, "records.ndjson*", -print, -delete]
+      register: hyperi_linux_records
+      changed_when: hyperi_linux_records.stdout | length > 0
+      failed_when: hyperi_linux_records.stderr is search('delete')
+
+- name: Read the host's rsyslog config
+  ansible.builtin.command:
+    argv: "{{ hyperi_linux_rsyslog_files + ['-exec', 'grep', '-a', '', '{}', ';'] }}"
+  register: hyperi_linux_rsyslog_text
+  changed_when: false
+  check_mode: false
+  failed_when: false
+  # A site's config can have a password in it.
+  no_log: true
+
+# For the next run, where this one stops after the forwarder goes.
+- name: Note that the host had the forwarder
+  ansible.builtin.copy:
+    dest: "{{ hyperi_linux_removing }}"
+    content: ""
+    owner: root
+    group: root
+    mode: "0600"
+  when: hyperi_linux_has['/etc/rsyslog.d/99-hyperi-rsyslog.conf'] and hyperi_linux_has[hyperi_linux_state_folder]
+  changed_when: false
+
+- name: Remove the forwarder and the audit rules
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ hyperi_linux_written_files + (['/var/run/hyperi-audit-reboot'] if hyperi_linux_known_open | bool else []) }}"
+  vars:
+    hyperi_linux_written_files:
+      # A deploy after a removal that stopped here has no working config to go back to.
+      - "{{ hyperi_linux_stamp }}"
+      - "{{ hyperi_linux_kept }}"
+      - "{{ hyperi_linux_kept }}.new"
+      - /etc/rsyslog.d/99-hyperi-rsyslog.conf
+      - /etc/audit/rules.d/hyperi-audit.rules
+      - /etc/tmpfiles.d/zz-hyperi-audit.conf
+      - /etc/systemd/system/auditd.service.d/10-hyperi-order.conf
+      - /etc/systemd/system/audit-rules.service.d/10-hyperi-order.conf
+      - /etc/systemd/system/augenrules.service.d/10-hyperi-order.conf
+  notify: hyperi_linux restart
+
+- name: Read what the host had before the role
+  ansible.builtin.slurp:
+    src: "{{ hyperi_linux_record }}"
+  register: hyperi_linux_record_read
+  when: hyperi_linux_has[hyperi_linux_record]
+
+# A first deploy that failed at the forwarder never changed it, and has no note.
+- name: Put back auditd.conf
+  when: hyperi_linux_has[hyperi_linux_record] and hyperi_linux_has[hyperi_linux_written] and hyperi_linux_has['/etc/audit/auditd.conf']
+  block:
+    - name: Read what the role wrote
+      ansible.builtin.slurp:
+        src: "{{ hyperi_linux_written }}"
+      register: hyperi_linux_written_read
+
+    - name: Read auditd.conf
+      ansible.builtin.slurp:
+        src: /etc/audit/auditd.conf
+      register: hyperi_linux_conf_now
+
+    - name: Find the settings changed since
+      ansible.builtin.set_fact:
+        hyperi_linux_conf_changed: "{{ hyperi_linux_conf_now.content | b64decode
+          | hyperi.linux.conf_changed(hyperi_linux_written_read.content | b64decode | from_json) }}"
+
+    - name: Put back the rest
+      ansible.builtin.lineinfile:
+        path: /etc/audit/auditd.conf
+        regexp: '^\s*{{ item.key }}\s*='
+        line: "{{ item.value or omit }}"
+        state: "{{ 'present' if item.value else 'absent' }}"
+      loop: "{{ (hyperi_linux_record_read.content | b64decode | from_json).auditd_conf | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: item.key not in hyperi_linux_conf_changed
+      notify: hyperi_linux restart
+
+    - name: Say which settings stay as they are
+      ansible.builtin.debug:
+        msg: "Changed in /etc/audit/auditd.conf since the deploy, so left alone: {{ hyperi_linux_conf_changed | join(', ') }}"
+      when: hyperi_linux_conf_changed | length > 0
+
+- name: Say what a host with no record keeps
+  ansible.builtin.debug:
+    msg: >-
+      There is no {{ hyperi_linux_record }}, so auditd.conf stays as it is. If the role
+      changed it, put yours back from config management or a backup.
+  when: hyperi_linux_was_here | bool and not hyperi_linux_has[hyperi_linux_record]
+
+- name: Put back the distro's rule that turns syscall auditing off
+  ansible.builtin.replace:
+    path: /etc/audit/rules.d/audit.rules
+    regexp: "^{{ hyperi_linux_off_mark | regex_escape }}(?=[ \\t]*-[aA][ \\t]*(?:task,never|never,task)[ \\t]*$)"
+    replace: ""
+  when: hyperi_linux_has['/etc/audit/rules.d/audit.rules']
+  notify: hyperi_linux restart
+
+- name: Remove the include the role added to rsyslog.conf
+  ansible.builtin.blockinfile:
+    path: /etc/rsyslog.conf
+    marker: "{{ hyperi_linux_block_mark }}"
+    state: absent
+  when: hyperi_linux_has['/etc/rsyslog.conf']
+  notify: hyperi_linux restart
+
+- name: Remove the policy that let rsyslog read the audit log
+  when: hyperi_linux_was_here | bool and hyperi_linux_has['/usr/sbin/semodule']
+  block:
+    - name: List the SELinux policy modules
+      ansible.builtin.command:
+        argv: [semodule, -l]
+      register: hyperi_linux_policies
+      changed_when: false
+      check_mode: false
+      # A host with SELinux off can have the tool and no policy.
+      failed_when: hyperi_linux_policies.rc != 0 and hyperi_linux_selinux_enabled | bool
+
+    - name: Remove the SELinux policy module that lets rsyslog read the audit log
+      ansible.builtin.command:
+        argv: [semodule, -r, rsyslog_read_audit_logs]
+      changed_when: true
+      when: hyperi_linux_policies.stdout is search('(?m)^rsyslog_read_audit_logs(\s|$)')
+      notify: hyperi_linux restart
+
+- name: Merge the rules the host has left
+  ansible.builtin.import_tasks: merge.yml
+  when: hyperi_linux_has['/sbin/auditd'] and hyperi_linux_was_here | bool
+
+- name: Run the handler that asks for a restart
+  ansible.builtin.meta: flush_handlers
+
+# rsyslog can have the forwarder loaded after its file has gone.
+- name: Load the host's own rules and restart the services
+  ansible.builtin.include_tasks: restart.yml
+  vars:
+    hyperi_linux_restart_auditd: "{{ hyperi_linux_has['/sbin/auditd'] }}"
+    hyperi_linux_restart_rsyslog: "{{ hyperi_linux_has['/usr/sbin/rsyslogd']
+      and (hyperi_linux_had_forwarder | bool or hyperi_linux_has[hyperi_linux_state_folder]) }}"
+  when:
+    - hyperi_linux_restart_needed | default(false) | bool or hyperi_linux_has[hyperi_linux_state_folder]
+    - hyperi_linux_start_services | bool
+    - not ansible_check_mode
+
+- name: Say that the services still run the old config
+  ansible.builtin.debug:
+    msg: Restart auditd and rsyslog. hyperi_linux_start_services is false, so rsyslog sends records until then.
+  when: hyperi_linux_was_here | bool and not hyperi_linux_start_services | bool
+
+# On a locked kernel SUSE 16's auditd can't start again without the drop-in that skips
+# the rule load, so there systemd-tmpfiles deletes it at the next boot.
+- name: Remove the drop-in that skips the rule load
+  ansible.builtin.file:
+    path: /etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf
+    state: absent
+  register: hyperi_linux_locked_dropin
+  when: hyperi_linux_known_open | bool
+
+- name: Have the next boot remove the drop-in from a locked host
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/hyperi-audit-removed.conf
+    content: |
+      r! /etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf
+      r! /etc/systemd/system/audit-rules.service.d
+      r! /etc/tmpfiles.d/hyperi-audit-removed.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: hyperi_linux_immutable | bool and hyperi_linux_has['/etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf']
+
+- name: Reload systemd without the drop-ins
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: hyperi_linux_locked_dropin is changed and hyperi_linux_start_services | bool
+
+# A removal that kept records has gone, so a later purge finds them by name alone.
+- name: Clear the forwarder out of rsyslog's work directory
+  when: (hyperi_linux_was_here | bool or hyperi_linux_purge | bool) and not ansible_check_mode
+  block:
+    # rsyslog deletes a queue's files once it has sent them all.
+    - name: Look for records never sent
+      ansible.builtin.find:
+        paths: "{{ hyperi_linux_workdirs }}"
+        patterns: ["^{{ hyperi_linux_queue_files }}$"]
+        use_regex: true
+      register: hyperi_linux_unsent
+
+    - name: Delete the records never sent
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ hyperi_linux_unsent.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when: hyperi_linux_purge | bool
+
+    # rsyslog's account can go with its package. A deploy gives the files back to it.
+    - name: Let root alone read the records never sent
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        owner: root
+        group: root
+        mode: "0600"
+      loop: "{{ hyperi_linux_unsent.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when: not hyperi_linux_purge | bool
+
+    - name: Say which records were never sent
+      ansible.builtin.debug:
+        msg: >-
+          The receiver never took the records in {{ hyperi_linux_unsent.files | map(attribute='path') | sort | join(', ') }}.
+          Files: {{ hyperi_linux_unsent.files | length }}, bytes: {{ hyperi_linux_unsent.files | map(attribute='size') | sum }}.
+          Deploy the role again to send them, or set hyperi_linux_purge to true to delete them.
+      when: hyperi_linux_unsent.files | length > 0 and not hyperi_linux_purge | bool
+
+    - name: Look for another input that reads the audit log
+      ansible.builtin.command:
+        argv: [sh, -c, "grep -lsF /var/log/audit/audit.log /etc/rsyslog.conf /etc/rsyslog.d/*.conf"]
+      register: hyperi_linux_other_input
+      changed_when: false
+      failed_when: false
+
+    # A deploy that sends those records goes on from these positions.
+    - name: Remove the forwarder's read positions
+      ansible.builtin.command:
+        argv: "{{ ['find', '-H'] + hyperi_linux_workdirs + ['-maxdepth', '1', '-type', 'f', '-name', 'imfile-state:*',
+          '-exec', 'grep', '-qE', '(/var/log/audit/audit[.]log|/var/log/hyperi-tls/records[.]ndjson)(\"|$)', '{}', ';', '-print', '-delete'] }}"
+      register: hyperi_linux_positions
+      changed_when: hyperi_linux_positions.stdout | length > 0
+      failed_when: hyperi_linux_positions.stderr is search('delete')
+      when:
+        - hyperi_linux_unsent.files | length == 0 or hyperi_linux_purge | bool
+        - hyperi_linux_had_forwarder | bool or hyperi_linux_unsent.files | length > 0
+        - hyperi_linux_other_input.stdout | length == 0
+
+- name: Take off what the role added to SELinux's port list
+  when: hyperi_linux_was_here | bool and not ansible_check_mode
+  block:
+    - name: Read which ports the role labelled
+      ansible.builtin.command:
+        argv: [cat, "{{ hyperi_linux_ports }}"]
+      register: hyperi_linux_ports_read
+      changed_when: false
+      failed_when: false
+
+    # It fails where somebody has taken the label off already.
+    - name: Take SELinux's syslog label off the ports the role gave it
+      ansible.builtin.command:
+        argv: [semanage, port, -d, -p, tcp, "{{ item }}"]
+      loop: "{{ hyperi_linux_ports_read.stdout_lines }}"
+      register: hyperi_linux_ports_off
+      changed_when: hyperi_linux_ports_off.rc == 0
+      failed_when: hyperi_linux_ports_off.rc != 0 and 'not defined' not in hyperi_linux_ports_off.stderr
+
+    # semanage can go with the packages, and a run that stops after them starts here again.
+    - name: Forget the ports
+      ansible.builtin.file:
+        path: "{{ hyperi_linux_ports }}"
+        state: absent
+
+- name: Take audit=1 off the kernel's boot line
+  ansible.builtin.include_tasks: boot_audit.yml
+  when: hyperi_linux_has[hyperi_linux_boot_note]
+
+# Before the packages, as a run that stops among them can't ask the kernel again.
+- name: Ask for the reboot that unlocks the kernel
+  when: hyperi_linux_immutable | bool and hyperi_linux_was_here | bool
+  vars:
+    hyperi_linux_why: Its kernel is locked and keeps this role's audit rules until then.
+  block:
+    - name: Mark the host as needing a reboot
+      ansible.builtin.copy:
+        dest: /var/run/hyperi-audit-reboot
+        content: "{{ hyperi_linux_why }}\n"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Say that the kernel keeps the rules until a reboot
+      ansible.builtin.debug:
+        msg: "Reboot this host. {{ hyperi_linux_why }}"
+
+- name: Remove the packages the role added
+  when: hyperi_linux_was_here | bool and not ansible_check_mode
+  block:
+    - name: Remove each one that nothing else needs
+      ansible.builtin.script:
+        cmd: "remove_packages.sh {{ hyperi_linux_packages }} {{ 'purge' if hyperi_linux_purge | bool else 'keep' }} {{ ansible_facts['os_family'] }}"
+        executable: /bin/sh
+      register: hyperi_linux_packages_gone
+      changed_when: hyperi_linux_packages_gone.stdout | trim | length > 0
+      when: hyperi_linux_has[hyperi_linux_packages]
+
+    - name: Say which packages went
+      ansible.builtin.debug:
+        msg: "Removed {{ hyperi_linux_packages_gone.stdout_lines | join(', ') }}. The audit log stays in /var/log/audit unless hyperi_linux_purge is true."
+      when: hyperi_linux_packages_gone.stdout | default('') | trim | length > 0
+
+- name: Remove the role's state
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ hyperi_linux_selinux_source }}"
+    - "{{ hyperi_linux_record }}"
+    - "{{ hyperi_linux_written }}"
+    - "{{ hyperi_linux_packages }}"
+    - "{{ hyperi_linux_removing }}"
+
+# The host had /var/lib/rsyslog, or the role made it. The rest are the role's. rmdir takes
+# an empty folder alone, and findutils can have gone with the packages.
+- name: Remove the folders left empty
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', 'for d; do [ -L \"$d\" ] || ! rmdir \"$d\" 2> /dev/null || echo \"$d\"; done', 'sh']
+      + hyperi_linux_folders + ([] if hyperi_linux_had_workdir | bool else ['/var/lib/rsyslog']) }}"
+  register: hyperi_linux_emptied
+  changed_when: hyperi_linux_emptied.stdout | length > 0
+  when: hyperi_linux_was_here | bool
+  vars:
+    hyperi_linux_had_workdir: >-
+      {{ (hyperi_linux_record_read.content | b64decode | from_json).rsyslog_workdir
+         if hyperi_linux_record_read.content is defined else true }}
+    hyperi_linux_folders:
+      - /etc/systemd/system/auditd.service.d
+      - /etc/systemd/system/audit-rules.service.d
+      - /etc/systemd/system/augenrules.service.d
+      - /var/log/hyperi-tls
+      # A timer still in memory makes this one again.
+      - /var/lib/hyperi-tls
+      - "{{ hyperi_linux_state_folder }}"

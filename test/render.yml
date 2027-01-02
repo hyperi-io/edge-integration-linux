@@ -8,20 +8,20 @@
   gather_facts: true
   gather_subset: [min]
   vars:
-    hyperi_audit_lsm: "{{ lsm | default('') }}"
-    hyperi_audit_template_src: "{{ playbook_dir }}/../roles/hyperi_audit/templates/hyperi-audit.rules.j2"
+    hyperi_linux_lsm: "{{ lsm | default('') }}"
+    hyperi_linux_template_src: "{{ playbook_dir }}/../ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2"
   tasks:
     - name: Load the role's defaults
       ansible.builtin.include_vars:
-        file: ../roles/hyperi_audit/defaults/main.yml
+        file: ../ansible/roles/hyperi_linux/defaults/main.yml
 
     - name: Load the role's directory list and syscall table names
       ansible.builtin.include_vars:
-        file: ../roles/hyperi_audit/vars/main.yml
+        file: ../ansible/roles/hyperi_linux/vars/main.yml
 
     - name: Load the services the overlays name
       ansible.builtin.include_vars:
-        file: ../roles/hyperi_audit/vars/services.yml
+        file: ../ansible/roles/hyperi_linux/vars/services.yml
 
     - name: Render each one
       ansible.builtin.include_tasks: render_one.yml
@@ -30,5 +30,5 @@
         loop_var: ruleset
         label: "{{ ruleset.out | basename }}"
       vars:
-        hyperi_audit_profiles: "{{ ruleset.profiles }}"
-        hyperi_audit_containers: "{{ ruleset.containers }}"
+        hyperi_linux_asked: "{{ ruleset.profiles }}"
+        hyperi_containers: "{{ ruleset.containers }}"

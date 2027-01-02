@@ -16,10 +16,10 @@ Linux endpoint audit for EdgeStream Hub and Syslog destinations.
 
 ## What it does
 
-The `hyperi_audit` role installs and tunes auditd and rsyslog from the host's distro packages, renders an audit ruleset for that host, and forwards two streams to your receiver: audit records on TCP 12201 and everything else rsyslog sees on TCP 12205. It adds its rules beside whatever the host already has, and reaches back to RHEL 7 because the oldest hosts are the ones that most need watching.
+The `hyperi_linux` role installs and tunes auditd and rsyslog from the host's distro packages, renders an audit ruleset for that host, and forwards two streams to your receiver: audit records on TCP 12201 and everything else rsyslog sees on TCP 12205. It adds its rules beside whatever the host already has, and reaches back to RHEL 7 because the oldest hosts are the ones that most need watching.
 
 - Three cumulative ruleset levels, `low`, `medium` and `high`, with SigmaHQ's keys added where its auditd rules match on them. Keys can also start with a MITRE ATT&CK technique id, where one maps ([how](docs/configuration.md#attck-labels)).
-- Overlays for web servers, internet-facing hosts and container hosts.
+- Overlays for what a host runs, such as a web server, a database or a developer's machine. Name as many as you like and they add up.
 - Plain TCP by default, with syslog over TLS, RELP, and RELP over TLS as options.
 - A disk-assisted queue per stream, so a receiver outage spools up to 1 GB of records rather than dropping them.
 - Nothing installed beyond distro packages unless you turn on the hourly TLS check, and no agent on the host.
@@ -29,18 +29,24 @@ EdgeStream Hub is HyperI's syslog receiver (https://hyperi-io.github.io/edgestre
 
 ## Quick start
 
-You need Ansible on the machine you deploy from, and SSH access to each host as an account that can `sudo`. From a clone of this repo:
+You need Ansible on the machine you deploy from, and SSH access to each host as an account that can `sudo`. Save your hosts and your receiver as `hosts.yml`:
 
-```sh
-cp environments/example environments/mysite
-# edit environments/mysite: your hosts and hyperi_audit_receiver_address
-ansible-playbook --syntax-check -i environments/mysite site.yml
+```yaml
+all:
+  children:
+    linux:
+      hosts:
+        web01.example.com:
+  vars:
+    hyperi_receiver_address: receiver.example.com
 ```
 
-The check prints `playbook: site.yml`. Then deploy:
+Then, from a clone of this repo, see what would change and deploy it:
 
 ```sh
-ansible-playbook -i environments/mysite site.yml -K
+ansible-galaxy collection install --force ./ansible
+ansible-playbook -i hosts.yml hyperi.linux.fleet -K --check
+ansible-playbook -i hosts.yml hyperi.linux.fleet -K
 ```
 
 [Getting started](docs/getting-started.md) walks one host through it and shows how to check records reach the receiver.
@@ -51,18 +57,17 @@ Most deployments set two or three of these. Every variable is in [docs/configura
 
 | Variable | Default | Sets |
 |---|---|---|
-| `hyperi_audit_receiver_address` | none | The receiver's host name or IP. With forwarding on, empty sends to a [cloud log service](docs/transport.md#cloud-log-services) where the host has one, else the run stops. |
-| `hyperi_audit_profiles` | `[medium]` | What to log: a level (`low`, `medium` or `high`), overlays such as `web` and `database`, and services by name. |
-| `hyperi_audit_transport` | `tcp` | `tcp`, `syslog-tls`, `relp` or `relp-tls`. |
-| `hyperi_audit_port_audit`, `hyperi_audit_port_syslog` | `12201`, `12205` | The receiver's ports for each stream. |
-| `hyperi_audit_compliance` | `false` | `true` sends hourly [TLS compliance reports](docs/tls-compliance.md). |
+| `hyperi_receiver_address` | none | The receiver's host name or IP. With forwarding on, empty sends to a [cloud log service](docs/transport.md#cloud-log-services) where the host has one, else the run stops. |
+| `hyperi_linux_profiles` | `[]` | What to log, in place of the [lists of the host's groups](docs/configuration.md#profiles). With neither it's `medium`. Name a level (`low`, `medium` or `high`), overlays such as `web` and `database`, services by name, and `tls-check` for the hourly [TLS check](docs/tls-check.md). |
+| `hyperi_receiver_transport` | `tcp` | `tcp`, `tls`, `relp` or `relp-tls`. |
+| `hyperi_receiver_port_audit`, `hyperi_receiver_port_syslog` | `12201`, `12205` | The receiver's ports for each stream. |
 
 Read [security considerations](docs/security-considerations.md) before production: the default transport is cleartext, and the role locks the host's audit rules until reboot.
 
 ## Documentation
 
 - [docs/README.md](docs/README.md) maps every page.
-- Turn on the hourly check of the TLS a host offers with [TLS compliance reports](docs/tls-compliance.md).
+- The [TLS check](docs/tls-check.md) reports every hour on the TLS a host offers, once you add `tls-check` to the profiles.
 - [Architecture](docs/architecture.md) and [rulesets](docs/rulesets.md) explain how it works.
 - [Deploying to a fleet](docs/deploying-to-a-fleet.md) and [legacy targets](docs/deploying-to-legacy-targets.md) cover rollout.
 - [Supported distributions](docs/supported-distros.md) lists what is tested.

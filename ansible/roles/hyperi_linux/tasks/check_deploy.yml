@@ -1,0 +1,88 @@
+---
+- name: Stop when hyperi-agent in this play sends too
+  ansible.builtin.assert:
+    that: not hyperi_forward | bool or 'hyperi_agent' not in ansible_play_role_names | map('regex_replace', '^.*[.]', '')
+    fail_msg: >-
+      hyperi_agent is in this play and sends for itself, so every record would arrive twice.
+      Set hyperi_forward to false to leave the sending to the agent.
+    quiet: true
+
+- name: Join the profiles of the host's groups
+  ansible.builtin.include_tasks: profiles.yml
+  vars:
+    hyperi_join_os: linux
+    hyperi_join_names: "{{ lookup('ansible.builtin.file', 'names.json') | from_json }}"
+    hyperi_join_own_name: hyperi_linux_profiles
+    hyperi_join_own: "{{ hyperi_linux_profiles }}"
+    hyperi_join_level: medium
+
+- name: Load the services the overlays name
+  ansible.builtin.include_vars:
+    file: services.yml
+
+# Both come out in the order the lists have them, so the order a site writes them in
+# changes nothing.
+- name: Resolve the profiles into a level and overlays
+  ansible.builtin.set_fact:
+    hyperi_linux_asked: "{{ hyperi_joined.profiles }}"
+    hyperi_linux_effective_level: "{{ hyperi_linux_levels | select('in', hyperi_joined.profiles) | first }}"
+    hyperi_linux_effective_overlays: "{{ hyperi_linux_overlays | select('in', hyperi_joined.profiles) | list }}"
+
+- name: Say which settings do nothing here
+  ansible.builtin.debug:
+    msg: hyperi_noise_filter and hyperi_noise_filter_except do nothing on Linux, where each rule is one the profiles asked for.
+  when: hyperi_noise_filter is defined or hyperi_noise_filter_except is defined
+
+# Without root's commands, those of its cron jobs and logins would go unlogged too.
+- name: Check what the site adds to the overlays
+  ansible.builtin.assert:
+    that:
+      - item.value is sequence
+      - item.value is not string
+      - item.value is not mapping
+      - item.value | reject('match', item.like) | length == 0
+      - "'root' not in item.value"
+    fail_msg: "{{ item.name }} must be a list of {{ item.what }} (got {{ item.value }})"
+    quiet: true
+  loop:
+    - name: hyperi_linux_automation_users
+      value: "{{ hyperi_linux_automation_users }}"
+      like: '[A-Za-z0-9_.@-]+\Z'
+      what: account names without root
+    - name: hyperi_linux_service_accounts
+      value: "{{ hyperi_linux_service_accounts }}"
+      like: '[A-Za-z0-9_.@-]+\Z'
+      what: account names without root
+    - name: hyperi_linux_service_folders
+      value: "{{ hyperi_linux_service_folders }}"
+      like: '(/[A-Za-z0-9_.-]+)+\Z'
+      what: full paths with no spaces and no / at the end
+    - name: hyperi_linux_secret_readers
+      value: "{{ hyperi_linux_secret_readers }}"
+      like: '(/[A-Za-z0-9_.-]+)+\Z'
+      what: full paths with no spaces and no / at the end
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Check the per-user watch cap
+  ansible.builtin.assert:
+    that: hyperi_linux_user_watch_max | string is match('^[0-9]+\Z')
+    fail_msg: "hyperi_linux_user_watch_max must be a whole number, 0 or more (got '{{ hyperi_linux_user_watch_max }}')"
+    quiet: true
+
+- name: Check what the TLS check compares with
+  ansible.builtin.assert:
+    that:
+      - hyperi_tls_check_profile is mapping or hyperi_tls_check_profile is string
+      - hyperi_tls_check_profile is mapping or hyperi_tls_check_profile is match('^[a-z0-9][a-z0-9-]*\\Z')
+    fail_msg: hyperi_tls_check_profile must be a profile's name or a mapping
+    quiet: true
+
+# With forwarding off nothing would send the records.
+- name: Record whether this host runs the TLS check
+  ansible.builtin.set_fact:
+    hyperi_linux_tls_check_on: "{{ 'tls-check' in hyperi_linux_asked and hyperi_forward | bool }}"
+
+- name: Check how the records leave the host
+  ansible.builtin.include_tasks: check_receiver.yml
+  when: hyperi_forward | bool

@@ -1,0 +1,159 @@
+---
+- name: Create the rsyslog drop-in directory
+  ansible.builtin.file:
+    path: /etc/rsyslog.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Modern rsyslog (EL8+, Amazon Linux) includes rsyslog.d with RainerScript
+# include(), which lineinfile's exact match cannot see. A second include makes
+# rsyslog parse the drop-in twice and report the config as errored.
+- name: Check whether rsyslog.conf already includes rsyslog.d
+  ansible.builtin.command:
+    argv: [grep, -Eq, "{{ hyperi_linux_include_re }}", /etc/rsyslog.conf]
+  register: hyperi_linux_dropin_included
+  changed_when: false
+  check_mode: false
+  failed_when: hyperi_linux_dropin_included.rc > 1
+  vars:
+    # An active line that pulls in every .conf file, so a commented-out or
+    # single-file include does not count.
+    hyperi_linux_include_re: >-
+      ^\s*(\$IncludeConfig\s+/etc/rsyslog\.d/(\*(\.conf)?)?\s*$|include\(.*file="/etc/rsyslog\.d/\*(\.conf)?")
+
+# SUSE sets no work directory, and rsyslog 8.2608 forwards nothing without one.
+- name: Read the host's rsyslog config
+  ansible.builtin.command:
+    argv: "{{ hyperi_linux_rsyslog_files + ['!', '-name', '99-hyperi-rsyslog.conf', '-exec', 'grep', '-a', '', '{}', ';'] }}"
+  register: hyperi_linux_rsyslog_text
+  changed_when: false
+  check_mode: false
+  # A site's config can have a password in it.
+  no_log: true
+
+- name: Record whether the work directory is set
+  ansible.builtin.set_fact:
+    hyperi_linux_rsyslog_workdir_set: "{{ hyperi_linux_rsyslog_text.stdout | hyperi.linux.work_directories | length > 0 }}"
+
+# rsyslog's imuxsock keeps the local address it had when it loaded, and this directive frees
+# that address. rsyslog reads it again to queue a line on disk, and crashes. At the top of
+# rsyslog.conf the directive is safe. A drop-in counts as late, whatever includes it.
+- name: Look for a local address set after rsyslog loads its log socket
+  ansible.builtin.command:
+    argv:
+      - find
+      - -L
+      - /etc/rsyslog.conf
+      - /etc/rsyslog.d
+      - -maxdepth
+      - "1"
+      - -type
+      - f
+      - -name
+      - "[!.]*.conf"
+      - (
+      - -path
+      - /etc/rsyslog.d/*
+      - -exec
+      - grep
+      - -Eqi
+      - '^[[:space:]]*\$LocalHostIPIF[[:space:]]'
+      - "{}"
+      - ;
+      - -o
+      - -path
+      - /etc/rsyslog.conf
+      - "!"
+      - -exec
+      - sed
+      - -n
+      - '/^[^#]*imuxsock/I,${/^[[:space:]]*\$LocalHostIPIF[[:space:]]/Iq1}'
+      - "{}"
+      - ;
+      - )
+      - -print
+  register: hyperi_linux_late_address
+  changed_when: false
+  check_mode: false
+
+- name: Stop when a local address is set too late
+  ansible.builtin.fail:
+    msg: >-
+      {{ hyperi_linux_late_address.stdout_lines | join(', ') }} sets $LocalHostIPIF too late.
+      rsyslog can then crash when it queues a local line on disk. Move that line to the top of
+      /etc/rsyslog.conf and run the role again.
+  when: hyperi_linux_late_address.stdout | length > 0
+
+# An existing one keeps its owner and mode, which a host that runs rsyslog as
+# another account relies on.
+- name: Check whether the forwarder's work directory exists
+  ansible.builtin.stat:
+    path: /var/lib/rsyslog
+  register: hyperi_linux_workdir_default
+
+- name: Create the work directory the forwarder names
+  ansible.builtin.file:
+    path: /var/lib/rsyslog
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when:
+    - not hyperi_linux_rsyslog_workdir_set | bool
+    - not hyperi_linux_workdir_default.stat.exists
+  notify: hyperi_linux restart
+
+- name: Include rsyslog.d from rsyslog.conf
+  ansible.builtin.blockinfile:
+    path: /etc/rsyslog.conf
+    marker: "{{ hyperi_linux_block_mark }}"
+    block: $IncludeConfig /etc/rsyslog.d/*.conf
+  when: hyperi_linux_dropin_included.rc != 0
+  notify: hyperi_linux restart
+
+- name: Write the forwarder drop-in
+  ansible.builtin.template:
+    src: 99-hyperi-rsyslog.j2
+    dest: /etc/rsyslog.d/99-hyperi-rsyslog.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: hyperi_linux restart
+
+# SUSE's rsyslog.conf includes a file the unit's ExecStartPre makes. Until the
+# service has started once it is missing, and rsyslog 8.2608 calls that an error.
+- name: Make the file SUSE's rsyslog.conf includes
+  ansible.builtin.command:
+    argv: [/usr/sbin/rsyslog-service-prepare]
+    creates: /run/rsyslog/additional-log-sockets.conf
+    removes: /usr/sbin/rsyslog-service-prepare
+  register: hyperi_linux_rsyslog_prepared
+
+# rsyslogd -N1 parses the whole config without starting the daemon. It exits
+# non-zero on some warnings, so only an error line fails the run, or a work
+# directory it can't open and ignores. --check doesn't make SUSE's file above.
+- name: Check the rsyslog config parses
+  ansible.builtin.command:
+    argv: [rsyslogd, -N1]
+  register: hyperi_linux_rsyslog_check
+  changed_when: false
+  check_mode: false
+  failed_when: >-
+    hyperi_linux_rsyslog_check.rc != 0
+    and (hyperi_linux_rsyslog_check.stdout ~ hyperi_linux_rsyslog_check.stderr) is search('(?i)error|can not be accessed|no working or state file directory')
+  when: not (ansible_check_mode and hyperi_linux_rsyslog_prepared is changed)
+
+# A removal leaves records never sent to root, and Debian's and Ubuntu's rsyslog can run
+# as another account.
+- name: Give rsyslog back the records a removal kept
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', give, 'sh', '.*/' ~ hyperi_linux_queue_files] + hyperi_linux_workdirs }}"
+  vars:
+    give: >-
+      re=$1; shift;
+      for d; do [ ! -d "$d" ] || find -H "$d" -maxdepth 1 -regextype posix-extended -type f -regex "$re" -user root
+      ! -user "$(stat -Lc %u "$d")" -exec chown "$(stat -Lc %u:%g "$d")" {} + -print; done
+  register: hyperi_linux_given_back
+  changed_when: hyperi_linux_given_back.stdout | length > 0

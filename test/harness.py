@@ -195,6 +195,8 @@ def start_uut(distro: Mapping) -> str:
             "run",
             "-d",
             "--init",
+            # Root on a host can see rsyslog's connections whoever it runs as.
+            "--cap-add=SYS_PTRACE",
             "--name",
             name,
             "--network",
@@ -217,7 +219,8 @@ def ansible_env(*, legacy: bool = False) -> dict[str, str]:
         # rather than the current ones ansible.cfg names.
         collections = HERE / "collections-legacy"
         collections.mkdir(exist_ok=True)
-    env["ANSIBLE_COLLECTIONS_PATH"] = str(collections)
+    # HERE has ansible_collections/hyperi/linux, a link to this repo's own.
+    env["ANSIBLE_COLLECTIONS_PATH"] = f"{collections}:{HERE}"
     return env
 
 
@@ -232,8 +235,7 @@ def converge(
     Args:
         distro: The matrix entry to converge.
         extra_vars: Role variables, passed as one JSON document so lists keep
-            their type. The receiver defaults to the harness receiver unless
-            the caller names it, under either variable name.
+            their type. The receiver defaults to the harness receiver.
         check: Raise when the play fails. Off for tests that expect a failure.
         dry_run: Pass --check, so nothing changes.
 
@@ -245,13 +247,11 @@ def converge(
         "ansible_connection": "community.docker.docker",
         "ansible_user": "root",
         "ansible_host": name,
+        "hyperi_receiver_address": RECEIVER_ADDRESS,
     }
-    caller = dict(extra_vars or {})
-    if not {"hyperi_audit_receiver_address", "collector_address"} & caller.keys():
-        variables["hyperi_audit_receiver_address"] = RECEIVER_ADDRESS
     if distro.get("python"):
         variables["ansible_python_interpreter"] = distro["python"]
-    variables |= caller
+    variables |= extra_vars or {}
     legacy = bool(distro.get("eol") or distro.get("legacy"))
     playbook = LEGACY_PLAYBOOK if legacy else ["ansible-playbook"]
     cmd = [*playbook, "-i", f"{name},", "converge.yml", "-e", json.dumps(variables)]
@@ -324,6 +324,14 @@ def start_rsyslog(name: str) -> None:
     assert written.returncode == 0, written.stderr
     run(["docker", "exec", "-d", name, "rsyslogd"])
     time.sleep(2)
+
+
+def stop_rsyslog(name: str) -> None:
+    """Stop rsyslogd and wait until it's gone."""
+    script = """pid=$(cat /run/rsyslogd.pid) && kill "$pid" || exit 1
+    for i in $(seq 100); do [ -e "/proc/$pid" ] || exit 0; sleep .1; done; exit 1"""
+    stopped = exec_in(name, script)
+    assert stopped.returncode == 0, stopped.stderr
 
 
 def seed_marker(name: str, marker_text: str) -> None:
@@ -496,6 +504,17 @@ def install_receiver_ca(name: str, dest_dir: str = "/etc/hyperi-test") -> str:
         timeout=60,
     )
     return path
+
+
+def trust_ca(name: str, ca: str) -> None:
+    """Put a CA on the list the container's distro trusts."""
+    script = f"""
+    for d in /usr/local/share/ca-certificates /etc/pki/ca-trust/source/anchors\
+        /etc/pki/trust/anchors; do [ ! -d $d ] || cp {ca} $d/hyperi-test.crt; done
+    command -v update-ca-trust || exec update-ca-certificates
+    update-ca-trust"""
+    said = exec_in(name, script)
+    assert said.returncode == 0, said.stdout + said.stderr
 
 
 def teardown_uut(distro: Mapping) -> None:

@@ -28,30 +28,38 @@ jobs:
         run: uv sync --locked --group lint
       # The runner's own ansible config names a deprecated stdout callback.
       - name: ansible-lint
-        run: env PATH="$PWD/test/.venv/bin:$PATH" ANSIBLE_STDOUT_CALLBACK=default ansible-lint
+        run: env PATH="$PWD/test/.venv/bin:$PATH" ANSIBLE_COLLECTIONS_PATH="$PWD/test" ANSIBLE_STDOUT_CALLBACK=default ansible-lint
       - name: ruff and ty
         working-directory: test
         run: |
-          .venv/bin/ruff format --check . ../roles/hyperi_audit ../scripts
-          .venv/bin/ruff check . ../roles/hyperi_audit ../scripts
-          .venv/bin/ty check . ../roles/hyperi_audit ../scripts
+          .venv/bin/ruff format --check . ../ansible ../scripts
+          .venv/bin/ruff check . ../ansible ../scripts
+          .venv/bin/ty check . ../ansible ../scripts
       # Every file `containers` doesn't name, so a new one always runs.
       - name: Tests that need no container
         working-directory: test
         run: >-
           uv run --locked --group lint pytest --tb=short
-          --ignore=test_forwarding.py --ignore=test_host.py --ignore=test_compliance.py
+          --ignore=test_forwarding.py --ignore=test_host.py --ignore=test_removal.py
+          --ignore=test_compliance.py
           --ignore=test_transports.py --ignore=test_profiles.py --ignore=test_cloud.py
       # shared-files.yml compares the pin with hyperi-agent too, but a merge doesn't wait for it.
       - name: Files copied from hyperi-agent match their pin
         run: uv run shared/scripts/shared_files.py check shared/pin.json
+      - name: Settings have the names and defaults all four projects share
+        run: uv run shared/scripts/settings.py --check settings-own.json
       # The weekly job runs it on main alone.
       - name: The script that writes rules/ again changes nothing
         run: scripts/regenerate-shared.sh && git diff --exit-code
       - name: shellcheck
-        run: test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh
+        run: test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh ansible/roles/hyperi_linux/files/*.sh
       - name: hadolint
         run: test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile test/lab/Dockerfile*
+      - name: The release's files build, and the collection installs
+        run: |
+          ./build-tarball.sh
+          uv run --locked --project test ansible-galaxy collection install hyperi-linux-*.tar.gz -p "$RUNNER_TEMP/collections"
+          env ANSIBLE_COLLECTIONS_PATH="$RUNNER_TEMP/collections" uv run --locked --project test ansible-playbook --syntax-check -i localhost, hyperi.linux.fleet
       - name: actionlint
         run: test/.venv/bin/actionlint
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -72,7 +80,7 @@ jobs:
     name: kernel (${{ matrix.runner }})
     needs: lint
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -100,6 +108,11 @@ jobs:
         env:
           HYPERI_AUDIT_DEPLOY_TESTS: "1"
         run: uv run --locked pytest -m kernel test_deploy.py --tb=short
+      - name: Events arrive at a real receiver over each transport
+        working-directory: test
+        env:
+          HYPERI_AUDIT_DEPLOY_TESTS: "1"
+        run: uv run --locked pytest -m kernel test_arrival.py --tb=short
 
   # The current distros, one job per file.
   containers:
@@ -110,7 +123,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [forwarding, host, compliance, transports, profiles, cloud]
+        part: [forwarding, host, removal, compliance, transports, profiles, cloud]
     env:
       SELECT: not eol
       TESTS: test_${{ matrix.part }}.py

@@ -1,6 +1,6 @@
 # Rulesets
 
-The role renders one audit ruleset per host from `roles/hyperi_audit/templates/hyperi-audit.rules.j2`. You name a level and any overlays or services, and the order of the lines decides which key an event gets.
+The role renders one audit ruleset per host from `ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2`. You name a level and any overlays or services, and the order of the lines decides which key an event gets.
 
 Each level logs everything the one below it does and an overlay only adds to the level you name. A test checks every pair.
 
@@ -81,7 +81,7 @@ The role also does what a static file can't:
 
 - Comments out `-a task,never` in `audit.rules`, and stops when another file has it.
 - Points exec watches at the real binary. A watch on a symlink never fires, and `/usr/bin/python3`, `/bin/nc` and `/sbin/reboot` are symlinks on most distros.
-- Watches the `authorized_keys`, cloud logins and systemd units of up to `hyperi_audit_user_watch_max` login accounts. `high` and `developer` add their shell start-up files.
+- Watches the `authorized_keys`, cloud logins and systemd units of up to `hyperi_linux_user_watch_max` login accounts. `high` and `developer` add their shell start-up files.
 - Leaves out an exception that names a program the host doesn't have, as kernel 5.14 rejects it. A rule that watches a missing program stays.
 - Watches a missing persistence directory for its creation, where the static file's rule fails to load.
 
@@ -126,6 +126,6 @@ Most mistakes here leave the ruleset loading cleanly while a detection goes quie
 3. Keep every existing key. Rename one and every search and alert on it stops matching. Where one has to change, put the old and the new in [the history](ruleset-history.md). Don't add a second key to a rule. The kernel writes two keys as one hex string and a plain text search finds neither ([design notes](ruleset-design-notes.md#keys-order-and-scoping)).
 4. The exception is a new rule that a SigmaHQ rule matches by key. Put both keys on it (`-k connect4 -k network_connect_4`). SigmaHQ's key takes `"literal": true` in its row, so it never gets an id.
 5. Put a `never` rule above every `always` rule it is meant to silence.
-6. Watch a folder under `/etc` with the `folder()` macro, any other with `wdir()`, and add the path to `roles/hyperi_audit/vars/main.yml`. The render fails on a path missing from that list.
+6. Watch a folder under `/etc` with the `folder()` macro, any other with `wdir()`, and add the path to `ansible/roles/hyperi_linux/vars/main.yml`. The render fails on a path missing from that list.
 7. Most selective field first. The kernel stops at the first field that fails.
 8. Add a row to `DETECTIONS` in `test/test_kernel.py` with a trigger, then run it in a lab VM or let the CI kernel job run it ([test/README.md](https://github.com/hyperi-io/edge-integration-linux/blob/main/test/README.md)).

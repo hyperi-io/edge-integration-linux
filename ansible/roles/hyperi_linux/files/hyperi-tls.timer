@@ -1,0 +1,12 @@
+# Source: edge-integration-linux, ansible/roles/hyperi_linux. License: Apache-2.0.
+[Unit]
+Description=Check this host's TLS settings at boot and every hour
+
+[Timer]
+OnBootSec=2min
+OnCalendar=hourly
+# Spreads a fleet's reports.
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

@@ -9,22 +9,22 @@
   gather_facts: false
   vars:
     ansible_managed: >-
-      Generated from roles/hyperi_audit/templates/hyperi-audit.rules.j2 by
+      Generated from ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2 by
       test/render_reference.yml. Do not edit.
     out_dir: "{{ playbook_dir }}/../rules"
-    template_src: "{{ playbook_dir }}/../roles/hyperi_audit/templates/hyperi-audit.rules.j2"
-    hyperi_audit_effective_overlays: []
-    hyperi_audit_user_homes: []
-    hyperi_audit_lsm: both
+    template_src: "{{ playbook_dir }}/../ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2"
+    hyperi_linux_effective_overlays: []
+    hyperi_linux_user_homes: []
+    hyperi_linux_lsm: both
     portable: "{{ lookup('ansible.builtin.file', 'portable-syscalls.txt').splitlines() | reject('match', '#') | list }}"
   tasks:
     - name: Load the role's defaults
       ansible.builtin.include_vars:
-        file: ../roles/hyperi_audit/defaults/main.yml
+        file: ../ansible/roles/hyperi_linux/defaults/main.yml
 
     - name: Load the role's directory list
       ansible.builtin.include_vars:
-        file: ../roles/hyperi_audit/vars/main.yml
+        file: ../ansible/roles/hyperi_linux/vars/main.yml
 
     - name: Create the folder for the files with ATT&CK ids
       ansible.builtin.file:
@@ -36,13 +36,13 @@
     # -i skips it.
     - name: Write each profile
       ansible.builtin.copy:
-        content: "{{ lookup('ansible.builtin.template', template_src, template_vars=labels) | hyperi_audit_split_syscalls(portable) }}"
+        content: "{{ lookup('ansible.builtin.template', template_src, template_vars=labels) | hyperi.linux.split_syscalls(portable) }}"
         dest: "{{ out_dir }}/{{ item.1 }}hyperi-audit-{{ item.0 }}.rules"
         mode: "0644"
-      loop: "{{ hyperi_audit_levels | product(['', 'attack-labels/']) }}"
+      loop: "{{ hyperi_linux_levels | product(['', 'attack-labels/']) }}"
       loop_control:
         label: "{{ item.1 }}{{ item.0 }}"
       vars:
-        hyperi_audit_effective_level: "{{ item.0 }}"
-        labels: {hyperi_audit_attack_labels: "{{ item.1 | length > 0 }}"}
-        hyperi_audit_present_dirs: "{{ hyperi_audit_watch_dirs }}"
+        hyperi_linux_effective_level: "{{ item.0 }}"
+        labels: {hyperi_attack_labels: "{{ item.1 | length > 0 }}"}
+        hyperi_linux_present_dirs: "{{ hyperi_linux_watch_dirs }}"

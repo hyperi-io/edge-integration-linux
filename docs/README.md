@@ -1,6 +1,6 @@
 # Documentation
 
-The `hyperi_audit` role audits Linux hosts with auditd and forwards audit records and syslog to a syslog receiver. Start with getting started, then go where your question is.
+The `hyperi_linux` role audits Linux hosts with auditd and forwards audit records and syslog to a syslog receiver. Start with getting started, then go where your question is.
 
 Deploy it:
 
@@ -15,7 +15,7 @@ Look it up:
 - [Configuration](configuration.md): every variable, what each level and overlay holds, and the `auditd.conf` values.
 - [Coverage](coverage.md): what each profile sees, by audit key, ATT&CK technique and the controls that ask for it.
 - [Transport](transport.md): TLS, RELP, trust modes, certificates and ports.
-- [TLS compliance reports](tls-compliance.md): turning them on, profiles, and what runs on the host.
+- [TLS check](tls-check.md): turning it on, profiles and what runs on the host.
 - [Supported distributions](supported-distros.md): the tested range and its gaps.
 
 Understand it:

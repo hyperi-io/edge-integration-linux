@@ -1,4 +1,4 @@
-"""Write roles/hyperi_audit/vars/services.yml from hyperi-agent's profile lists.
+"""Write ansible/roles/hyperi_linux/vars/services.yml from hyperi-agent's profile lists.
 
 They are labels.json and services.json in shared/rules/profiles. profile-exceptions.yml
 has what this role does differently and why. regenerate-shared.sh runs this.
@@ -14,7 +14,7 @@ import yaml
 REPO = Path(__file__).resolve().parent.parent
 SHARED = REPO / "shared/rules/profiles"
 EXCEPTIONS = REPO / "scripts/profile-exceptions.yml"
-OUT = REPO / "roles/hyperi_audit/vars/services.yml"
+OUT = REPO / "ansible/roles/hyperi_linux/vars/services.yml"
 READ = {"config", "secrets", "readers", "programs", "tools", "accounts"} | {
     "starts_programs_if"
 }
@@ -87,22 +87,20 @@ class _Plain(yaml.SafeDumper):
         super().increase_indent(flow, indentless=False)
 
 
-def overlays(
-    shared: Mapping[str, Any], exceptions: Mapping[str, str]
-) -> tuple[list[str], list[str]]:
-    """Return the overlays this role has, and the ones it hasn't.
+def overlays(shared: Mapping[str, Any], exceptions: Mapping[str, str]) -> list[str]:
+    """Return the overlays this role has rules for.
 
     Raises:
         ValueError: If an exception names an overlay that isn't in the list.
     """
-    names, others = [], []
-    for row in shared["labels"]:
-        if name := row.get("overlay"):
-            here = "linux" in row.get("os", ["linux"]) and name not in exceptions
-            (names if here else others).append(name)
-    if unknown := exceptions.keys() - set(others):
+    names = [
+        row["overlay"]
+        for row in shared["labels"]
+        if "overlay" in row and "linux" in row.get("os", ["linux"])
+    ]
+    if unknown := exceptions.keys() - set(names):
         raise ValueError(f"{EXCEPTIONS.name} names no overlay: {sorted(unknown)}")
-    return names, others
+    return [name for name in names if name not in exceptions]
 
 
 def read(name: str) -> dict[str, Any]:
@@ -114,8 +112,7 @@ def render() -> str:
     exceptions = yaml.safe_load(EXCEPTIONS.read_text(encoding="utf-8"))
     listed = read("services")
     ours = services(listed, exceptions["services"])
-    names, others = overlays(read("labels"), exceptions["overlays"])
-    others += [x["id"] for x in listed["services"] if x["id"] not in ours]
+    names = overlays(read("labels"), exceptions["overlays"])
 
     def text(name: str, value: object) -> str:
         body = {name: value}
@@ -123,11 +120,9 @@ def render() -> str:
 
     return "\n".join(
         [
-            HEAD + text("hyperi_audit_overlays", names),
-            "# Known on other systems, so a fleet's one list can have them.\n"
-            + text("hyperi_audit_other_profiles", others),
-            "# services_here in filter_plugins/hyperi_audit.py describes each field.\n"
-            + text("hyperi_audit_services", ours),
+            HEAD + text("hyperi_linux_overlays", names),
+            "# services_here in plugins/filter/hyperi_linux.py describes each field.\n"
+            + text("hyperi_linux_services", ours),
         ]
     )
 

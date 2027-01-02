@@ -1,242 +1,242 @@
 # source: test/lab/bench_docs.py
-distro	kernel	cpu	date	round	rules	loaded	walked	walked_full	workload	rate	p99_ms	kcycles	ghz	events	lost	getppid	pwrite	open_close	stat	connect	fork_exec
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26		syscalls				3.556	14	0	536.6	1066	4795	2228	4.559e+04	1.304e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26		web-static	9.313e+04	0.9224	51.54	2.391	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26		web-proxy	2.554e+04	5.951	187.8	2.559	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26		pg-read	4.981e+04	0.737	102.2	2.501	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26		pg-write	2558	18.02	1041	2.33	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26		key-value	1.999e+05	1.727	13.83	2.5	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26		build	0.5081		8.704e+06	2.294	915	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26		files	11.41		7.58e+05	3.203	6165	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	233	59	64	syscalls				3.589	11	0	824.1	1675	6028	3167	5.001e+04	1.37e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	233	59	64	web-static	8.347e+04	1.056	56.84	2.359	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	233	59	64	web-proxy	2.452e+04	5.951	201.7	2.565	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	233	59	64	pg-read	4.741e+04	0.776	105.4	2.508	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	233	59	64	pg-write	3195	15.4	933.4	2.831	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	233	59	64	key-value	1.999e+05	1.391	14.94	2.717	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	233	59	64	build	0.543		8.964e+06	2.508	14	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	233	59	64	files	28.01		3.248e+05	4.06	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	381	98	106	syscalls				3.657	23467	0	1448	2033	6510	3776	9.993e+04	2.079e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	381	98	106	web-static	7.599e+04	1.095	61.73	2.332	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	381	98	106	web-proxy	1.63e+04	15.3	242.3	2.174	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	381	98	106	pg-read	4.215e+04	0.993	111.4	2.325	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	381	98	106	pg-write	3154	15.27	974.7	2.486	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	381	98	106	key-value	1.713e+05	1.559	17.19	2.658	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	381	98	106	build	0.4208		1.007e+07	2.178	2752	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	381	98	106	files	9.644		1.317e+06	3.11	18526	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0		syscalls				4.147	6	0	336.7	846.8	3468	1471	4.282e+04	1.17e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0		web-static	1.204e+05	0.6887	49.05	2.945	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0		web-proxy	3.435e+04	3.969	178.6	3.138	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0		pg-read	5.408e+04	0.727	98.06	2.608	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0		pg-write	3196	14.83	899.5	2.687	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0		key-value	1.999e+05	1.535	13.47	2.731	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0		build	0.5794		8.302e+06	2.501	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0		files	35.18		2.881e+05	4.115	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	303	75	81	syscalls				3.147	22	0	1162	1985	6271	3014	4.568e+04	1.261e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	303	75	81	web-static	8.142e+04	1.235	58.64	2.373	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	303	75	81	web-proxy	2.225e+04	6.605	212.9	2.464	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	303	75	81	pg-read	4.41e+04	0.897	110.3	2.405	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	303	75	81	pg-write	3093	16.75	951.2	2.611	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	303	75	81	key-value	1.713e+05	1.583	16.24	2.676	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	303	75	81	build	0.5385		9.117e+06	2.532	22	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	303	75	81	files	26.91		3.531e+05	4.074	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0		syscalls				4.179	6	0	336	856.3	3522	1489	4.306e+04	1.175e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0		web-static	1.186e+05	0.7231	49.39	2.932	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0		web-proxy	3.142e+04	4.974	172.4	2.903	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0		pg-read	4.946e+04	0.813	100.5	2.449	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0		pg-write	3111	16.7	886	2.738	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0		key-value	1.999e+05	1.495	12.56	2.691	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0		build	0.5375		8.712e+06	2.245	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0		files	32.29		2.835e+05	3.866	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0		syscalls				3.488	6	0	305.9	831.7	3592	1528	4.475e+04	1.285e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0		web-static	9.543e+04	0.9485	47.64	2.257	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0		web-proxy	2.295e+04	6.806	180.3	2.489	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0		pg-read	4.865e+04	0.779	100.5	2.417	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0		pg-write	3228	15.58	848.5	2.642	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0		key-value	2.396e+05	1.439	13.27	2.727	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0		build	0.5865		8.272e+06	2.522	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0		files	34.72		2.993e+05	4.081	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0		syscalls				3.648	6	0	298	819.2	3561	1524	4.385e+04	1.325e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0		web-static	1.021e+05	0.8432	47.23	2.405	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0		web-proxy	2.873e+04	4.996	175.2	2.532	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0		pg-read	5.017e+04	0.739	100.3	2.483	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0		pg-write	3197	16.66	871.2	2.814	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0		key-value	1.999e+05	1.487	14.03	2.751	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0		build	0.5842		8.611e+06	2.325	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0		files	32.46		3.182e+05	3.818	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26		syscalls				3.504	14	0	488.7	1068	4861	2268	4.608e+04	1.332e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26		web-static	8.782e+04	1.006	51.39	2.251	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26		web-proxy	2.223e+04	7.457	192.5	2.435	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26		pg-read	4.141e+04	1.178	109.3	2.309	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26		pg-write	2773	20.49	951.7	2.604	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26		key-value	1.999e+05	1.911	13.29	2.808	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26		build	0.5447		8.739e+06	2.478	915	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26		files	14.14		7.363e+05	3.347	6165	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	303	75	81	syscalls				3.674	19	0	882	1642	6461	3417	5.161e+04	1.396e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	303	75	81	web-static	8.361e+04	1.303	59.42	2.47	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	303	75	81	web-proxy	2.402e+04	6.157	211.3	2.579	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	303	75	81	pg-read	4.633e+04	0.824	110.2	2.504	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	303	75	81	pg-write	2707	19.04	1030	2.716	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	303	75	81	key-value	1.999e+05	1.423	16.45	2.727	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	303	75	81	build	0.4933		9.169e+06	2.253	22	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	303	75	81	files	25.17		3.431e+05	3.812	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	381	98	106	syscalls				3.511	23465	0	1444	2058	6488	3864	1.021e+05	2.222e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	381	98	106	web-static	7.172e+04	1.339	64.2	2.286	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	381	98	106	web-proxy	2.158e+04	6.646	230.4	2.535	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	381	98	106	pg-read	4.414e+04	0.844	112.3	2.487	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	381	98	106	pg-write	2981	18.18	1064	2.674	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	381	98	106	key-value	1.712e+05	1.527	17.58	2.821	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	381	98	106	build	0.4418		1.007e+07	2.314	2752	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	381	98	106	files	12.26		1.315e+06	3.082	18526	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	233	59	64	syscalls				4.045	11	0	791.5	1343	5543	2902	5.623e+04	1.216e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	233	59	64	web-static	1.015e+05	0.8572	55.54	2.807	12	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	233	59	64	web-proxy	2.274e+04	6.734	204.8	2.382	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	233	59	64	pg-read	4.319e+04	0.964	106.7	2.304	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	233	59	64	pg-write	2894	17.54	1028	2.506	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	233	59	64	key-value	1.999e+05	1.439	15.42	2.629	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	233	59	64	build	0.5184		9.01e+06	2.392	14	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	233	59	64	files	28.41		3.212e+05	4.015	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26		syscalls				4.067	14	0	519.8	1039	4582	2126	4.37e+04	1.171e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26		web-static	1.102e+05	0.8841	50.34	2.768	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26		web-proxy	2.396e+04	6.307	191.2	2.483	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26		pg-read	4.723e+04	0.792	103.2	2.418	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26		pg-write	3095	15.81	935.6	2.673	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26		key-value	1.999e+05	1.583	13.97	2.653	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26		build	0.5409		8.766e+06	2.453	915	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26		files	16.39		7.516e+05	3.316	6165	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	381	98	106	syscalls				2.925	23467	0	1205	2604	6527	3251	8.886e+04	1.749e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	381	98	106	web-static	7.052e+04	1.174	64.82	2.281	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	381	98	106	web-proxy	2.136e+04	6.533	226.5	2.45	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	381	98	106	pg-read	4.289e+04	0.948	114.4	2.414	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	381	98	106	pg-write	2830	18.71	988.4	2.575	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	381	98	106	key-value	1.999e+05	1.503	17.87	2.882	28	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	381	98	106	build	0.4476		1.002e+07	2.339	2752	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	381	98	106	files	8.763		1.276e+06	3.038	18526	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	303	75	81	syscalls				4.126	19	0	1047	1722	6423	3406	4.979e+04	1.251e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	303	75	81	web-static	9.35e+04	0.913	58.73	2.73	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	303	75	81	web-proxy	2.248e+04	6.276	223.6	2.537	22	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	303	75	81	pg-read	4.639e+04	0.804	110.1	2.499	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	303	75	81	pg-write	2475	22.57	1095	2.364	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	303	75	81	key-value	1.713e+05	1.567	16.16	2.487	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	303	75	81	build	0.4979		9.125e+06	2.36	22	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	303	75	81	files	25.01		3.343e+05	3.857	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	233	59	64	syscalls				4.081	12	0	776.6	1488	5686	2931	4.825e+04	1.401e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	233	59	64	web-static	9.183e+04	1.058	55.8	2.552	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	233	59	64	web-proxy	2.398e+04	6.332	211.6	2.613	12	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	233	59	64	pg-read	5.216e+04	0.71	108	2.762	12	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	233	59	64	pg-write	3158	17.01	924.9	2.941	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	233	59	64	key-value	1.999e+05	1.415	16.44	2.85	12	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	233	59	64	build	0.5412		8.97e+06	2.539	14	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	233	59	64	files	27.71		3.181e+05	3.977	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0		syscalls				4.123	6	0	355	842.4	3494	1467	4.263e+04	1.144e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0		web-static	1.182e+05	0.6788	47.83	2.82	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0		web-proxy	2.247e+04	6.179	177.6	2.069	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0		pg-read	4.66e+04	0.804	100.1	2.299	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0		pg-write	3152	15.38	838.6	2.51	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0		key-value	1.999e+05	2.351	14.9	2.47	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0		build	0.559		8.32e+06	2.398	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0		files	14.37		4.325e+05	3.506	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0		syscalls				3.615	6	0	317.4	829.7	3578	1512	4.398e+04	1.291e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0		web-static	9.98e+04	1.049	47.7	2.375	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0		web-proxy	2.822e+04	5.274	174.9	2.538	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0		pg-read	4.741e+04	0.862	103.1	2.423	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0		pg-write	3153	15.32	883.4	2.704	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0		key-value	2.398e+05	1.479	13.53	2.706	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0		build	0.5762		8.37e+06	2.516	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0		files	34.77		2.876e+05	4.109	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	381	98	106	syscalls				3.432	23465	0	1557	2177	7121	3664	8.988e+04	1.965e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	381	98	106	web-static	7.088e+04	1.622	62.95	2.211	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	381	98	106	web-proxy	2.03e+04	7.165	229	2.387	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	381	98	106	pg-read	4.26e+04	0.87	113.9	2.379	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	381	98	106	pg-write	3059	15.89	967	2.528	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	381	98	106	key-value	1.713e+05	1.567	17.57	2.649	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	381	98	106	build	0.4283		1.018e+07	2.237	2752	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	381	98	106	files	9.423		1.361e+06	3.319	18526	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0		syscalls				4.122	6	0	336.4	835.6	3449	1466	4.317e+04	1.15e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0		web-static	1.182e+05	0.7341	49.99	2.948	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0		web-proxy	2.986e+04	4.816	171.8	2.731	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0		pg-read	4.835e+04	0.778	102.5	2.429	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0		pg-write	3170	15.72	869.2	2.72	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0		key-value	1.997e+05	1.527	13.29	2.693	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0		build	0.5694		8.423e+06	2.446	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0		files	13.26		3.984e+05	2.439	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26		syscalls				3.385	14	0	519	1067	4762	2210	4.487e+04	1.321e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26		web-static	8.701e+04	1.252	52.11	2.251	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26		web-proxy	2.411e+04	6.993	192.3	2.391	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26		pg-read	4.724e+04	0.784	103.8	2.412	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26		pg-write	3103	16.27	891.4	2.585	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26		key-value	1.999e+05	1.647	14.84	2.619	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26		build	0.5415		8.846e+06	2.478	915	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26		files	13.66		7.447e+05	3.385	6165	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0		syscalls				3.668	6	0	298.2	750.2	3520	1538	4.464e+04	1.34e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0		web-static	1.008e+05	0.8602	47.47	2.391	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0		web-proxy	2.655e+04	5.569	178.1	2.523	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0		pg-read	4.969e+04	0.78	101.2	2.481	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0		pg-write	3214	15.1	924.5	2.743	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0		key-value	2.398e+05	1.535	13.85	2.68	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0		build	0.5714		8.291e+06	2.443	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0		files	16.15		3.416e+05	2.562	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	303	75	81	syscalls				3.478	19	0	1038	1773	6702	3405	5.138e+04	1.402e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	303	75	81	web-static	7.761e+04	1.26	59.51	2.297	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	303	75	81	web-proxy	1.987e+04	9.381	223.9	2.439	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	303	75	81	pg-read	4.419e+04	0.846	111.2	2.412	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	303	75	81	pg-write	3005	17.43	968.6	2.591	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	303	75	81	key-value	1.997e+05	1.431	15.68	2.735	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	303	75	81	build	0.5277		9.24e+06	2.531	22	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	303	75	81	files	25.84		3.449e+05	3.98	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	233	59	64	syscalls				4.117	11	0	774.7	1468	5681	2908	4.778e+04	1.263e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	233	59	64	web-static	9.997e+04	0.9999	57.02	2.833	12	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	233	59	64	web-proxy	2.433e+04	6.087	202.7	2.552	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	233	59	64	pg-read	4.589e+04	0.888	109	2.465	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	233	59	64	pg-write	3172	15.91	964.4	2.789	12	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	233	59	64	key-value	1.199e+05	2.927	18.96	2.155	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	233	59	64	build	0.4985		9.272e+06	2.394	15	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	233	59	64	files	28.36		3.097e+05	4.039	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	381	98	106	syscalls				3.537	23467	0	1360	1970	6574	3904	9.929e+04	2.322e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	381	98	106	web-static	7.499e+04	1.191	64.33	2.402	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	381	98	106	web-proxy	2.098e+04	7.073	229.8	2.563	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	381	98	106	pg-read	4.52e+04	0.882	112.3	2.492	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	381	98	106	pg-write	3184	15.31	964	2.708	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	381	98	106	key-value	1.999e+05	1.519	17.83	2.757	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	381	98	106	build	0.4349		1.01e+07	2.303	2752	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	381	98	106	files	10.97		1.253e+06	3.297	18526	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	233	59	64	syscalls				3.845	12	0	766	1280	5343	3082	5.671e+04	1.812e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	233	59	64	web-static	1.001e+05	0.8346	55.65	2.779	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	233	59	64	web-proxy	2.273e+04	6.645	202.1	2.35	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	233	59	64	pg-read	4.324e+04	0.934	111.6	2.416	12	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	233	59	64	pg-write	3006	16.18	1006	2.527	11	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	233	59	64	key-value	1.999e+05	1.495	15.46	2.636	12	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	233	59	64	build	0.5339		9.04e+06	2.479	14	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	233	59	64	files	27.88		3.543e+05	4.252	12	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	303	75	81	syscalls				4.085	19	0	933	1593	6165	3256	4.92e+04	1.235e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	303	75	81	web-static	8.132e+04	1.354	59.56	2.412	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	303	75	81	web-proxy	2.365e+04	6.143	231.9	2.758	25	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	303	75	81	pg-read	4.972e+04	0.76	107.3	2.641	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	303	75	81	pg-write	3103	15.55	985.6	2.636	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	303	75	81	key-value	1.999e+05	1.447	15.94	2.686	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	303	75	81	build	0.4394		9.603e+06	2.297	22	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	303	75	81	files	24.97		3.425e+05	3.805	19	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0		syscalls				4.086	6	0	330.2	841.4	3484	1493	4.297e+04	1.202e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0		web-static	1.167e+05	0.7324	49.72	2.885	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0		web-proxy	2.572e+04	6.354	181.3	2.532	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0		pg-read	4.722e+04	0.774	103	2.379	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0		pg-write	3093	15.87	917.7	2.677	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0		key-value	1.999e+05	1.527	13.22	2.717	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0		build	0.571		8.463e+06	2.494	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0		files	34.08		2.889e+05	4.126	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0		syscalls				3.63	6	0	300.6	816.4	3562	1532	4.418e+04	1.322e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0		web-static	1e+05	0.9745	47.89	2.385	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0		web-proxy	2.776e+04	5.453	176.6	2.507	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0		pg-read	5.051e+04	0.723	101.1	2.503	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0		pg-write	3138	16.94	908.7	2.759	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0		key-value	2.398e+05	1.471	13.41	2.629	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0		build	0.534		9.025e+06	2.247	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0		files	32.55		2.856e+05	3.894	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26		syscalls				3.471	14	0	494.5	1069	4925	2286	4.595e+04	1.32e+06
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26		web-static	8.789e+04	1.259	52.54	2.303	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26		web-proxy	2.511e+04	5.942	186.8	2.416	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26		pg-read	4.637e+04	0.887	104.6	2.416	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26		pg-write	3212	14.58	922.1	2.709	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26		key-value	2.398e+05	1.519	12.8	2.666	6	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26		build	0.5401		8.781e+06	2.455	915	0						
-debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26		files	15.66		6.952e+05	3.364	6165	0						
+distro	kernel	cpu	date	round	rules	loaded	walked	walked_full	checksum	workload	rate	p99_ms	kcycles	ghz	events	lost	getppid	pwrite	open_close	stat	connect	fork_exec
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26			syscalls				3.611	14	0	522.171	1077.56	4723.37	2242.16	44705.6	1.27438e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26			web-static	93815.9	1.00744	50.8186	2.369	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26			web-proxy	25326.3	5.88647	182.295	2.473	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26			pg-read	49750.4	0.692	99.2192	2.429	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26			pg-write	2932.84	16.185	965.558	2.336	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26			key-value	199920	1.687	13.7087	2.388	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26			build	0.5383		8.57448e+06	2.341	915	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	50	26			files	13.8691		737979	3.459	6165	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	238	59	64	f64b06886266	syscalls				3.701	11	0	779.719	1417.34	5941.34	3064.11	49826.9	1.36783e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	238	59	64	f64b06886266	web-static	79810.8	1.40461	57.9926	2.295	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	238	59	64	f64b06886266	web-proxy	24261.8	6.17473	195.95	2.49	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	238	59	64	f64b06886266	pg-read	49476.3	0.689	102.41	2.494	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	238	59	64	f64b06886266	pg-write	3132.4	17.035	869.091	2.908	12	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	238	59	64	f64b06886266	key-value	222025	1.351	15.2252	2.841	12	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	238	59	64	f64b06886266	build	0.569345		8.80347e+06	2.628	14	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	238	59	64	f64b06886266	files	29.8496		313346	4.273	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	386	98	106	6a025329f0b2	syscalls				3.326	23465	0	1246.07	1703.66	7113.6	3599.54	95317.5	2.06245e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	386	98	106	6a025329f0b2	web-static	70247.8	1.24135	62.6639	2.185	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	386	98	106	6a025329f0b2	web-proxy	21042.4	6.77165	217.269	2.438	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	386	98	106	6a025329f0b2	pg-read	45772.4	0.816	108.068	2.437	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	386	98	106	6a025329f0b2	pg-write	3175.99	15.991	897.532	2.689	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	386	98	106	6a025329f0b2	key-value	199920	1.455	16.8259	2.662	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	386	98	106	6a025329f0b2	build	0.466649		9.80758e+06	2.339	2752	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	386	98	106	6a025329f0b2	files	8.94756		1.32639e+06	3.209	18526	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			syscalls				4.167	6	0	335.048	832.62	3450.91	1454.79	42662.8	1.13506e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			web-static	119659	0.63839	47.1584	2.812	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			web-proxy	24965.2	6.28558	176.216	2.288	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			pg-read	46627.4	0.778	97.7852	2.253	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			pg-write	3097.18	16.763	826.657	2.629	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			key-value	199920	1.775	13.3494	2.481	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			build	0.607077		8.22884e+06	2.519	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			files	36.7989		301146	4.302	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	75	81	aed6b1e7aa95	syscalls				3.765	19	0	1145.36	1875.05	6784.83	3430.82	50897.9	1.41234e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	75	81	aed6b1e7aa95	web-static	81515.5	1.12012	58.8118	2.387	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	75	81	aed6b1e7aa95	web-proxy	21889.6	6.7311	210.27	2.511	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	75	81	aed6b1e7aa95	pg-read	48135.3	0.71	104.926	2.488	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	75	81	aed6b1e7aa95	pg-write	3185.18	14.781	832.781	2.746	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	75	81	aed6b1e7aa95	key-value	181620	2.375	16.729	2.424	22	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	75	81	aed6b1e7aa95	build	0.521663		8.97238e+06	2.401	22	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	75	81	aed6b1e7aa95	files	25.4991		309636	3.87	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			syscalls				4.107	6	0	329.811	816.109	3438.58	1447.39	42604	1.14167e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			web-static	119125	0.611026	47.5663	2.821	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			web-proxy	28428.8	5.39297	172.207	2.52	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			pg-read	51371	0.671	96.748	2.451	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			pg-write	3140.42	15.458	794.661	2.689	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			key-value	222124	1.879	12.6984	2.613	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			build	0.600048		8.23824e+06	2.553	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			files	37.4364		271169	4.068	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			syscalls				3.754	6	0	301.834	754.584	3568.32	1551.22	43613.1	1.2897e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			web-static	96626.3	1.02866	46.4217	2.229	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			web-proxy	25464.8	5.23093	170.638	2.189	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			pg-read	43511.7	0.912	102.384	2.212	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			pg-write	3016.19	18.467	812.465	2.601	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			key-value	222124	1.623	12.562	2.435	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			build	0.608281		8.2137e+06	2.561	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			files	36.7774		295961	4.228	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			syscalls				3.76	6	0	301.943	776.48	3569.17	1549.95	44363.9	1.26144e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			web-static	99917.6	0.945738	46.8259	2.327	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			web-proxy	28968.1	4.87115	170.269	2.48	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			pg-read	52115.5	0.711	96.7535	2.491	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			pg-write	3064.87	17.583	797.569	2.759	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			key-value	222025	1.511	13.2418	2.489	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			build	0.558463		8.47415e+06	2.262	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			files	33.5272		300744	3.923	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26			syscalls				3.5	14	0	474.975	1048.31	4904.11	2285.62	46265.1	1.29587e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26			web-static	88042.7	0.909168	50.9673	2.232	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26			web-proxy	24399.7	6.04477	184.031	2.387	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26			pg-read	50280.7	0.683	99.2098	2.474	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26			pg-write	3112.74	15.815	863.264	2.793	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26			key-value	222124	1.591	13.4543	2.587	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26			build	0.56217		8.59219e+06	2.507	915	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	50	26			files	16.1297		709264	3.488	6165	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	75	81	aed6b1e7aa95	syscalls				3.788	19	0	917.435	1637.9	7239.1	3384.13	52044.6	1.41773e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	75	81	aed6b1e7aa95	web-static	81837.1	0.971304	58.4232	2.356	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	75	81	aed6b1e7aa95	web-proxy	18838.3	9.22398	212.298	2.316	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	75	81	aed6b1e7aa95	pg-read	44841.6	0.763	104.957	2.318	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	75	81	aed6b1e7aa95	pg-write	3102.23	15.435	899.976	2.538	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	75	81	aed6b1e7aa95	key-value	199840	1.463	15.4762	2.457	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	75	81	aed6b1e7aa95	build	0.549819		8.97697e+06	2.48	22	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	75	81	aed6b1e7aa95	files	28.274		309942	4.043	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	386	98	106	6a025329f0b2	syscalls				3.986	23465	0	1375.87	2053.85	7022.06	3616.65	91796.5	1.6842e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	386	98	106	6a025329f0b2	web-static	80385	1.10902	62.48	2.49	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	386	98	106	6a025329f0b2	web-proxy	21362.1	7.30292	230.774	2.527	28	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	386	98	106	6a025329f0b2	pg-read	47839.1	0.782	107.631	2.541	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	386	98	106	6a025329f0b2	pg-write	2656.87	19.946	934.155	2.377	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	386	98	106	6a025329f0b2	key-value	166556	1.607	17.0814	2.433	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	386	98	106	6a025329f0b2	build	0.429774		9.84044e+06	2.172	2752	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	386	98	106	6a025329f0b2	files	10.8231		1.25889e+06	3.021	18526	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	238	59	64	f64b06886266	syscalls				4.162	12	0	779.995	1447.61	5683.06	2951	47673.8	1.22884e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	238	59	64	f64b06886266	web-static	101615	1.08184	54.6301	2.758	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	238	59	64	f64b06886266	web-proxy	25684.5	5.65206	203.522	2.615	12	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	238	59	64	f64b06886266	pg-read	49347.6	0.693	103.502	2.521	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	238	59	64	f64b06886266	pg-write	3123.71	16.151	967.665	2.778	12	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	238	59	64	f64b06886266	key-value	249750	1.239	13.9002	2.848	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	238	59	64	f64b06886266	build	0.528571		9.26602e+06	2.342	14	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	238	59	64	f64b06886266	files	26.2065		318146	3.818	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26			syscalls				4.092	14	0	528.277	1038.55	4646.47	2153.62	43942	1.1768e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26			web-static	97889.4	0.883046	49.9355	2.429	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26			web-proxy	23090.7	9.48277	189.791	2.355	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26			pg-read	50126.3	0.699	99.5504	2.456	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26			pg-write	3185.39	15.605	872.539	2.741	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26			key-value	222025	1.559	13.0329	2.566	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26			build	0.559769		8.63353e+06	2.52	915	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	50	26			files	15.1364		793861	3.608	6165	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	386	98	106	6a025329f0b2	syscalls				3.541	23465	0	1233.09	2024.23	7632.64	3810.83	87095.2	2.02511e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	386	98	106	6a025329f0b2	web-static	73284.8	1.64973	63.9338	2.328	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	386	98	106	6a025329f0b2	web-proxy	19156	8.12956	224.064	2.22	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	386	98	106	6a025329f0b2	pg-read	40227.6	0.957	111.936	2.223	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	386	98	106	6a025329f0b2	pg-write	3079.74	15.007	928.373	2.512	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	386	98	106	6a025329f0b2	key-value	181686	1.527	16.7884	2.615	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	386	98	106	6a025329f0b2	build	0.455947		9.90155e+06	2.315	2752	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	386	98	106	6a025329f0b2	files	11.103		1.30162e+06	3.254	18526	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	75	81	aed6b1e7aa95	syscalls				4.186	19	0	983.341	1574.85	6165.03	3303.76	49026.4	1.26462e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	75	81	aed6b1e7aa95	web-static	100735	0.707827	59.4918	2.98	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	75	81	aed6b1e7aa95	web-proxy	24619.3	6.25992	203.246	2.615	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	75	81	aed6b1e7aa95	pg-read	46844.4	0.741	105.373	2.432	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	75	81	aed6b1e7aa95	pg-write	2784.81	17.198	956.244	2.165	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	75	81	aed6b1e7aa95	key-value	181686	1.519	15.6317	2.42	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	75	81	aed6b1e7aa95	build	0.528826		9.05405e+06	2.427	22	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	75	81	aed6b1e7aa95	files	28.6086		364188	4.37	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	238	59	64	f64b06886266	syscalls				4.13	11	0	782.637	1398.42	5557.75	2939.33	47630.2	1.20031e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	238	59	64	f64b06886266	web-static	98315.5	0.993635	54.5399	2.665	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	238	59	64	f64b06886266	web-proxy	20646.5	7.05151	205.806	2.512	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	238	59	64	f64b06886266	pg-read	48763	0.716	102.913	2.472	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	238	59	64	f64b06886266	pg-write	3121.38	16.255	881.717	2.774	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	238	59	64	f64b06886266	key-value	222124	1.359	14.6284	2.612	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	238	59	64	f64b06886266	build	0.557404		8.92252e+06	2.542	15	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	238	59	64	f64b06886266	files	13.2269		379383	2.474	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			syscalls				4.139	6	0	335.662	829.015	3486.17	1479.65	42957.7	1.1664e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			web-static	104845	0.833225	46.511	2.423	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			web-proxy	26237.9	5.53744	171.098	2.303	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			pg-read	49348.3	0.705	97.9961	2.387	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			pg-write	3173.19	15.584	813.755	2.801	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			key-value	222025	1.487	12.8224	2.554	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			build	0.60054		8.30686e+06	2.574	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			files	36.6981		311700	4.25	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			syscalls				3.75	6	0	300.336	781.772	3541.78	1538.8	44471.4	1.32496e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			web-static	99945.2	0.852048	47.2016	2.344	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			web-proxy	27466.9	5.46255	173.013	2.505	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			pg-read	46032.7	0.868	98.9694	2.242	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			pg-write	3086.38	16.737	794.222	2.496	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			key-value	199840	1.575	12.8234	2.392	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			build	0.581478		8.28074e+06	2.479	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			files	35.305		293199	4.189	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	386	98	106	6a025329f0b2	syscalls				3.447	23465	0	1594.78	2143.49	7078.79	3653.48	86514.8	1.91482e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	386	98	106	6a025329f0b2	web-static	74973.4	1.06873	63.6282	2.371	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	386	98	106	6a025329f0b2	web-proxy	22033.4	6.52738	222.295	2.558	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	386	98	106	6a025329f0b2	pg-read	46647.6	0.736	108.405	2.489	27	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	386	98	106	6a025329f0b2	pg-write	3145.24	15.457	928.292	2.659	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	386	98	106	6a025329f0b2	key-value	181752	1.471	17.7502	2.854	28	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	386	98	106	6a025329f0b2	build	0.429082		1.01459e+07	2.228	2752	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	386	98	106	6a025329f0b2	files	11.5135		1.25691e+06	3.017	18526	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			syscalls				4.145	6	0	332.413	827.716	3487.43	1455.24	42914.4	1.15319e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			web-static	118743	0.814676	47.9034	2.829	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			web-proxy	28714.8	4.95113	171.525	2.466	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			pg-read	50414.3	0.694	96.8091	2.426	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			pg-write	3183.87	15.427	852.954	2.794	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			key-value	222124	1.479	12.7197	2.596	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			build	0.595056		8.29385e+06	2.573	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			files	36.6116		280613	4.209	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26			syscalls				3.697	14	0	458.377	1029.87	4905.38	2246.42	46110.5	1.33907e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26			web-static	91807.3	1.00092	51.4221	2.351	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26			web-proxy	22557.2	7.41951	185.427	2.262	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26			pg-read	43341.8	0.908	103.032	2.204	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26			pg-write	3118.37	15.599	915.82	2.554	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26			key-value	199920	1.591	13.6315	2.478	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26			build	0.557265		8.73671e+06	2.468	915	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	50	26			files	11.2137		752042	3.699	6165	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			syscalls				3.922	6	0	314.576	775.849	3270.88	1397.16	43721.7	1.37029e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			web-static	98886.7	0.837937	47.3957	2.327	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			web-proxy	27286.3	5.43444	173.15	2.483	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			pg-read	51616.3	0.718	97.3824	2.481	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			pg-write	3119.91	16.409	879.237	2.705	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			key-value	222025	1.695	13.9044	2.565	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			build	0.527404		8.75251e+06	2.269	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			files	33.5369		271782	3.883	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	75	81	aed6b1e7aa95	syscalls				3.559	19	0	815.813	1465.4	6714.79	3499.95	50706	1.37651e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	75	81	aed6b1e7aa95	web-static	78431.4	1.02639	58.5132	2.28	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	75	81	aed6b1e7aa95	web-proxy	23035.4	6.23613	206.69	2.42	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	75	81	aed6b1e7aa95	pg-read	48485.9	0.756	108.338	2.59	22	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	75	81	aed6b1e7aa95	pg-write	3169.59	15.412	854.131	2.844	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	75	81	aed6b1e7aa95	key-value	199840	1.375	15.4815	2.669	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	75	81	aed6b1e7aa95	build	0.555317		9.05709e+06	2.59	22	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	75	81	aed6b1e7aa95	files	27.7919		323642	4.221	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	238	59	64	f64b06886266	syscalls				4.14	11	0	758.073	1317.83	5454.73	2844.33	47630.7	1.19844e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	238	59	64	f64b06886266	web-static	98074.7	0.962391	57.0789	2.801	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	238	59	64	f64b06886266	web-proxy	24583.9	5.90739	194.35	2.393	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	238	59	64	f64b06886266	pg-read	45261.1	0.78	103.3	2.303	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	238	59	64	f64b06886266	pg-write	3121.25	15.985	866.237	2.546	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	238	59	64	f64b06886266	key-value	199920	1.391	15.1543	2.476	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	238	59	64	f64b06886266	build	0.556656		8.88873e+06	2.562	14	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	238	59	64	f64b06886266	files	30.4531		365137	4.382	12	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	386	98	106	6a025329f0b2	syscalls				3.848	23465	0	1537.08	2147.45	6861.83	3511.35	97716.2	1.82923e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	386	98	106	6a025329f0b2	web-static	74238.9	1.32287	63.2762	2.334	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	386	98	106	6a025329f0b2	web-proxy	20377.6	7.0897	224.184	2.522	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	386	98	106	6a025329f0b2	pg-read	44589.6	0.785	105.805	2.333	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	386	98	106	6a025329f0b2	pg-write	3077.97	15.944	908.273	2.292	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	386	98	106	6a025329f0b2	key-value	166556	1.591	17.089	2.484	25	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	386	98	106	6a025329f0b2	build	0.424935		1.00036e+07	2.207	2752	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	386	98	106	6a025329f0b2	files	12.7481		1.25618e+06	3.015	18526	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	238	59	64	f64b06886266	syscalls				4.161	11	0	781.443	1448.46	5574.13	2869.04	47378.4	1.23598e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	238	59	64	f64b06886266	web-static	104511	0.792466	54.9756	2.855	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	238	59	64	f64b06886266	web-proxy	25045.3	5.65339	195.894	2.466	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	238	59	64	f64b06886266	pg-read	48250.4	0.705	103.342	2.456	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	238	59	64	f64b06886266	pg-write	3183.83	15.532	911.226	2.696	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	238	59	64	f64b06886266	key-value	199920	1.391	17.3367	2.635	12	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	238	59	64	f64b06886266	build	0.509212		8.92011e+06	2.221	14	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	238	59	64	f64b06886266	files	26.7596		336036	3.877	11	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	75	81	aed6b1e7aa95	syscalls				4.052	19	0	929.046	1629.17	6175.95	3211.35	48085.1	1.34218e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	75	81	aed6b1e7aa95	web-static	75910.9	1.21842	58.2153	2.202	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	75	81	aed6b1e7aa95	web-proxy	23138.2	5.98016	208.335	2.407	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	75	81	aed6b1e7aa95	pg-read	47678.5	0.734	105.251	2.472	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	75	81	aed6b1e7aa95	pg-write	3183.57	15.377	868.216	2.759	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	75	81	aed6b1e7aa95	key-value	199840	1.391	15.1529	2.668	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	75	81	aed6b1e7aa95	build	0.548906		9.10845e+06	2.578	22	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	75	81	aed6b1e7aa95	files	27.9906		354532	4.254	19	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			syscalls				4.169	6	0	333.953	816.747	3442.1	1467.98	42634.3	1.16035e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			web-static	112271	0.734045	48.4022	2.711	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			web-proxy	24440.7	6.33781	173.198	2.325	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			pg-read	44800.7	0.874	100.406	2.222	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			pg-write	2981.25	17.223	844.888	2.524	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			key-value	222124	1.495	12.687	2.579	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			build	0.597958		8.27109e+06	2.569	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			files	36.7062		271127	4.067	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			syscalls				3.741	6	0	301.548	771.829	3516.44	1534.68	43757.8	1.319e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			web-static	99972.8	0.846251	47.2022	2.352	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			web-proxy	27104.2	5.5681	172.68	2.499	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			pg-read	51555.9	0.673	97.2448	2.475	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			pg-write	3131.12	15.644	825.55	2.693	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			key-value	166556	1.855	14.0287	2.063	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			build	0.559098		8.26987e+06	2.392	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			files	33.3306		289468	3.947	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26			syscalls				3.545	14	0	480.034	1058.27	4783.68	2242.76	45699.3	1.30243e+06
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26			web-static	89478.5	0.920946	50.7766	2.257	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26			web-proxy	25264.9	5.79966	185.774	2.369	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26			pg-read	50450.2	0.735	99.6788	2.477	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26			pg-write	3178.56	14.638	854.11	2.726	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26			key-value	222124	1.567	13.2238	2.603	6	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26			build	0.551786		8.75376e+06	2.52	915	0						
+debian-13	6.12.122+deb13-cloud-amd64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	50	26			files	11.272		726005	3.571	6165	0						

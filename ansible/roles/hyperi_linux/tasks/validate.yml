@@ -1,0 +1,79 @@
+---
+# What only the host can answer. check_deploy.yml has done the rest.
+
+- name: Stop on RHEL 6 and its rebuilds
+  ansible.builtin.assert:
+    that:
+      - >-
+        ansible_facts['distribution'] not in ['RedHat', 'CentOS', 'OracleLinux', 'Scientific']
+        or ansible_facts['distribution_major_version'] is version('7', '>=')
+    fail_msg: >-
+      this role supports RHEL and CentOS 7 and later, and this host runs
+      {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}
+    quiet: true
+
+- name: Find the cloud provider's log service
+  ansible.builtin.include_tasks: cloud.yml
+  when: hyperi_forward | bool and (hyperi_receiver_address | length == 0 or hyperi_linux_cloud_copy | bool)
+
+- name: Check that there is somewhere to send
+  ansible.builtin.assert:
+    that: hyperi_linux_to.address | length > 0
+    fail_msg: >-
+      receiver address is not set: set hyperi_receiver_address, or give this host a
+      cloud log service to send to. {{ hyperi_linux_cloud_help }}
+    quiet: true
+  when: hyperi_forward | bool
+
+- name: Check that this release has a RELP module
+  ansible.builtin.assert:
+    that: hyperi_linux_tls_driver != 'ossl'
+    fail_msg: >-
+      {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_major_version'] }}
+      has no RELP module. Set hyperi_receiver_transport to tcp or tls
+    quiet: true
+  when: hyperi_forward | bool and hyperi_receiver_transport in ['relp', 'relp-tls']
+
+- name: Log the deployment selection
+  ansible.builtin.debug:
+    msg: >-
+      {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_major_version'] }}:
+      level {{ hyperi_linux_effective_level }}, overlays {{ hyperi_linux_effective_overlays }},
+      {% if not hyperi_forward | bool %}forwarding off{% else %}transport {{ hyperi_receiver_transport }}
+      {%- if hyperi_receiver_transport in ['tls', 'relp-tls'] %}
+      (certificate {{ 'checked' if hyperi_receiver_tls_verify | bool else 'not checked' }})
+      {%- endif %}, {{ hyperi_linux_sent_to | join(', ') }}{% endif %},
+      TLS check {{ 'on' if hyperi_linux_tls_check_on | bool
+                   else 'off, as nothing would send its records' if 'tls-check' in hyperi_linux_asked else 'off' }}
+  vars:
+    hyperi_linux_sent_to: >-
+      {{ ([hyperi_linux_to.name] if hyperi_linux_to.name else [])
+         + ['audit -> ' ~ hyperi_linux_to.address ~ ':' ~ hyperi_linux_to.audit]
+         + (['syslog -> ' ~ hyperi_linux_to.address ~ ':' ~ hyperi_linux_to.syslog] if hyperi_linux_to.syslog else [])
+         + (['copy -> ' ~ hyperi_linux_cloud.name ~ ' at ' ~ hyperi_linux_cloud.address ~ ':' ~ hyperi_linux_cloud.port]
+            if hyperi_linux_cloud | length > 0 else []) }}
+
+# With -a task,never loaded the kernel audits no syscall, so every rule loads and none
+# fires. This role takes it out of the distro's audit.rules. In a site's file it's the
+# site's to remove. augenrules loads the top level, links included.
+- name: Look for a rule that turns syscall auditing off
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - grep -lsE '^\s*-[aA]\s*(task,never|never,task)\s*$' /etc/audit/rules.d/*.rules
+  register: hyperi_linux_off_switch
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Stop when a site's file has that rule
+  ansible.builtin.fail:
+    msg: >-
+      {{ hyperi_linux_off_files | join(', ') }} has -a task,never, which stops the kernel
+      auditing any syscall. Remove that line, run the role again and reboot.
+  when: hyperi_linux_off_files | length > 0
+  vars:
+    hyperi_linux_off_files: >-
+      {{ hyperi_linux_off_switch.stdout_lines | default([])
+         | reject('equalto', '/etc/audit/rules.d/audit.rules') | list }}

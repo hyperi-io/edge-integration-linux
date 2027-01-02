@@ -15,14 +15,14 @@ AZURE = "/etc/rsyslog.d/10-azuremonitoragent-omfwd.conf"
 GOOGLE = "/etc/google-cloud-ops-agent/config.yaml"
 ENDPOINT = "vpce-0abc.syslog-logs.eu-west-1.vpce.amazonaws.com"
 SERVICE = "syslog-logs.eu-west-1.amazonaws.com"
-NOT_SET = {"collector_address": ""}
+NOT_SET = {"hyperi_receiver_address": ""}
 # The first runs under the pinned Ansible, the second has the OpenSSL driver alone.
 _OTHERS = [d for d in harness.DISTROS if d["id"] in ("rocky-8", "amazonlinux-2023")]
 _ON_AWS = NOT_SET | {
-    "hyperi_audit_on_aws": True,
-    "hyperi_audit_metadata_url": "http://127.0.0.1:8169/latest",
+    "hyperi_linux_on_aws": True,
+    "hyperi_linux_metadata_url": "http://127.0.0.1:8169/latest",
 }
-_TLS = {"hyperi_audit_transport": "syslog-tls", "hyperi_audit_tls_mode": "server"}
+_TLS = {"hyperi_receiver_transport": "tls"}
 
 _AGENT = """import socketserver
 class Agent(socketserver.StreamRequestHandler):
@@ -108,16 +108,17 @@ def test_an_agent_gets_the_audit_stream_where_no_receiver_is_set(
 ) -> None:
     distro, name = representative
     _agent(name, path)
-    tls = NOT_SET | {"hyperi_audit_transport": "syslog-tls"}
+    settings = NOT_SET | {"hyperi_linux_profiles": ["tls-check"]}
+    tls = settings | {"hyperi_receiver_transport": "tls"}
     stopped = harness.converge(distro, extra_vars=tls, check=False)
     assert "takes tcp here" in " ".join(stopped.stdout.split())
-    said = harness.converge(distro, extra_vars=NOT_SET).stdout
-    harness.converge(distro, extra_vars=NOT_SET, dry_run=True)
+    said = harness.converge(distro, extra_vars=settings).stdout
+    harness.converge(distro, extra_vars=settings, dry_run=True)
     cloud = "Azure Monitor" if path == AZURE else "Google Cloud Logging"
     assert f"{cloud}, audit -> 127.0.0.1:28330" in said
     assert "syslog ->" not in said
-    # The agent collects the syslog stream by itself.
-    assert _targets(name) == [("127.0.0.1", "28330")]
+    # The agent collects the syslog stream by itself, and not the TLS check's records.
+    assert _targets(name) == [("127.0.0.1", "28330")] * 2
     harness.assert_rsyslog_config_valid(name)
 
 
@@ -126,7 +127,7 @@ def test_a_copy_goes_to_the_agent_beside_the_receiver(
 ) -> None:
     distro, name = representative
     _agent(name, AZURE)
-    on = {"hyperi_audit_cloud_copy": True, "hyperi_audit_compliance": True}
+    on = {"hyperi_linux_cloud_copy": True, "hyperi_linux_profiles": ["tls-check"]}
     harness.converge(distro, extra_vars=on)
     host = harness.RECEIVER_ADDRESS
     agent = ("127.0.0.1", "28330")
@@ -146,7 +147,7 @@ def test_a_copy_goes_to_the_agent_beside_the_receiver(
     copied = harness.exec_in(name, f"for i in $(seq 100); do {find}; done").stdout
     assert len(copied.splitlines()) == 1, copied
     assert " hyperi-auditd: type=" in copied
-    harness.exec_in(name, "pkill rsyslogd || kill $(cat /run/rsyslogd.pid)")
+    harness.stop_rsyslog(name)
 
 
 def test_a_copy_to_cloudwatch_is_plain_tcp_beside_a_tls_receiver(
@@ -154,9 +155,9 @@ def test_a_copy_to_cloudwatch_is_plain_tcp_beside_a_tls_receiver(
 ) -> None:
     distro, name = representative
     copy = {
-        "hyperi_audit_cloud_copy": True,
-        "hyperi_audit_cloudwatch_address": ENDPOINT,
-        "hyperi_audit_transport": "syslog-tls",
+        "hyperi_linux_cloud_copy": True,
+        "hyperi_linux_cloudwatch_address": ENDPOINT,
+        "hyperi_receiver_transport": "tls",
     }
     # An address the user set wins over an agent on the host.
     _agent(name, AZURE)
@@ -185,7 +186,7 @@ def test_another_distro_finds_each_service(distro: Mapping, network: str) -> Non
         _agent(name, GOOGLE)
         harness.converge(distro, extra_vars=NOT_SET)
         assert _targets(name) == [("127.0.0.1", "28330")]
-        copy = {"hyperi_audit_cloud_copy": True, "hyperi_audit_transport": "syslog-tls"}
+        copy = {"hyperi_linux_cloud_copy": True, "hyperi_receiver_transport": "tls"}
         harness.converge(distro, extra_vars=copy)
         assert _targets(name)[-1] == ("127.0.0.1", "28330")
         harness.assert_rsyslog_config_valid(name)
@@ -207,8 +208,8 @@ def test_a_receiver_alone_sends_nothing_to_the_cloud(
     ("extra_vars", "target", "port"),
     [
         ({}, SERVICE, "1514"),
-        ({"hyperi_audit_cloudwatch_address": ENDPOINT}, ENDPOINT, "1514"),
-        (_TLS | {"hyperi_audit_cloudwatch_address": ENDPOINT}, ENDPOINT, "6514"),
+        ({"hyperi_linux_cloudwatch_address": ENDPOINT}, ENDPOINT, "1514"),
+        (_TLS | {"hyperi_linux_cloudwatch_address": ENDPOINT}, ENDPOINT, "6514"),
     ],
     ids=["looked-up", "named", "tls"],
 )
@@ -222,7 +223,7 @@ def test_cloudwatch_gets_both_streams(
     distro, name = representative
     if target == SERVICE:
         _endpoint(name)
-    ca = {"hyperi_audit_tls_ca_file": harness.install_receiver_ca(name)}
+    ca = {"hyperi_receiver_tls_ca_file": harness.install_receiver_ca(name)}
     harness.converge(distro, extra_vars=_ON_AWS | ca | extra_vars)
     harness.converge(distro, extra_vars=_ON_AWS | ca | extra_vars, dry_run=True)
     assert _targets(name) == [(target, port)] * 2
@@ -247,26 +248,22 @@ def _endpoint(name: str) -> None:
         (False, _ON_AWS, "that failed: Look up the endpoint's name"),
         (
             True,
-            _ON_AWS | {"hyperi_audit_transport": "relp"},
-            "CloudWatch Logs takes tcp or syslog-tls here",
+            _ON_AWS | {"hyperi_receiver_transport": "relp"},
+            "CloudWatch Logs takes tcp or tls here",
         ),
-        (True, _ON_AWS | {"hyperi_audit_port_audit": 12201}, "out of -e"),
         (False, NOT_SET, "receiver address is not set"),
-        (True, _ON_AWS | {"hyperi_audit_receiver_address": ""}, "out of -e"),
-        (False, {"hyperi_audit_cloud_copy": True}, "hyperi_audit_cloud_copy is on and"),
-        (False, {"hyperi_audit_cloud_copy": "x"}, "must be true or false"),
+        (False, {"hyperi_linux_cloud_copy": True}, "hyperi_linux_cloud_copy is on and"),
+        (False, {"hyperi_linux_cloud_copy": "x"}, "unable to convert to bool"),
         (
             False,
-            NOT_SET | {"hyperi_audit_cloudwatch_address": 'a" port="1'},
-            "hyperi_audit_cloudwatch_address must be a host name",
+            NOT_SET | {"hyperi_linux_cloudwatch_address": 'a" port="1'},
+            "hyperi_linux_cloudwatch_address must be a host name",
         ),
     ],
     ids=[
         "no-endpoint",
         "relp",
-        "port",
         "empty",
-        "no-cloud",
         "copy",
         "switch",
         "quote",

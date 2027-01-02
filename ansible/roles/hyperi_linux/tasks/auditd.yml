@@ -1,0 +1,271 @@
+---
+- name: Check whether the kernel's audit config is locked
+  ansible.builtin.import_tasks: lock_state.yml
+
+- name: List the rules the kernel holds before the deploy
+  ansible.builtin.command:
+    argv: [timeout, "10", auditctl, -l]
+  register: hyperi_linux_rules_before
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Warn that a locked kernel loads the new rules only after a reboot
+  ansible.builtin.debug:
+    msg: >-
+      The kernel audit config is locked (enabled=2). auditd.conf changes apply on
+      this run's restart; the new rules load at the next reboot.
+  when: hyperi_linux_immutable | bool
+
+# A removal puts back a line that still says this, and leaves one a site changed since.
+- name: Record the lines the role writes
+  ansible.builtin.copy:
+    dest: "{{ hyperi_linux_written }}"
+    content: "{{ hyperi_linux_auditd_conf | to_nice_json }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  when: not ansible_check_mode
+
+- name: Tune auditd.conf
+  ansible.builtin.lineinfile:
+    path: /etc/audit/auditd.conf
+    regexp: '^\s*{{ item.key }}\s*='
+    line: "{{ item.key }} = {{ item.value }}"
+    state: present
+  loop: "{{ hyperi_linux_auditd_conf | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  notify: hyperi_linux restart
+
+- name: Find the units that load the rules
+  ansible.builtin.command:
+    argv: [find, -L, /usr/lib/systemd/system, /lib/systemd/system, -maxdepth, "1", "(", -name, auditd.service,
+           -o, -name, audit-rules.service, -o, -name, augenrules.service, ")"]
+  register: hyperi_linux_unit_files
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Record the systemd units that load the rules
+  ansible.builtin.set_fact:
+    hyperi_linux_units: "{{ hyperi_linux_unit_files.stdout_lines | default([]) | map('basename') | unique | sort }}"
+
+- name: Create the drop-in directories of the units that load the rules
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ hyperi_linux_units }}"
+
+# The kernel rejects a rule that names an AppArmor profile it hasn't loaded yet, or a
+# socket whose folder isn't there, and the lock keeps it out until the next reboot.
+- name: Load the rules after AppArmor and the runtime folders
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item }}.d/10-hyperi-order.conf"
+    content: |
+      [Unit]
+      After=apparmor.service systemd-tmpfiles-setup.service
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ hyperi_linux_units }}"
+  register: hyperi_linux_order
+
+# SUSE 16's auditd needs audit 4's unit to succeed, and a load on a locked kernel
+# fails, so any later restart would leave auditd down until a reboot.
+- name: Skip the unit's rule load on a locked kernel
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/audit-rules.service.d/10-hyperi-locked.conf
+    content: |
+      [Service]
+      ExecCondition=/bin/sh -c '! timeout 10 auditctl -s | grep -q "^enabled[ =]2"'
+    owner: root
+    group: root
+    mode: "0644"
+  when: "'audit-rules.service' in hyperi_linux_units"
+  register: hyperi_linux_skip_load
+
+- name: Check whether systemd runs this host
+  ansible.builtin.stat:
+    path: /run/systemd/system
+  register: hyperi_linux_systemd_runs
+
+- name: Reload systemd with the drop-ins
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: (hyperi_linux_order is changed or hyperi_linux_skip_load is changed) and hyperi_linux_systemd_runs.stat.exists
+
+- name: Find the container runtimes with a folder for their socket
+  ansible.builtin.stat:
+    path: "{{ item.program }}"
+  register: hyperi_linux_runtimes
+  # Docker's socket is straight in /run, so it needs no folder. The rest have the mode
+  # the runtime gives its folder.
+  loop:
+    - {program: /usr/bin/dockerd}
+    - {program: /usr/bin/containerd, folder: containerd 0711}
+    - {program: /usr/bin/crio, folder: crio 0755}
+    - {program: /usr/bin/podman, folder: podman 0700}
+    - {program: /usr/local/bin/k3s, folder: k3s/containerd 0711}
+    - {program: /usr/local/bin/rke2, folder: k3s/containerd 0711}
+    - {program: /usr/bin/rke2, folder: k3s/containerd 0711}
+  loop_control:
+    label: "{{ item.program }}"
+
+- name: Record the container runtimes' folders
+  ansible.builtin.set_fact:
+    hyperi_linux_runtime_folders: >-
+      {{ hyperi_linux_runtimes.results | selectattr('stat.exists') | selectattr('item.folder', 'defined')
+         | map(attribute='item.folder') | unique | list }}
+
+# A removal that waits for a reboot deletes the drop-in above at the next boot, and one
+# that stopped part way left the second.
+- name: Call off a removal that hasn't finished
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: [/etc/tmpfiles.d/hyperi-audit-removed.conf, "{{ hyperi_linux_removing }}"]
+
+# Ubuntu's container image has none.
+- name: Create the tmpfiles directory
+  ansible.builtin.file:
+    path: /etc/tmpfiles.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Of two files that name one folder systemd-tmpfiles takes the first by name, so with zz
+# the host's own owner and mode win.
+- name: Make those folders at boot
+  ansible.builtin.copy:
+    dest: /etc/tmpfiles.d/zz-hyperi-audit.conf
+    content: |
+      # auditd's rules name the sockets in these, and load before the runtimes start.
+      {% for folder in hyperi_linux_runtime_folders %}
+      d /run/{{ folder }} root root -
+      {% endfor %}
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Look for the folders
+  ansible.builtin.stat:
+    path: "/run/{{ item.split()[0] }}"
+  loop: "{{ hyperi_linux_runtime_folders }}"
+  register: hyperi_linux_runtime_folders_here
+
+# systemd-tmpfiles would set the owner and mode of one that is there. It returns 65 for a
+# line it can't read in any of the host's files.
+- name: Make the missing ones now
+  ansible.builtin.command:
+    argv: "{{ ['systemd-tmpfiles', '--create'] + hyperi_linux_missing }}"
+  when: hyperi_linux_missing | length > 0 and hyperi_linux_systemd_runs.stat.exists
+  register: hyperi_linux_made
+  changed_when: true
+  failed_when: hyperi_linux_made.rc | default(0, true) not in [0, 65]
+  vars:
+    hyperi_linux_missing: "{{ hyperi_linux_runtime_folders_here.results | rejectattr('stat.exists') | map(attribute='item')
+      | map('regex_replace', '^(\\S+) .*$', '--prefix=/run/\\1') | list }}"
+
+- name: Record what this host's audit and security module take
+  ansible.builtin.set_fact:
+    hyperi_linux_saddr_fam: "{{ hyperi_linux_auditd_version is version('3.0', '>=') }}"
+    hyperi_linux_lsm: >-
+      {{ 'selinux' if hyperi_linux_selinux_enabled | bool
+         else 'apparmor' if (ansible_facts['apparmor'] | default({})).status | default('') == 'enabled'
+         else '' }}
+
+- name: Read the directories and syscall tables the ruleset depends on
+  ansible.builtin.import_tasks: host_probe.yml
+
+- name: Say when an overlay or a service named isn't on this host
+  ansible.builtin.debug:
+    msg: "{{ item }}: none of its services or programs are on this host."
+  loop: "{{ hyperi_linux_effective_overlays | difference(['build', 'compliance', 'connections', 'developer', 'jump'])
+    | difference(hyperi_linux_services_here | map(attribute='overlays') | flatten)
+    + hyperi_linux_asked | intersect(hyperi_linux_services) | difference(hyperi_linux_services_here | map(attribute='name')) }}"
+
+- name: Say which of the site's own accounts and folders aren't here
+  ansible.builtin.debug:
+    msg: "This host has no account or folder called {{ hyperi_linux_not_here | join(', ') }}, so no rule was made for it."
+  when: hyperi_linux_not_here | length > 0
+  vars:
+    hyperi_linux_not_here: "{{ (hyperi_linux_service_accounts + hyperi_linux_automation_users) | difference(hyperi_linux_accounts | list)
+      + hyperi_linux_service_folders | difference(hyperi_linux_service_folders_here) }}"
+
+- name: Say that commands in containers are left out
+  ansible.builtin.debug:
+    msg: >-
+      A container runtime is installed. Set hyperi_containers to true to log
+      commands by container label.
+  when:
+    - not hyperi_containers | bool
+    - hyperi_linux_runtimes.results | selectattr('stat.exists') | length > 0
+
+- name: Say when the host has no container labels to log by
+  ansible.builtin.debug:
+    msg: >-
+      hyperi_containers needs AppArmor or SELinux, and this host has neither on.
+      No command is logged by its container label.
+  when: hyperi_containers | bool and not hyperi_linux_lsm
+
+- name: Look for the distro's own rules
+  ansible.builtin.stat:
+    path: /etc/audit/rules.d/audit.rules
+  register: hyperi_linux_stock
+
+- name: Comment out the distro's rule that turns syscall auditing off
+  ansible.builtin.replace:
+    path: /etc/audit/rules.d/audit.rules
+    regexp: '^([ \t]*-[aA][ \t]*(?:task,never|never,task)[ \t]*)$'
+    replace: '{{ hyperi_linux_off_mark }}\1'
+  when: hyperi_linux_stock.stat.exists
+  register: hyperi_linux_stock_rule
+  notify: hyperi_linux restart
+
+# auditctl -l prints the rules or "No rules". It prints nothing when it can't ask the
+# kernel, and then the file decides.
+- name: Record whether that rule was in force
+  ansible.builtin.set_fact:
+    hyperi_linux_was_off: >-
+      {{ hyperi_linux_rules_before.stdout is search('(task,never|never,task)\s*$', multiline=True)
+         if hyperi_linux_rules_before.stdout | default('') | length > 0
+         else hyperi_linux_stock_rule is changed }}
+
+# A reboot clears /var/run, so a later run repeats the message until there is one.
+- name: Mark the host as needing a reboot
+  ansible.builtin.copy:
+    dest: /var/run/hyperi-audit-reboot
+    content: "{{ hyperi_linux_off_reason }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: hyperi_linux_was_off | bool
+
+- name: Read why the host still needs a reboot
+  ansible.builtin.command:
+    argv: [cat, /var/run/hyperi-audit-reboot]
+  register: hyperi_linux_reboot_mark
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Say that the host needs a reboot
+  ansible.builtin.debug:
+    # A dry run hasn't written the file.
+    msg: "Reboot this host. {{ hyperi_linux_reboot_mark.stdout or hyperi_linux_off_reason }}"
+  when: hyperi_linux_was_off | bool or hyperi_linux_reboot_mark.rc == 0
+
+- name: Write the audit ruleset
+  ansible.builtin.template:
+    src: hyperi-audit.rules.j2
+    dest: /etc/audit/rules.d/hyperi-audit.rules
+    owner: root
+    group: root
+    mode: "0640"
+  register: hyperi_linux_rules_written
+  notify: hyperi_linux restart

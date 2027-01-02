@@ -1,0 +1,29 @@
+---
+# Everything that can be checked without the host, so a fleet play runs it for every host
+# before it changes the first one. Values end up in rsyslog config and auditd rules, so
+# one that could break out of its quotes fails here.
+
+# Ansible lets a y or a t through as a switch, and its bool filter then reads it as off.
+- name: Check the switches
+  ansible.builtin.assert:
+    that: item.value is boolean or item.value | string | lower in ['true', 'false', 'yes', 'no', 'on', 'off', '1', '0']
+    fail_msg: "{{ item.key }} must be true or false (got '{{ item.value }}')"
+    quiet: true
+  loop: "{{ (hyperi_linux_always | combine(hyperi_linux_deploys if hyperi_linux_state == 'present' else {})) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    hyperi_linux_always:
+      hyperi_linux_start_services: "{{ hyperi_linux_start_services }}"
+      hyperi_linux_purge: "{{ hyperi_linux_purge }}"
+    hyperi_linux_deploys:
+      hyperi_receiver_tls_verify: "{{ hyperi_receiver_tls_verify }}"
+      hyperi_forward: "{{ hyperi_forward }}"
+      hyperi_containers: "{{ hyperi_containers }}"
+      hyperi_attack_labels: "{{ hyperi_attack_labels }}"
+      hyperi_linux_cloud_copy: "{{ hyperi_linux_cloud_copy }}"
+      hyperi_linux_boot_audit: "{{ hyperi_linux_boot_audit }}"
+
+- name: Check what a deploy needs
+  ansible.builtin.include_tasks: check_deploy.yml
+  when: hyperi_linux_state == 'present'

@@ -2,7 +2,7 @@
 
 <!-- doc-age: history -->
 
-How the audit ruleset in `roles/hyperi_audit/templates/hyperi-audit.rules.j2` came to be. The template keeps a short changelog in its header, and [ruleset design notes](ruleset-design-notes.md) has the reasons behind individual rules.
+How the audit ruleset in `ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2` came to be. The template keeps a short changelog in its header. The reasons behind individual rules are in the [ruleset design notes](ruleset-design-notes.md).
 
 The ruleset is forked from Florian Roth's (Neo23x0) "Best Practice Auditd Configuration" (https://github.com/Neo23x0/auditd, Apache-2.0), then merged in turn with the public baselines: Neo23x0 (Florian Roth) -> ACSC (ASD) OpenSCAP -> NIST -> DISA STIG -> alphagov/GDS -> US DoD -> SigmaHQ. Each merge took the DELTA the newer source had that we did not, and replaced our line where the newer source did it better. Roughly every second merge was followed by a performance review, because breadth accrues and CPU does not.
 

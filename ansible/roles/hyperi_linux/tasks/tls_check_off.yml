@@ -1,0 +1,70 @@
+---
+- name: Look for an installed TLS check
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/lib/hyperi-tls/hyperi_audit.installed
+    - /etc/systemd/system/hyperi-tls.timer
+  register: hyperi_linux_tls_check_found
+
+# A deploy that failed part way can have left some of this, and a site can have files of
+# its own in these folders. The account and the records stay for the uninstall steps.
+- name: Remove the TLS check
+  when: hyperi_linux_tls_check_found.results[0].stat.exists
+  block:
+    - name: Stop the TLS check's timer
+      ansible.builtin.systemd:
+        name: hyperi-tls.timer
+        enabled: false
+        state: stopped
+      when: hyperi_linux_tls_check_found.results[1].stat.exists and hyperi_linux_start_services | bool
+
+    # One under way would write its state back.
+    - name: Stop the TLS check
+      ansible.builtin.systemd:
+        name: hyperi-tls.service
+        state: stopped
+      when: hyperi_linux_tls_check_found.results[1].stat.exists and hyperi_linux_start_services | bool
+
+    - name: Remove the TLS check's files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        # With no restart nothing has disabled the timer, which leaves this link.
+        - /etc/systemd/system/timers.target.wants/hyperi-tls.timer
+        - /etc/systemd/system/hyperi-tls.timer
+        - /etc/systemd/system/hyperi-tls.service
+        - /etc/logrotate.d/hyperi-tls
+        - /etc/tmpfiles.d/hyperi-tls.conf
+        - /usr/lib/hyperi-tls/tls_check.py
+        - /usr/lib/hyperi-tls/tls_judge.py
+        - /etc/hyperi-tls/config.json
+        - /var/lib/hyperi-tls/state.json
+        - /var/lib/hyperi-tls/state.json.new
+        - /usr/lib/hyperi-tls/compliance/compliance.json
+        - /usr/lib/hyperi-tls/compliance/profile.schema.json
+        - /usr/lib/hyperi-tls/compliance/state.schema.json
+        # Last, as it is what the next run looks for if this one stops.
+        - /usr/lib/hyperi-tls/hyperi_audit.installed
+
+    - name: Look at the TLS check's folders
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/usr/lib/hyperi-tls/compliance, /usr/lib/hyperi-tls, /etc/hyperi-tls, /var/lib/hyperi-tls]
+      register: hyperi_linux_tls_check_folders
+
+    # rmdir can't delete a site's file, whatever turns up in the folder. A link to another
+    # disk is an administrator's own and is left out, as rmdir fails on one.
+    - name: Remove the TLS check's empty folders
+      ansible.builtin.command:
+        argv: [rmdir, --ignore-fail-on-non-empty, "{{ item.item }}"]
+      changed_when: true
+      loop: "{{ hyperi_linux_tls_check_folders.results | selectattr('stat.exists') | selectattr('stat.isdir') | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Reload systemd without the TLS check's units
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: hyperi_linux_tls_check_found.results[1].stat.exists and hyperi_linux_start_services | bool

@@ -5,7 +5,7 @@ Containers share the host's kernel so auditd sees them too. By default we log wh
 To log those as well:
 
 ```yaml
-hyperi_audit_containers: true
+hyperi_containers: true
 ```
 
 ## Why it's off by default
@@ -45,7 +45,7 @@ Take CoreDNS. What auditd sees depends on where it runs:
 | In Docker or Podman, with its config in a host folder | yes, once you name the folder | no | with the setting on |
 | In a Kubernetes pod | no. The change is in the API server, so read its audit log | no | with the setting on |
 
-Name a container's config folder in `hyperi_audit_service_folders` ([configuration](configuration.md)). A rule on a host folder sees a write from inside the container as well, tested on the same three distros.
+Name a container's config folder in `hyperi_linux_service_folders` ([configuration](configuration.md)). A rule on a host folder sees a write from inside the container as well, tested on the same three distros.
 
 ## What it can't see
 

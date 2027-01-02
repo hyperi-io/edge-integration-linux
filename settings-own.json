@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "os": ["linux"],
+  "surfaces": [
+    {"kind": "argument-specs", "path": "ansible/roles/hyperi_linux/meta/argument_specs.yml"}
+  ],
+  "own": [
+    {"name": "cloud_copy", "why": "A copy to the cloud provider's log service, which rsyslog alone sends to"},
+    {"name": "cloudwatch_address", "why": "The CloudWatch Logs syslog endpoint, where the role can't look it up"},
+    {"name": "automation_users", "why": "An audit rule leaves out an account's commands, which only the site can name"},
+    {"name": "service_accounts", "why": "Accounts of a site's own services, which no shared list has"},
+    {"name": "service_folders", "why": "Config folders of a site's own services"},
+    {"name": "secret_readers", "why": "A rule per program lets it read a key unlogged"},
+    {"name": "boot_audit", "why": "Linux alone has an audit switch on the kernel's boot line"},
+    {"name": "user_watch_max", "why": "Each login account adds rules, and the kernel checks a rule on every call"},
+    {"name": "start_services", "why": "Writes the config into an image, where no service runs"}
+  ],
+  "history": ["CHANGELOG.md", "docs/ruleset-history.md", "docs/decisions/0002-layered-ruleset-and-dir-watch-form.md",
+    "ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2",
+    "rules/hyperi-audit-low.rules",
+    "rules/hyperi-audit-medium.rules",
+    "rules/hyperi-audit-high.rules",
+    "rules/attack-labels/hyperi-audit-low.rules",
+    "rules/attack-labels/hyperi-audit-medium.rules",
+    "rules/attack-labels/hyperi-audit-high.rules"]
+}

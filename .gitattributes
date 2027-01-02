@@ -10,6 +10,7 @@
 /.hyperi-classification export-ignore
 /.releaserc.json export-ignore
 /renovate.json   export-ignore
+/settings-own.json export-ignore
 /test            export-ignore
 /scripts         export-ignore
 /shared/attack export-ignore
@@ -19,15 +20,18 @@
 /shared/rules/fields.json export-ignore
 /shared/rules/profiles export-ignore
 /shared/rules/schema.json export-ignore
+/shared/rules/settings.json export-ignore
+/shared/rules/settings.schema.json export-ignore
 /shared/rules/workflow export-ignore
 /shared/scripts export-ignore
-/roles/hyperi_audit/files/hyperi_tls/ruff.toml export-ignore
+/shared/tests export-ignore
+/ansible/roles/hyperi_linux/files/hyperi_tls/ruff.toml export-ignore
 
 # Rendered from the role's template by test/render_reference.yml, and test_reference.py fails on drift.
 /rules/**        linguist-generated
 
 # Written by scripts/render_services.py and render_docs.py from shared/, and test_reference.py fails on drift.
-/roles/hyperi_audit/vars/services.yml linguist-generated
+/ansible/roles/hyperi_linux/vars/services.yml linguist-generated
 /docs/coverage.md linguist-generated
 
 # Written by test/lab/bench_docs.py and stall.py. test_bench_docs.py fails when a marked block on the

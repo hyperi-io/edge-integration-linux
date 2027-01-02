@@ -1,0 +1,109 @@
+---
+# Checks every host's settings, then deploys in growing batches. -e 'hyperi_hosts=linux:&canary'
+# picks other hosts than the two Linux groups. A strategy other than linear would go round
+# the checks that stop every host.
+
+- name: Check that there is a host
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Stop when no host matches
+      ansible.builtin.assert:
+        that: q('ansible.builtin.inventory_hostnames', hyperi_hosts | default('linux:linux_legacy')) | length > 0
+        quiet: true
+        fail_msg: No host is in {{ hyperi_hosts | default('the groups linux and linux_legacy') }}.
+
+- name: Check every host's settings
+  hosts: "{{ hyperi_hosts | default('linux:linux_legacy') }}"
+  gather_facts: false
+  strategy: linear
+  any_errors_fatal: true
+  tasks:
+    # The deploy names the hosts to leave out, and Ansible takes a name for the group's first.
+    - name: Check that no host has a group's name
+      ansible.builtin.assert:
+        that: inventory_hostname not in groups
+        fail_msg: "{{ inventory_hostname }} is a group's name as well. Rename one of them."
+
+    - name: Check the host's settings
+      ansible.builtin.include_role:
+        name: hyperi.linux.hyperi_linux
+        tasks_from: check
+
+- name: Find who answers
+  hosts: "{{ hyperi_hosts | default('linux:linux_legacy') }}"
+  gather_facts: false
+  strategy: linear
+  tasks:
+    - name: Call the host
+      ansible.builtin.raw: echo here
+      vars:
+        ansible_become: false
+      register: hyperi_fleet_call
+      changed_when: false
+      ignore_errors: true
+      ignore_unreachable: true
+      check_mode: false
+      # A host can take the connection and never give a shell.
+      timeout: 120
+
+    - name: Remember whether the host answers
+      ansible.builtin.set_fact:
+        hyperi_linux_answers: "{{ hyperi_fleet_call.rc | default(1) == 0 and 'here' in hyperi_fleet_call.stdout_lines | map('trim') }}"
+
+    - name: Say who doesn't answer
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} doesn't answer and is left out of this run"
+      when: not hyperi_linux_answers
+
+    # Putting the hosts in a group would change which variables they get.
+    - name: List the hosts that don't answer
+      ansible.builtin.set_fact:
+        hyperi_linux_silent: >-
+          {{ ansible_play_hosts_all | zip(ansible_play_hosts_all | map('extract', hostvars, 'hyperi_linux_answers'))
+             | rejectattr(1) | map('first') | list }}
+      # An inventory can name this machine 127.0.0.1.
+      delegate_to: "{{ hostvars.localhost.inventory_hostname }}"
+      delegate_facts: true
+      run_once: true
+
+- name: Deploy the audit ruleset and the forwarder
+  # The comma keeps a name with a colon whole. A syntax check has no hostvars.
+  hosts: >-
+    {{ [hyperi_hosts | default('linux:linux_legacy')] | flatten
+       + (hostvars | default({'localhost': {}})).localhost.hyperi_linux_silent | default([])
+       | map('regex_replace', '^(.*)$', '!\1,') | list }}
+  # Done below. A host that failed it here would be out of the batch before the count.
+  gather_facts: false
+  strategy: linear
+  serial: [1, "10%", "50%", "100%"]
+  # Ansible reads this before the inventory, so set it with -e.
+  max_fail_percentage: "{{ hyperi_max_fail_percentage | default(0) }}"
+  pre_tasks:
+    # The percentage above doesn't count a host that stops answering.
+    - name: Stop when too many hosts of the batches before were lost
+      ansible.builtin.assert:
+        # Before ansible-core 2.19 a variable made by a template is text.
+        that: hyperi_fleet_lost | length * 100 <= hyperi_fleet_allowed | float * hyperi_fleet_done | int
+        quiet: true
+        fail_msg: "Of the first {{ hyperi_fleet_done }} hosts, these failed or stopped answering: {{ hyperi_fleet_lost | join(', ') }}"
+      vars:
+        hyperi_fleet_done: "{{ ansible_play_hosts_all.index(ansible_play_batch | first) }}"
+        hyperi_fleet_lost: "{{ ansible_play_hosts_all | difference(ansible_play_hosts) }}"
+        hyperi_fleet_allowed: "{{ hyperi_max_fail_percentage | default(0) | string | replace('%', '') | float }}"
+
+    - name: Gather the host's facts
+      ansible.builtin.setup:
+  roles:
+    - role: hyperi.linux.hyperi_linux
+
+- name: End with an error when a host didn't answer
+  hosts: "{{ hyperi_hosts | default('linux:linux_legacy') }}"
+  gather_facts: false
+  tasks:
+    - name: List the hosts that didn't answer
+      ansible.builtin.fail:
+        msg: "These hosts didn't answer and are as they were: {{ hostvars.localhost.hyperi_linux_silent | join(', ') }}"
+      when: hostvars.localhost.hyperi_linux_silent | length > 0
+      run_once: true

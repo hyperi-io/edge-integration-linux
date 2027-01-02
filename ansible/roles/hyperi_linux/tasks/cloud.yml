@@ -1,0 +1,135 @@
+---
+# Looks for the cloud provider's own log service, and leaves hyperi_linux_cloud empty
+# where there is none. Azure's and Google's agents collect the host's syslog by
+# themselves, so the role doesn't send them that stream.
+
+- name: Read the port the Azure Monitor Agent takes syslog on
+  ansible.builtin.command:
+    argv: [sed, -nE, '/^\s*#/!s/.*[Pp]ort="([0-9]+)".*/\1/p', /etc/rsyslog.d/10-azuremonitoragent-omfwd.conf]
+  register: hyperi_linux_azure
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read the Google Cloud Ops Agent's config
+  ansible.builtin.command:
+    argv: [cat, /etc/google-cloud-ops-agent/config.yaml]
+  register: hyperi_linux_google
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Send to the agent this host runs
+  ansible.builtin.set_fact:
+    hyperi_linux_cloud:
+      name: "{{ 'Azure Monitor' if hyperi_linux_azure_ports | length > 0 else 'Google Cloud Logging' }}"
+      address: 127.0.0.1
+      port: "{{ (hyperi_linux_azure_ports + hyperi_linux_google_ports) | first }}"
+      syslog: false
+  when:
+    - hyperi_linux_cloudwatch_address | length == 0
+    - hyperi_linux_azure_ports | length + hyperi_linux_google_ports | length > 0
+  vars:
+    hyperi_linux_azure_ports: "{{ hyperi_linux_azure.stdout_lines | default([]) }}"
+    hyperi_linux_google_ports: "{{ hyperi_linux_google.stdout | default('', true) | hyperi.linux.ops_agent_ports }}"
+
+# CloudWatch Logs takes syslog on an interface endpoint in the site's own VPC. The name
+# below exists only in a VPC that has one with private DNS on.
+- name: Look for a CloudWatch Logs syslog endpoint in this VPC
+  when:
+    - hyperi_linux_cloud | length == 0
+    - hyperi_linux_cloudwatch_address | length == 0
+    - hyperi_linux_on_aws | bool
+  vars:
+    hyperi_linux_endpoint: syslog-logs.{{ hyperi_linux_region.content }}.amazonaws.com
+  block:
+    - name: Get a token for the instance metadata
+      ansible.builtin.uri:
+        url: "{{ hyperi_linux_metadata_url }}/api/token"
+        method: PUT
+        headers:
+          X-aws-ec2-metadata-token-ttl-seconds: "60"
+        return_content: true
+        timeout: 5
+        use_proxy: false
+      register: hyperi_linux_metadata_token
+      check_mode: false
+      no_log: true
+
+    - name: Read this host's region
+      ansible.builtin.uri:
+        url: "{{ hyperi_linux_metadata_url }}/meta-data/placement/region"
+        headers:
+          X-aws-ec2-metadata-token: "{{ hyperi_linux_metadata_token.content }}"
+        return_content: true
+        timeout: 5
+        use_proxy: false
+      register: hyperi_linux_region
+      check_mode: false
+      no_log: true
+
+    - name: Look up the endpoint's name
+      ansible.builtin.command:
+        # The last dot keeps the resolver off the host's search domains.
+        argv: [getent, ahosts, "{{ hyperi_linux_endpoint }}."]
+      changed_when: false
+      check_mode: false
+
+    - name: Take the endpoint
+      ansible.builtin.set_fact:
+        hyperi_linux_cloudwatch: "{{ hyperi_linux_endpoint }}"
+
+  rescue:
+    - name: Say that there is no endpoint
+      ansible.builtin.debug:
+        msg: >-
+          Found no CloudWatch Logs syslog endpoint with private DNS in this host's VPC.
+          The step that failed: {{ ansible_failed_task.name }}
+
+- name: Send to CloudWatch Logs
+  ansible.builtin.set_fact:
+    hyperi_linux_cloud:
+      name: CloudWatch Logs
+      address: "{{ hyperi_linux_cloudwatch }}"
+      port: "{{ '6514' if hyperi_receiver_address | length == 0 and hyperi_receiver_transport == 'tls' else '1514' }}"
+      syslog: true
+  when: hyperi_linux_cloud | length == 0 and hyperi_linux_cloudwatch | length > 0
+
+- name: Stop when there is no cloud log service to copy to
+  ansible.builtin.assert:
+    that:
+      - hyperi_linux_cloud | length > 0
+    fail_msg: >-
+      hyperi_linux_cloud_copy is on and this host has no cloud log service to send to.
+      {{ hyperi_linux_cloud_help }}
+    quiet: true
+  when: hyperi_receiver_address | length > 0
+
+- name: Check that a port was read
+  ansible.builtin.assert:
+    that:
+      - hyperi_linux_cloud.port | string is match('^[1-9][0-9]{0,4}\\Z')
+      - hyperi_linux_cloud.port | int <= 65535
+    fail_msg: "the port of {{ hyperi_linux_cloud.name }} must be a TCP port, 1-65535 (got '{{ hyperi_linux_cloud.port }}')"
+    quiet: true
+  when: hyperi_linux_cloud | length > 0
+
+- name: Stop on a transport the cloud log service doesn't take
+  ansible.builtin.assert:
+    that: hyperi_receiver_transport in hyperi_linux_takes
+    fail_msg: "{{ hyperi_linux_cloud.name }} takes {{ hyperi_linux_takes | join(' or ') }} here: set hyperi_receiver_transport to match"
+    quiet: true
+  when: hyperi_receiver_address | length == 0 and hyperi_linux_cloud | length > 0
+  vars:
+    hyperi_linux_takes: "{{ ['tcp', 'tls'] if hyperi_linux_cloud.syslog | bool else ['tcp'] }}"
+
+# What stays in hyperi_linux_cloud after this is the copy.
+- name: Use the cloud log service as the receiver where none is set
+  ansible.builtin.set_fact:
+    hyperi_linux_to:
+      name: "{{ hyperi_linux_cloud.name }}"
+      address: "{{ hyperi_linux_cloud.address }}"
+      audit: "{{ hyperi_linux_cloud.port }}"
+      syslog: "{{ hyperi_linux_cloud.port if hyperi_linux_cloud.syslog | bool else '' }}"
+    hyperi_linux_cloud: {}
+  when: hyperi_receiver_address | length == 0 and hyperi_linux_cloud | length > 0

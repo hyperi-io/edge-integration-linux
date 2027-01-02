@@ -7,10 +7,12 @@ FROM ${BASE}
 # for a minute a package. Leap 16 already uses openSUSE's CDN. The metadata stays
 # in the image: a deploy would fetch 180 MB again, and each stalled file costs it
 # a minute.
+# The CDN can stall as well, and zypper waits 180 s a file, so a refresh is cut
+# off and tried again inside the harness's 900 s for a build.
 RUN sed -i 's|http://download.opensuse.org|https://cdn.opensuse.org|' /etc/zypp/repos.d/*.repo \
  && ! grep -rq download.opensuse.org /etc/zypp/repos.d \
  && . /etc/os-release \
  && case "${VERSION_ID}" in 15.*) python=python311 ;; *) python=python3 ;; esac \
- && zypper --non-interactive --gpg-auto-import-keys refresh \
+ && for _ in 1 2 3 4; do timeout 150 zypper --non-interactive --gpg-auto-import-keys refresh && break; done \
  && zypper --non-interactive install "${python}" sudo rsyslog audit \
  && zypper clean

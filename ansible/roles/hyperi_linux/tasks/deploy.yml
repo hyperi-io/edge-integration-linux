@@ -1,0 +1,102 @@
+---
+- name: Validate the role inputs
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Create the role's state directory
+  ansible.builtin.file:
+    path: "{{ hyperi_linux_state_folder }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: not ansible_check_mode
+
+- name: List the packages before the role adds any
+  ansible.builtin.import_tasks: packages_before.yml
+
+- name: Install what the role needs
+  block:
+    - name: Install rsyslog, auditd and the transport modules
+      ansible.builtin.import_tasks: install.yml
+
+    - name: Record what the role is about to change
+      ansible.builtin.import_tasks: record.yml
+
+    - name: Install the TLS check
+      ansible.builtin.import_tasks: tls_check.yml
+      when: hyperi_linux_tls_check_on | bool
+
+  # A run that stops part way has added packages too.
+  always:
+    - name: Record which packages those steps added
+      ansible.builtin.import_tasks: packages_after.yml
+      when: not ansible_check_mode
+
+- name: Keep the config that worked
+  ansible.builtin.import_tasks: keep.yml
+  when: not ansible_check_mode
+
+- name: Write the config, restart and check
+  block:
+    - name: Configure the rsyslog forwarder
+      ansible.builtin.import_tasks: rsyslog.yml
+      when: hyperi_forward | bool
+
+    - name: Remove the forwarder where hyperi-agent ships instead
+      ansible.builtin.file:
+        path: /etc/rsyslog.d/99-hyperi-rsyslog.conf
+        state: absent
+      when: not hyperi_forward | bool
+      notify: hyperi_linux restart
+
+    - name: Configure auditd and its ruleset
+      ansible.builtin.import_tasks: auditd.yml
+
+    # A dry run doesn't install the tools these tasks run.
+    - name: Let rsyslog read the audit log under SELinux
+      ansible.builtin.import_tasks: selinux.yml
+      when:
+        - hyperi_linux_selinux_enabled | bool
+        - hyperi_forward | bool
+        - not (ansible_check_mode and (hyperi_linux_selinux_tools is changed or hyperi_linux_selinux_managers is changed))
+
+    - name: Merge the audit rules
+      ansible.builtin.import_tasks: merge.yml
+
+    - name: Run the handler that asks for a restart
+      ansible.builtin.meta: flush_handlers
+
+    - name: Restart the services and load the rules
+      ansible.builtin.import_tasks: services.yml
+      when: hyperi_linux_start_services | bool
+
+    - name: Check that the records leave the host
+      ansible.builtin.import_tasks: verify.yml
+      when: hyperi_forward | bool and hyperi_linux_start_services | bool and not ansible_check_mode
+
+  rescue:
+    - name: Put the old config back
+      ansible.builtin.import_tasks: putback.yml
+      when: not ansible_check_mode
+
+    - name: Stop a dry run that failed
+      ansible.builtin.fail:
+        msg: "{{ ansible_failed_result.msg | default('The dry run failed') }}"
+      when: ansible_check_mode
+
+# With no restart nothing has tried the new one.
+- name: Forget the config before this one
+  ansible.builtin.file:
+    path: "{{ hyperi_linux_kept }}"
+    state: absent
+  changed_when: false
+  when: hyperi_linux_start_services | bool and not ansible_check_mode
+
+# Once the new config works, as a deploy that fails doesn't put the boot line back.
+- name: Set the kernel's boot line
+  ansible.builtin.import_tasks: boot_audit.yml
+
+# Once the new config works. A deploy that fails goes back to one that reads its records.
+- name: Remove the TLS check from a host that has it off
+  ansible.builtin.import_tasks: tls_check_off.yml
+  when: not hyperi_linux_tls_check_on | bool

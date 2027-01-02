@@ -7,3 +7,8 @@ exclude_paths:
   - .hyperi-ai/
   # Shared data, whose defaults/ folder is no role's.
   - shared/
+skip_list:
+  # hyperi_receiver_address and the rest without linux in them are one setting for four roles.
+  - var-naming[no-role-prefix]
+  # EL 7 and 8 and Ubuntu 18.04 need ansible-core 2.16 or older.
+  - meta-runtime[unsupported-version]

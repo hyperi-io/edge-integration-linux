@@ -1,30 +1,30 @@
 # source: test/lab/bench_docs.py
 subject	ruleset	value
-nginx, a 1 KB file	stig	1.09
-nginx, a 1 KB file	low	1.17
-nginx, a 1 KB file	medium	1.24
+nginx, a 1 KB file	stig	1.08
+nginx, a 1 KB file	low	1.18
+nginx, a 1 KB file	medium	1.25
 nginx, a 1 KB file	high	1.34
-nginx, proxying each request	stig	1.09
-nginx, proxying each request	low	1.17
-nginx, proxying each request	medium	1.28
-nginx, proxying each request	high	1.32
+nginx, proxying each request	stig	1.08
+nginx, proxying each request	low	1.14
+nginx, proxying each request	medium	1.21
+nginx, proxying each request	high	1.30
 PostgreSQL, one-row reads	stig	1.03
-PostgreSQL, one-row reads	low	1.08
-PostgreSQL, one-row reads	medium	1.10
-PostgreSQL, one-row reads	high	1.13
-PostgreSQL, writes	stig	1.12
-PostgreSQL, writes	low	1.11
-PostgreSQL, writes	medium	1.11
-PostgreSQL, writes	high	1.11
-Valkey, GETs on 200 connections	stig	1.03
+PostgreSQL, one-row reads	low	1.06
+PostgreSQL, one-row reads	medium	1.08
+PostgreSQL, one-row reads	high	1.12
+PostgreSQL, writes	stig	1.08
+PostgreSQL, writes	low	1.10
+PostgreSQL, writes	medium	1.05
+PostgreSQL, writes	high	1.13
+Valkey, GETs on 200 connections	stig	1.07
 Valkey, GETs on 200 connections	low	1.19
-Valkey, GETs on 200 connections	medium	1.21
-Valkey, GETs on 200 connections	high	1.32
+Valkey, GETs on 200 connections	medium	1.22
+Valkey, GETs on 200 connections	high	1.35
 make, 150 C files	stig	1.05
 make, 150 C files	low	1.08
-make, 150 C files	medium	1.11
-make, 150 C files	high	1.21
-unpack, chmod and delete 2,000 files	stig	2.46
-unpack, chmod and delete 2,000 files	low	1.11
-unpack, chmod and delete 2,000 files	medium	1.16
-unpack, chmod and delete 2,000 files	high	4.39
+make, 150 C files	medium	1.09
+make, 150 C files	high	1.20
+unpack, chmod and delete 2,000 files	stig	2.71
+unpack, chmod and delete 2,000 files	low	1.24
+unpack, chmod and delete 2,000 files	medium	1.19
+unpack, chmod and delete 2,000 files	high	4.62

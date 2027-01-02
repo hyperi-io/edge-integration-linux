@@ -45,22 +45,11 @@ import glob, json, os, sys
 found = {y for x in json.load(sys.stdin) for y in glob.glob(x)}
 print(json.dumps({x: "d" if os.path.isdir(x) else "f" for x in found}))
 """
-# Prints where each path on stdin leads: its target, its names, and if it is a link.
-RESOLVE = """
-import json, os, sys
-out = {}
-for path in json.load(sys.stdin):
-    real = os.path.realpath(path)
-    there = os.path.exists(real)
-    names = os.stat(real).st_nlink if there else 1
-    out[path] = [real, names, os.path.islink(path), there]
-print(json.dumps(out))
-"""
 PORTS = {"static": 8008, "proxy": 8009}
 
 # The profiles behind each ruleset the role can write.
-OVERLAYS: list[str] = ruleset.variables()["hyperi_audit_overlays"]
-LEVELS: list[str] = ruleset.variables()["hyperi_audit_levels"]
+OVERLAYS: list[str] = ruleset.variables()["hyperi_linux_overlays"]
+LEVELS: list[str] = ruleset.variables()["hyperi_linux_levels"]
 RULESETS = {level: [level] for level in LEVELS} | {
     f"{level}-{overlay}": [level, overlay] for level in LEVELS for overlay in OVERLAYS
 }
@@ -121,10 +110,10 @@ def last_json(text: str) -> dict:
 
 def auditd_conf(version: str, family: str) -> list[str]:
     """Return the KEY=VALUE pairs the role sets in auditd.conf at medium."""
-    settings = ruleset.variables()["hyperi_audit_auditd_conf"]
+    settings = ruleset.variables()["hyperi_linux_auditd_conf"]
     facts = {
-        "hyperi_audit_effective_level": "medium",
-        "hyperi_audit_auditd_version": version,
+        "hyperi_linux_effective_level": "medium",
+        "hyperi_linux_auditd_version": version,
         "ansible_facts": {"os_family": family},
     }
     environment = ruleset.templates()
@@ -137,21 +126,25 @@ def auditd_conf(version: str, family: str) -> list[str]:
 def selinux_policy() -> str:
     """Render the policy that lets rsyslog read the audit log."""
     template = ruleset.templates().get_template("rsyslog_read_audit_logs.te.j2")
-    return template.render(hyperi_audit_selinux_watch={"stat": {"exists": True}})
+    return template.render(hyperi_linux_selinux_watch={"stat": {"exists": True}})
 
 
 def forwarder() -> str:
     """Render the role's rsyslog config, sending to the load container."""
+    known = ruleset.variables()
     template = ruleset.templates().get_template("99-hyperi-rsyslog.j2")
     return template.render(
-        ruleset.variables()
+        known
         | {
             "ansible_managed": "",
-            "hyperi_audit_receiver_address": lab.BENCH_HOST_IP,
-            "hyperi_audit_cloud": {},
-            "hyperi_audit_send_syslog": True,
-            "hyperi_audit_compliance_on": False,
-            "hyperi_audit_rsyslog_workdir_set": True,
+            "hyperi_linux_to": {
+                "address": lab.BENCH_HOST_IP,
+                "audit": known["hyperi_receiver_port_audit"],
+                "syslog": known["hyperi_receiver_port_syslog"],
+            },
+            "hyperi_linux_cloud": {},
+            "hyperi_linux_tls_check_on": False,
+            "hyperi_linux_rsyslog_workdir_set": True,
         }
     )
 
@@ -272,9 +265,9 @@ class Bench:
 
     def host(self) -> Callable[[Sequence[str]], dict[str, object]]:
         """Probe the VM, and return what the role would set there for some profiles."""
-        known = ruleset.variables()["hyperi_audit_services"]
+        known = ruleset.variables()["hyperi_linux_services"]
         home = ruleset.homes("/home/lab")
-        folders = home["hyperi_audit_present_dirs"]
+        folders = home["hyperi_linux_present_dirs"]
         paths = json.dumps([*ruleset.filters.service_paths(known), *folders])
         find = f"sudo python3 -c {shlex.quote(FIND)}"
         accounts = {
@@ -286,39 +279,28 @@ class Bench:
         def fit(profiles: Sequence[str]) -> dict[str, object]:
             services = ruleset.filters.services_here(known, profiles, present, accounts)
             return home | {
-                "hyperi_audit_services_here": services,
-                "hyperi_audit_present_dirs": [x for x in folders if x in present],
+                "hyperi_linux_services_here": services,
+                "hyperi_linux_present_dirs": [x for x in folders if x in present],
             }
 
         return fit
 
     def resolve(self, draft: str) -> dict[str, object]:
         """Return where a draft ruleset's paths lead, as tasks/host_probe.yml does."""
-        filters = ruleset.filters
-        execs, exes = filters.exec_paths(draft), filters.exe_paths(draft)
-        files = filters.file_paths(draft)
-        find = f"sudo python3 -c {shlex.quote(RESOLVE)}"
-        paths = json.dumps(sorted({*execs, *exes, *files}))
-        found = json.loads(self.ssh(find, stdin=paths))
-        links = {
-            path: found[path][0] if found[path][2] else path
-            for path in files
-            if not found[path][0].startswith("/dev/")
-        }
-        links |= {path: found[path][0] for path in execs}
-        links |= {path: found[path][0] for path in exes if found[path][3]}
-        return {
-            "hyperi_audit_links": links,
-            "hyperi_audit_shared": [x for x in execs if found[x][1] > 10],
-            "hyperi_audit_absent": [x for x in exes if not found[x][3]],
-        }
+        known = ruleset.variables()
+        script, odd = known["hyperi_linux_resolve"], known["hyperi_linux_odd_path"]
+        asked = ["sh", "-c", script, "sh", odd, *ruleset.filters.paths(draft)]
+        found = self.ssh("sudo", shlex.join(asked)).splitlines()
+        facts = ruleset.filters.resolved(draft, found)
+        return {f"hyperi_linux_{name}": value for name, value in facts.items()}
 
     def put_rules(self, names: Sequence[str], extra: Path | None) -> dict[str, dict]:
         """Copy the rulesets in, and count the rules each one makes every call check.
 
         Returns:
             For each ruleset, that count as walked. For a level or overlay also as
-            walked_full, on a host with every folder and service.
+            walked_full, on a host with every folder and service, with the
+            checksum of those rules.
         """
         tables, fit = self.syscalls(), self.host()
         options = {"lsm": lsm(self.distro), "syscalls": tables}
@@ -330,7 +312,10 @@ class Bench:
                 facts = host | self.resolve(draft)
                 texts[name] = ruleset.render(profiles, **options, extra=facts)
                 full = ruleset.render(profiles, lsm=lsm(self.distro))
-                counts[name] = {"walked_full": ruleset.walked(full)}
+                counts[name] = {
+                    "walked_full": ruleset.walked(full),
+                    "checksum": ruleset.checksum(full),
+                }
         for path in extra_rules(extra):
             text = path.read_text(encoding="utf-8")
             # The filter takes a -S for each call, and a site's file can have a list.
