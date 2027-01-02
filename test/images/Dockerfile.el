@@ -5,5 +5,9 @@
 # BASE comes from matrix.yml.
 ARG BASE
 FROM ${BASE}
-RUN dnf -y --setopt=install_weak_deps=False install python3 sudo rsyslog audit \
+# Microsoft's package server answers a busy address with HTTP 429 for a while.
+RUN for wait in 0 30 90; do \
+      sleep "${wait}"; \
+      dnf -y --setopt=install_weak_deps=False install python3 sudo rsyslog audit && break; \
+    done \
  && dnf clean all

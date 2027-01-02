@@ -3,7 +3,7 @@
 # container under test runs no init. The harness starts rsyslogd itself.
 - name: Converge the container under test
   hosts: all
-  gather_facts: true
+  gather_facts: false
   become: true
   vars:
     hyperi_linux_start_services: false

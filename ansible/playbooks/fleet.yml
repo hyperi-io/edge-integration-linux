@@ -74,7 +74,7 @@
     {{ [hyperi_hosts | default('linux:linux_legacy')] | flatten
        + (hostvars | default({'localhost': {}})).localhost.hyperi_linux_silent | default([])
        | map('regex_replace', '^(.*)$', '!\1,') | list }}
-  # Done below. A host that failed it here would be out of the batch before the count.
+  # The role does it. A host that failed it here would be out of the batch before the count.
   gather_facts: false
   strategy: linear
   serial: [1, "10%", "50%", "100%"]
@@ -92,9 +92,6 @@
         hyperi_fleet_done: "{{ ansible_play_hosts_all.index(ansible_play_batch | first) }}"
         hyperi_fleet_lost: "{{ ansible_play_hosts_all | difference(ansible_play_hosts) }}"
         hyperi_fleet_allowed: "{{ hyperi_max_fail_percentage | default(0) | string | replace('%', '') | float }}"
-
-    - name: Gather the host's facts
-      ansible.builtin.setup:
   roles:
     - role: hyperi.linux.hyperi_linux
 

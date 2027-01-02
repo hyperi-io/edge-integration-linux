@@ -7,6 +7,13 @@
       Set hyperi_forward to false to leave the sending to the agent.
     quiet: true
 
+- name: Check that the site's arrival check is there
+  ansible.builtin.assert:
+    that: hyperi_linux_arrival_check | length == 0 or (hyperi_linux_arrival_check is abs and hyperi_linux_arrival_check is file)
+    fail_msg: "hyperi_linux_arrival_check must be the full path of a task file (got '{{ hyperi_linux_arrival_check }}')"
+    quiet: true
+  when: hyperi_forward | bool and hyperi_linux_start_services | bool
+
 - name: Join the profiles of the host's groups
   ansible.builtin.include_tasks: profiles.yml
   vars:

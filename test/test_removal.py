@@ -200,12 +200,20 @@ def test_a_removal_takes_off_what_the_role_installed(
         taken = harness.exec_in(name, off[distro["family"]])
         assert taken.returncode == 0, taken.stdout + taken.stderr
         assert harness.exec_in(name, "test -e /usr/sbin/rsyslogd").returncode != 0
+        # needrestart runs from a hook like this. In mode l it restarts nothing.
+        hook = 'DPkg::Post-Invoke {"echo mode=$NEEDRESTART_MODE >> /var/log/modes";};'
+        apt = "/etc/apt/apt.conf.d"
+        put = f"[ ! -d {apt} ] || echo '{hook}' > {apt}/99modes"
+        assert harness.exec_in(name, put).returncode == 0
         before = harness.exec_in(name, _HOST).stdout.splitlines()
 
         log = "/var/log/audit"
         for purge in (False, True):
             harness.converge(distro)
             assert harness.exec_in(name, "test -e /usr/sbin/rsyslogd").returncode == 0
+            if distro["family"] == "deb":
+                modes = harness.read_file(name, "/var/log/modes").split()
+                assert {*modes} == {"mode=l"}
             harness.exec_in(name, f"mkdir -p {log} && echo kept >> {log}/audit.log")
             gone = {"hyperi_linux_state": "absent", "hyperi_linux_purge": purge}
             harness.converge(distro, gone)

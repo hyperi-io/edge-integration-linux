@@ -1,8 +1,4 @@
-"""The fleet play's batches, with a role in the real one's place and no container.
-
-Each host is a local connection, and the role here only says it has finished, fails or
-loses its connection.
-"""
+"""The fleet play over ten local hosts: the role's main.yml and a stand-in deploy."""
 
 import itertools
 import json
@@ -16,10 +12,21 @@ import pytest
 
 import harness
 
+ROLE_FOLDER = harness.HERE.parent / "ansible/roles/hyperi_linux"
 ROLE = """
-- name: Fail
-  ansible.builtin.fail:
-  when: fate | default('') == 'fails'
+- name: Write the config and restart
+  block:
+    - name: Fail as a restart does
+      block:
+        - name: Fail
+          ansible.builtin.fail:
+          when: fate | default('') == 'fails'
+      always:
+        - name: Carry on
+          ansible.builtin.meta: noop
+  rescue:
+    - name: Put the old config back
+      ansible.builtin.import_tasks: putback.yml
 
 - name: Lose the connection
   ansible.builtin.ping:
@@ -32,6 +39,12 @@ ROLE = """
 - name: Finish
   ansible.builtin.debug:
     msg: "finished {{ inventory_hostname }} {{ says | default('') }}"
+"""
+# The run's first checks have no facts yet, and the role's own have.
+CHECK = """
+- name: Check
+  ansible.builtin.assert:
+    that: fate | default('') != 'unfit' or ansible_facts.os_family is not defined
 """
 HOSTS = [f"web{n}" for n in range(9, -1, -1)]
 GONE = {"ansible_connection": "ssh", "ansible_host": "127.0.0.1", "ansible_port": 1}
@@ -48,11 +61,15 @@ def _fleet(
     """Run the play, and return its exit code, who finished and its output."""
     collection = folder / "ansible_collections/hyperi/linux"
     tasks = collection / "roles/hyperi_linux/tasks"
-    tasks.mkdir(parents=True)
-    (tasks / "main.yml").write_text(ROLE, encoding="utf-8")
-    (tasks / "check.yml").write_text("[]\n", encoding="utf-8")
+    for part in ("tasks", "vars"):
+        shutil.copytree(ROLE_FOLDER / part, tasks.with_name(part))
+    (tasks / "deploy.yml").write_text(ROLE, encoding="utf-8")
+    (tasks / "check.yml").write_text(CHECK, encoding="utf-8")
     shutil.copytree(harness.HERE.parent / "ansible/playbooks", collection / "playbooks")
     local = {
+        "hyperi_linux_state": "present",
+        "hyperi_linux_worked": {"stat": {"exists": False}},
+        "ansible_become": False,
         "ansible_connection": "local",
         "ansible_python_interpreter": sys.executable,
     }
@@ -66,6 +83,7 @@ def _fleet(
     (folder / "group_vars/ungrouped.yml").write_text("says: loose\n", encoding="utf-8")
     ansible = harness.LEGACY_PLAYBOOK if legacy else ["ansible-playbook"]
     play = [*ansible, "-i", str(folder / "hosts.yml"), "hyperi.linux.fleet"]
+    play += ["-e", json.dumps({"hyperi_linux_state_folder": str(folder)})]
     path = {"ANSIBLE_COLLECTIONS_PATH": str(folder)}
     ran = harness.run(
         [*play, *more], check=False, cwd=folder, env=harness.ansible_env() | path
@@ -86,19 +104,34 @@ def _fleet(
         ("web5", {"fate": "goes"}, 14, False),
         ("web5", {"fate": "goes"}, 15, True),
         # It answers, and then no fact can be gathered. web7 is its batch's first.
+        ("web7", {"ansible_python_interpreter": "/nonexistent"}, None, False),
         ("web7", {"ansible_python_interpreter": "/nonexistent"}, 20, True),
+        # A setting that is wrong once the host's facts are known.
+        ("web5", {"fate": "unfit"}, None, False),
+        # The oldest Ansible, whose blocks say less of what failed.
+        ("web5", {"fate": "fails", "legacy": True}, None, False),
     ],
 )
 def test_a_lost_host_stops_the_batches_after_its_own(
     host: str, how: Mapping, percent: int | None, goes_on: bool, tmp_path: Path
 ) -> None:
     more = [] if percent is None else ["-e", f"hyperi_max_fail_percentage={percent}"]
-    code, finished, said = _fleet(tmp_path, {host: how}, *more)
+    legacy = bool(how.get("legacy"))
+    code, finished, said = _fleet(tmp_path, {host: how}, *more, legacy=legacy)
     assert code != 0
+    if how.get("fate") == "fails":
+        reason = "error is further up" if legacy else "Fail: Failed as requested"
+        last = said.rpartition("once the other")[2]
+        assert reason in last, said[-3000:]
+        assert "This host had no config that worked" in last, said[-3000:]
     # The inventory's order, which isn't the names'.
     first = [name for name in ("web9", "web8") if name != host]
     assert finished[:2] == (first if host != "web9" else []), said[-3000:]
     assert host not in finished
+    # A host that fails doesn't stop the others of its batch.
+    beside = {"web9"}, {"web8"}, {"web7", "web6", "web5", "web4", "web3"}
+    batch = next(names for names in beside if host in names)
+    assert batch - {host} <= {*finished}, said[-3000:]
     last = {"web2", "web1", "web0"}
     assert last & {*finished} == (last if goes_on else set()), said[-3000:]
 
@@ -140,3 +173,86 @@ def test_a_run_where_no_host_answers_names_them_all(tmp_path: Path) -> None:
     assert code != 0
     assert not finished
     assert f"as they were: {', '.join(HOSTS)}" in said, said[-3000:]
+
+
+# A module that fails with what it's given, as dnf and a command do.
+FAILS = """#!/usr/bin/python
+# WANT_JSON
+import json, sys
+print(json.dumps({"failed": True, **json.load(open(sys.argv[1]))["result"]}))
+"""
+FAILURES = {
+    "a command": (
+        {
+            "fails": {
+                "result": {"msg": "non-zero return code", "stderr": "no such file"}
+            }
+        },
+        "Try: no such file",
+    ),
+    "the second of a loop": (
+        {
+            "ansible.builtin.assert": {
+                "that": "item != 'b'",
+                "fail_msg": "not {{ item }}",
+            },
+            "loop": ["a", "b", "c"],
+        },
+        "Try: not b",
+    ),
+    "a hidden one": (
+        {"fails": {"result": {"msg": "the password"}}, "no_log": True},
+        "Try: its output is hidden (no_log)",
+    ),
+    "one hidden item": (
+        {
+            "fails": {"result": {"stderr": "the password"}},
+            "no_log": "{{ item.private }}",
+            "loop": [{"private": True}, {"private": False}],
+        },
+        "Try: its output is hidden (no_log)",
+    ),
+    "other types": (
+        {"fails": {"result": {"msg": "503", "failures": "1", "results": 2}}},
+        "Try: 503. 1",
+    ),
+    "dnf": (
+        {
+            "fails": {
+                "result": {
+                    "msg": "Failed to install some of the specified packages",
+                    "failures": ["No package rsyslog-gnutls available."],
+                    "results": ["Installed: rsyslog"],
+                }
+            }
+        },
+        "Try: Failed to install some of the specified packages. "
+        "No package rsyslog-gnutls available.",
+    ),
+}
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_the_last_message_says_why_a_task_failed(legacy: bool, tmp_path: Path) -> None:
+    (tmp_path / "library").mkdir()
+    (tmp_path / "library/fails.py").write_text(FAILS, encoding="utf-8")
+    say = {"ansible.builtin.debug": {"msg": "<{{ hyperi_linux_what_failed }}>"}}
+    play = {
+        "hosts": "localhost",
+        "gather_facts": False,
+        "vars": {"ansible_python_interpreter": sys.executable},
+        "vars_files": [str(ROLE_FOLDER / "vars/main.yml")],
+        "tasks": [
+            {"block": [{"name": "Try", **task}], "rescue": [say]}
+            for task, _ in FAILURES.values()
+        ],
+    }
+    (tmp_path / "play.yml").write_text(json.dumps([play]), encoding="utf-8")
+    ansible = harness.LEGACY_PLAYBOOK if legacy else ["ansible-playbook"]
+    ran = harness.run(
+        [*ansible, "-i", "localhost,", "-c", "local", str(tmp_path / "play.yml")],
+        check=False,
+        env=harness.ansible_env(),
+    )
+    said = re.findall(r'"msg": "<(.*)>"', ran.stdout)
+    assert said == [reason for _, reason in FAILURES.values()], ran.stdout + ran.stderr
