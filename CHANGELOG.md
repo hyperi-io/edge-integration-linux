@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.1.5](https://github.com/hyperi-io/edge-integration-linux/compare/v4.1.4...v4.1.5) (2027-01-02)
+
+### Bug Fixes
+
+* **ansible:** stop restarting a host's other services ([22d958d](https://github.com/hyperi-io/edge-integration-linux/commit/22d958da41ff9fe21bd42e15581daaed0a468ede))
+
 ## [4.1.4](https://github.com/hyperi-io/edge-integration-linux/compare/v4.1.3...v4.1.4) (2027-01-02)
 
 ### Bug Fixes
