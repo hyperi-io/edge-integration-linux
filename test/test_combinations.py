@@ -42,7 +42,7 @@ def alone(name: str, lsm: str) -> str:
     return render(*level, name, lsm=lsm)
 
 
-@pytest.mark.parametrize("lsm", ["apparmor", "selinux"])
+@pytest.mark.parametrize("lsm", ["apparmor", "selinux", ""])
 @pytest.mark.parametrize(
     "mix",
     [*itertools.combinations(PROFILES, 2), tuple(PROFILES)],

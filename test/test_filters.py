@@ -20,6 +20,8 @@ import ruleset
 from ruleset import filters, variables
 
 _REPO = Path(__file__).resolve().parent.parent
+_OVERLAYS: list[str] = variables()["hyperi_linux_overlays"]
+_WATCH_DIRS: list[str] = variables()["hyperi_linux_watch_dirs"]
 
 SUDO = "-w /etc/sudoers -p wa -k sudo"
 NET = "-w /etc/sysconfig/network -p wa -k net"
@@ -78,7 +80,9 @@ def test_a_key_starts_with_its_techniques_with_labels_on(
 def test_the_keys_that_log_are_the_ones_in_the_shared_list() -> None:
     template = _REPO / "ansible/roles/hyperi_linux/templates/hyperi-audit.rules.j2"
     lines = template.read_text(encoding="utf-8").splitlines()
-    pattern = r"(?:-k |-F key=|wdir\([^,]+, '\w+', '|folder\([^,]+, ')([\w.-]+)"
+    pattern = (
+        r"(?:-k |-F key=|wdir\([^,]+, '\w+', '|(?:folder|flat)\([^,]+, ')([\w.-]+)"
+    )
     # A never rule's key is never logged.
     logging = [x for x in lines if not x.startswith(("#", "-a never,"))]
     keys = {key for line in logging for key in re.findall(pattern, line)}
@@ -145,6 +149,87 @@ def test_unloadable_names_each_rule_the_host_cannot_hold(
     present: list[str], selinux: bool, expected: list[str]
 ) -> None:
     assert filters.unloadable(RULES, present, selinux) == expected
+
+
+@pytest.mark.parametrize(
+    ("kernel", "apparmor", "selinux", "goes_by"),
+    [
+        ("6.8.0-163-generic", "enabled", False, ""),
+        ("6.8.12-4-pve", "enabled", False, ""),
+        ("6.17.0-44-generic", "enabled", False, "apparmor"),
+        ("6.80.0-1-generic", "enabled", False, "apparmor"),
+        ("6.12.122+deb13-amd64", "disabled", False, ""),
+        ("6.8.0-163-generic", "disabled", True, "selinux"),
+    ],
+)
+def test_ubuntus_faulty_kernel_gets_no_rule_on_a_label(
+    kernel: str, apparmor: str, selinux: bool, goes_by: str
+) -> None:
+    tasks = yaml.safe_load(
+        (ruleset.ROLE / "tasks/auditd.yml").read_text(encoding="utf-8")
+    )
+    facts = [x.get("ansible.builtin.set_fact", {}) for x in tasks]
+    said = next(x["hyperi_linux_lsm"] for x in facts if "hyperi_linux_lsm" in x)
+    jinja = ruleset.templates().overlay()
+    jinja.tests["match"] = lambda value, pattern: bool(re.match(pattern, value))
+    here = {"kernel": kernel, "apparmor": {"status": apparmor}}
+    made = jinja.from_string(said).render(
+        ansible_facts=here, hyperi_linux_selinux_enabled=selinux
+    )
+    assert made.strip() == goes_by
+
+
+@pytest.mark.parametrize(
+    ("profiles", "lsm", "host", "pattern", "there"),
+    [
+        (["low"], "", {}, "a3&0x8000", True),
+        (["low"], "", {"hyperi_linux_runs_containers": False}, "a3&0x8000", False),
+        (["low"], "selinux", {"family": "Debian"}, "exe!=/usr/bin/dpkg", True),
+        (["low"], "", {"family": "RedHat"}, "exe!=/usr/bin/rpm", True),
+        # systemd-executor does this, and compliance takes nothing away from a level.
+        (
+            ["low", "compliance"],
+            "",
+            {},
+            "-S unshare -F auid=unset -F exe=/usr/lib/systemd/systemd ",
+            False,
+        ),
+    ],
+    ids=["runtime", "no-runtime", "debian-selinux", "rpm-and-dpkg", "compliance"],
+)
+def test_the_rules_follow_what_the_host_is(
+    profiles: list[str], lsm: str, host: dict[str, object], pattern: str, there: bool
+) -> None:
+    # Each has dpkg, rpm and systemd-executor.
+    absent = ["/usr/bin/dnf5", "/usr/bin/tdnf"]
+    extra = {
+        "hyperi_linux_absent": absent,
+        "ansible_facts": {"os_family": host.get("family", "")},
+    }
+    text = ruleset.render(profiles, lsm=lsm, extra=extra | host)
+    assert (pattern in text) == there
+
+
+@pytest.mark.parametrize("profiles", [["low"], ["medium"], ["high", *_OVERLAYS]])
+def test_no_folder_rule_takes_the_events_of_a_file_rule_below_it(
+    profiles: list[str],
+) -> None:
+    """Hold an order RHEL 9's kernel needs.
+
+    When the file of a rule with exe= is made or removed, it looks that program up
+    inside the same call, which then matches a dir= rule on the program's folder.
+    """
+    everywhere = {"hyperi_linux_present_dirs": _WATCH_DIRS}
+    folders: list[tuple[str, str]] = []
+    wrong = []
+    for line in ruleset.render(profiles, lsm="selinux", extra=everywhere).splitlines():
+        key = line.rpartition("-k ")[2]
+        if folder := re.search(r"^-a .*-F dir=(\S+)", line):
+            folders.append((f"{folder[1]}/", key))
+        elif program := re.search(r"^-a .*-F path=.*-F exe!?=(\S+)", line):
+            above = {k for d, k in folders if program[1].startswith(d)}
+            wrong += [f"{x} takes {line}" for x in above - {key}]
+    assert not wrong
 
 
 def test_a_rule_needs_the_apparmor_profile_it_names() -> None:

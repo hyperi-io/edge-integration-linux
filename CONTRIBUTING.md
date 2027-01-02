@@ -55,7 +55,8 @@ env ANSIBLE_COLLECTIONS_PATH="$PWD/test" test/.venv/bin/ansible-lint
 (cd test && uv run --locked --group lint pytest --ignore=test_forwarding.py --ignore=test_host.py --ignore=test_removal.py --ignore=test_compliance.py --ignore=test_transports.py --ignore=test_profiles.py --ignore=test_cloud.py)
 uv run shared/scripts/shared_files.py check shared/pin.json
 uv run shared/scripts/settings.py --check settings-own.json
-test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh ansible/roles/hyperi_linux/files/*.sh
+uv run shared/scripts/triggers.py test/triggers.json
+test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh test/triggers/*.sh ansible/roles/hyperi_linux/files/*.sh
 test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile test/lab/Dockerfile*
 test/.venv/bin/actionlint
 ```

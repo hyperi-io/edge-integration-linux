@@ -283,24 +283,26 @@ def count(command: str) -> dict:
 
 
 def count_cron() -> dict:
-    """Count one run of a cron job, made well before the minute it runs at.
-
-    The host's own jobs are out of the way until it has run.
-    """
+    """Count one run of a cron job, made well before the minute it runs at."""
     ran = Path("/run/cron-ran")
     ran.unlink(missing_ok=True)
     while not 5 < time.time() % 60 < 50:
         time.sleep(1)
-    away = WORK / "cron-away"
-    away.mkdir(exist_ok=True)
-    sh(f"mv /etc/crontab /etc/cron.d/* {away}/ 2>/dev/null || true")
     try:
         CRON.write_text(f"* * * * * root {script('cronjob')}\n", encoding="utf-8")
         time.sleep(2)
         return count(SERVER["a root cron job of 4 commands"])
     finally:
         CRON.unlink(missing_ok=True)
-        sh(f"mv {away}/crontab /etc/; mv {away}/* /etc/cron.d/ 2>/dev/null || true")
+
+
+def stop_schedules() -> None:
+    """Stop the VM's own timers and cron jobs, which would log events in any job.
+
+    A reinstalled package can start its timer again, so this runs for each ruleset.
+    """
+    sh("systemctl stop '*.timer' apt-daily.service apt-daily-upgrade.service")
+    sh("rm -f /etc/crontab /etc/cron.d/*")
 
 
 def set_up(group: str) -> None:
@@ -326,6 +328,7 @@ def main() -> None:
     if not args.rules:
         set_up(args.group)
     for rules in args.rules:
+        stop_schedules()
         sh(f"python3 {WORK}/bench_vm.py load {rules}")
         for job, command in GROUPS[args.group].items():
             if "first login" in job:

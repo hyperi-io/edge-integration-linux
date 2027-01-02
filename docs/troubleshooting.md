@@ -69,9 +69,21 @@ Warnings do not stop the run, and each one says something you may want to act on
 | `so it gets no copy` | The cloud copy isn't connected. The receiver still gets everything. | Check the service's agent or endpoint. |
 | `Nothing here for linux` | The name is in hyperi-agent's list for another system, such as `iis`. | Nothing. One list can serve a whole fleet. |
 | `A container runtime is installed` | It's there and `hyperi_containers` is `false`. | Leave it, or set it to `true` to log them. |
-| `hyperi_containers needs AppArmor or SELinux` | `hyperi_containers` is `true` and the host has neither on. | Turn one on. No rule can tell a container's command from the host's without a label. |
+| `hyperi_containers needs AppArmor or SELinux` | `hyperi_containers` is `true`, and the host has neither on or runs a 6.8 kernel, as Ubuntu's matches no AppArmor label. | Turn one on. On a 6.8 kernel install `linux-generic-hwe-24.04` on Ubuntu 24.04, or go back to 5.15 on 22.04. Then reboot, run the role again, and reboot once more if it says the rules wait for one. |
 | `WARNING: Kernel holds N of the M rules` | The kernel loaded fewer rules than `augenrules` merged, beyond the ones the line names as unloadable here (a missing directory, no SELinux, an AppArmor profile that isn't loaded, a repeated rule). On el7 the kernel has no filesystem filter and skips `exclude_tracefs` and `exclude_debugfs`, and that is expected. On a current kernel something else kept a rule out. | A locked kernel takes no rule, so on a test host that isn't locked, load the rules one at a time with `auditctl` to find the line it rejects. |
 | `the merged ruleset does not end in -e 2` | A file in `rules.d` sorts after `hyperi-audit.rules` and sets `-e` itself. | Rename that file to sort first, or drop its `-e` line. |
+
+## Records that look wrong
+
+With the cause in the second column, these need nothing done.
+
+| What you see | Why |
+| --- | --- |
+| `auditctl -l` shows `exe=` for a rule written as `exe!=` | Older versions, such as Ubuntu 24.04's, print it wrong. The kernel has the rule as it was written |
+| `unix_chkpwd`, `sshd` or `cron` logs as `shadow`, or `sshd`, `rsyslogd` or the nightly `logrotate` as `session` or `login` | A kernel fault that came with [this commit](https://github.com/torvalds/linux/commit/81905b5acb), which distro updates have too. Once a watched file is replaced, a rule that leaves a program out no longer knows that program. So a password change or a log rotation brings extra events until a reboot. None is lost. `logrotate` run by a person logs by design, and with `compliance` on so does every writer |
+| On RHEL 9 a `program_change` names a login file such as `~/.docker/config.json`, not a program | Its kernel looks up the programs a file's rules name each time the file is made, replaced or removed. The write then counts as one in that program's folder. We saw it on its 5.14 kernel, and not on Debian 13 or Ubuntu 24.04 |
+
+## Records not arriving
 
 When records are not arriving, walk the path from the host outward, as root on the host, and stop at the first check that fails:
 

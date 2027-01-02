@@ -1,18 +1,18 @@
 ---
-# putback.yml takes these when a deploy fails. Only a config that worked is worth keeping.
-- name: Look for a config that worked
-  ansible.builtin.stat:
-    path: "{{ hyperi_linux_stamp }}"
-  register: hyperi_linux_worked
-
-# One that's there already is from a deploy that never finished, and what the host has now
-# never worked.
-- name: Keep the config the host has
+# putback.yml takes these when a deploy fails. A copy that's there already is from a deploy
+# that never finished, and with no fingerprints in it no config has worked here yet. The
+# host's own fingerprints don't say so, as they're written before the receiver is checked.
+- name: Keep the config that worked
   ansible.builtin.command:
-    argv: "{{ ['sh', '-c', keep, 'sh', hyperi_linux_kept] + hyperi_linux_kept_files }}"
+    argv: "{{ ['sh', '-c', keep, 'sh', hyperi_linux_kept, hyperi_linux_stamp] + hyperi_linux_kept_files }}"
   vars:
-    keep: >-
-      d=$1; shift; test ! -e "$d" || exit 0; rm -rf "$d.new"; mkdir -m 0700 "$d.new" || exit;
-      for f; do test ! -e "$f" || cp -p "$f" "$d.new/" || exit; done; mv "$d.new" "$d"
+    keep: |
+      d=$1; stamp=$2; shift 2
+      if test ! -e "$d"; then
+        rm -rf "$d.new"; mkdir -m 0700 "$d.new" || exit
+        for f; do test ! -e "$stamp" || test ! -e "$f" || cp -p "$f" "$d.new/" || exit; done
+        mv "$d.new" "$d" || exit
+      fi
+      test ! -e "$d/${stamp##*/}" || echo yes
+  register: hyperi_linux_worked
   changed_when: false
-  when: hyperi_linux_worked.stat.exists

@@ -6,4 +6,8 @@ overlays:
   tls-check: it installs a scheduled check, so tasks/check_deploy.yml has it. The template watches that check's own files.
 
 # A field under set replaces the shared one, and why says the reason.
-services: {}
+services:
+  nfs:
+    why: every level watches /etc/exports as recon_shares, and the first rule on a file gives the key
+    set:
+      config: [/etc/exports.d, /etc/nfs.conf]

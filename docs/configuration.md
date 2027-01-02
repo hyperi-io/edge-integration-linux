@@ -21,7 +21,7 @@ The role checks its inputs before it touches the host, so a bad value fails the 
 | `hyperi_linux_service_accounts` | `[]` | account names, never `root` | Accounts whose every command is logged under `service_exec`, or `webshell` where a web service has the account. For a service the role can't find by itself, such as a Node app. |
 | `hyperi_linux_service_folders` | `[]` | full paths of letters, digits, `.`, `_` and `-`, with no `/` at the end | Folders to log changes in, under `service_config`. For a container's config kept in a folder on the host. |
 | `hyperi_linux_secret_readers` | `[]` | full paths of programs, as above | Programs other than the service that may read its keys and data, such as restic. A backup run by cron counts as a person and logs each file it reads without this. Naming a script such as certbot does nothing, as the kernel sees its interpreter. |
-| `hyperi_containers` | `false` | `true`, `false` | `true` logs the commands run inside containers too, under `container_exec`. It needs AppArmor or SELinux on ([containers](containers.md)). On a Kubernetes node each health check that runs a command is an event. |
+| `hyperi_containers` | `false` | `true`, `false` | `true` logs the commands run inside containers too, under `container_exec`. It needs AppArmor or SELinux on, and on Ubuntu a kernel other than 6.8 ([containers](containers.md)). On a Kubernetes node each health check that runs a command is an event. |
 | `hyperi_linux_user_watch_max` | `20` | integer, 0 or more | How many login accounts get the rules on files in a home folder, such as `authorized_keys`, cloud logins and systemd units. Accounts with a login shell and a home directory qualify. |
 | `hyperi_receiver_transport` | `tcp` | `tcp`, `tls`, `relp`, `relp-tls` | How both streams leave the host ([transport](transport.md)). `relp-tls` needs both client files, or `hyperi_receiver_tls_verify: false` and neither. |
 | `hyperi_receiver_tls_verify` | `true` | `true`, `false` | `false` encrypts and doesn't check whose certificate it is ([TLS](transport.md#tls-checks-the-receivers-certificate)). Ignored for `tcp` and `relp`. |
@@ -36,7 +36,7 @@ The role checks its inputs before it touches the host, so a bad value fails the 
 | `hyperi_noise_filter`, `hyperi_noise_filter_except` | `true`, `[]` | | Nothing on Linux. On Windows and macOS they leave known noise out. In auditd the first matching rule wins, so a rule for that would change what the ones under it do. |
 | `hyperi_linux_state` | `present` | `present`, `absent` | `absent` takes the role off the host and puts back what it changed ([uninstall](uninstall.md)). It also reads `hyperi_linux_purge` and `hyperi_linux_start_services`. |
 | `hyperi_linux_purge` | `false` | `true`, `false` | With `absent`, `true` also deletes the records the receiver never took, and `/var/log/audit` where the role installed auditd. |
-| `hyperi_linux_arrival_check` | empty | full path of a task file | Runs after the connection check, on hosts that forward and start services, to see that an event reached your receiver ([how](deploying-to-a-fleet.md#checking-that-an-event-arrives)). A wrong path fails the host before the role changes it. |
+| `hyperi_linux_arrival_check` | empty | full path of a task file | Runs after the connection check, on hosts that forward and start services, to see that an event reached your receiver ([how](deploying-to-a-fleet.md#checking-that-an-event-arrives)). A wrong path, or a file that isn't a list of tasks, fails the host before the role changes it. A mistake in a task shows when it runs, after the deploy. |
 | `hyperi_linux_boot_audit` | `true` | `true`, `false` | `true` puts `audit=1` on the kernel's boot line, which the host takes at its next reboot ([why](security-considerations.md#boot-with-audit1)). `false` takes off what the role put there. |
 | `hyperi_linux_start_services` | `true` | boolean | `false` writes the config and leaves services alone, `hyperi-tls.timer` included. The container harness uses it, because its containers run no init. |
 
@@ -85,7 +85,6 @@ Beyond its rules, a level sets these:
 |---|---|---|---|
 | Kernel backlog (`-b`) | 8192 | 8192 | 65536 |
 | `priority_boost` in `auditd.conf` | 2 | 4 | 4 |
-| `CWD` records, the folder each command ran in | excluded, unless you name an overlay, or a service the host has | kept | kept |
 
 The `compliance` overlay sets the backlog to 65536 at every level. The kernel uses about 310 MB for one that size while it's full and 39 MB for 8192, and almost nothing the rest of the time.
 
@@ -96,8 +95,8 @@ The main ones are here and [coverage](coverage.md) has them all. Each column add
 | Area | `low` | `medium` adds | `high` adds |
 |---|---|---|---|
 | Commands | Root running a program from `/tmp`, `/var/tmp` or `/dev/shm`. Anyone running one from `/dev/shm`. A person running a setuid program that gives root. A service's account, other than root, starting `bash` or `dash` | Every command a person runs as root or as another account. Every command of a root login and of root's cron jobs. Root running a program from `/home`, `/usr/local/bin` or `/opt`. setgid programs that give root's group | Every command a person runs. `python` and `perl` have a key of their own, and so has `bash` in a root login. Any program run from `/tmp` and `/var/tmp` |
-| Files | Any change under `/etc`. A setuid or setgid bit being set. The programs of `ssh`, `sshd` and the container runtimes being replaced | `/boot`, `/usr/lib/udev/rules.d` and the rest of `/usr/lib/systemd` | Each file a person deletes, renames, or changes the mode, owner or date of. The same deletes by a root login. What a person does as root in someone else's home folder |
-| Audit and logs | `/var/log/audit`, `/etc/audit`, `auditctl`, `auditd`, `augenrules`. `auth.log`, `secure`, `syslog` and `messages` changed by anything but rsyslog | Anyone running `ausearch`, `aureport`, `aulast`, `aulastlogin` and `auvirt` | Login records (`utmp`, `wtmp`, `btmp`, `lastlog`) |
+| Files | Any change under `/etc`. A setuid or setgid bit being set. A program in `/usr/bin`, `/usr/sbin` or `/usr/local/bin` being made, changed, renamed or deleted. A library in the library folders, or a program in `/usr/local/sbin`, being made, renamed or deleted | `/boot`, `/usr/lib/udev/rules.d` and the rest of `/usr/lib/systemd` | Each file a person deletes, renames, or changes the mode, owner or date of. The same deletes by a root login. What a person does as root in someone else's home folder |
+| Audit and logs | `/var/log/audit`, `/etc/audit`, `auditctl`, `auditd`, `augenrules`. `auth.log`, `secure`, `syslog` and `messages` changed by anything but rsyslog. The sign-in records (`wtmp`, `btmp`, `lastlog`, and the newer `wtmp.db` and `lastlog2.db`) changed by anything but the programs that keep them | Anyone running `ausearch`, `aureport`, `aulast`, `aulastlogin` and `auvirt` | `utmp`, `faillog` and `tallylog` |
 | Kernel | Loading an eBPF program, a module or a new kernel. `memfd_create`, `memfd_secret`, `open_by_handle_at`, `pidfd_getfd`, `io_uring_setup`, kernel TLS. `/proc/sys/kernel` | `sysctl` | `userfaultfd` |
 | Processes | Attaching to or writing into another process. A person reading one | | |
 | Persistence | cron and at, init scripts, `rc.local`, systemd units, udev rules, motd scripts, XDG autostart, root's own systemd units and linger | People running `crontab` and `at` | |
@@ -111,7 +110,13 @@ The main ones are here and [coverage](coverage.md) has them all. Each column add
 - A login file on a host is normal. The rule logs a person's session reading one and leaves out `docker` reading its own. `kubectl` and `gh` log each time, as where they are installed varies. So do `aws` and `gcloud`, which the kernel sees as Python.
 - A file edited in place under `/etc` logs as `etc_write`, unless a rule names it. `/etc/passwd` logs as `localuser` and `/etc/hosts` as `hosts`. The audit, systemd, `pam.d`, `sudoers.d` and `sshd_config.d` folders keep a key of their own too.
 - On Ubuntu 26.04 the core tools share one program file, so a rule on `dd` would log every `ls`. The role leaves out its rules for `shred`, `dd`, `base64` and `chcon` there, `cp`, `mv`, `id`, `whoami` and `uname` at `high`, and `chmod` and `rm` in `compliance`.
-- Rules on system calls see 64-bit programs alone, so every level has one for 32-bit programs. File watches see both, and so does `etc_write`.
+- A package manager's own changes are left out where it's a program of its own: `dpkg` on Debian and Ubuntu, elsewhere the first the host has of `dnf5`, `tdnf` and `rpm`. `yum`, and `dnf` before version 5, are Python scripts. A rule can't tell those from any other script, so their changes log on RHEL 7 to 10 and Amazon Linux. One full upgrade of Rocky 9 logged about 1,700 events as `program_change`, of 3,800 in all.
+- `touch` on a program in `/usr/bin`, `/usr/sbin` or `/usr/local/bin` logs, as it opens the file. A program that sets the date alone logs as `time`, for a person at `high`.
+- The library folders are `/usr/lib`, `/usr/lib64`, `/usr/local/lib`, `/usr/local/lib64`, Debian's `/usr/lib/x86_64-linux-gnu` or `/usr/lib/aarch64-linux-gnu`, and `/lib` and `/lib64`. A library in a folder below them doesn't log, bar PAM's modules, which log as `pam_module`. A library written over in place doesn't log, and nor does a program in `/usr/local/sbin`.
+- In `/root/.ssh` a file made, renamed or deleted logs. One written over in place logs where it has a usual name, such as `authorized_keys` or `id_ed25519`.
+- `ssh`, `sshd` and the container runtimes have watches of their own, so those log whoever changes them, a package manager too.
+- Every level keeps the `CWD` record, the folder a command ran in. Without it a file name with no folder in front says nothing.
+- Rules on system calls see the 64-bit calls alone, so every level has a rule for 32-bit ones. File watches see both, and so does `etc_write`. `program_change` sees 64-bit calls alone.
 
 ## Overlays
 

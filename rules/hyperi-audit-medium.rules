@@ -169,6 +169,8 @@
 ## As early as possible, but BELOW the execution rules. One msgtype per line,
 ## and no key on the exclude list: auditctl rejects the line.
 ## A mute (never) is left out when an overlay on this host wants the event.
+## CWD stays at every level. low left it out at first, to save disk, and a file name
+## with no folder in front then led nowhere.
 -a always,exclude -F msgtype=EOE
 -a always,exclude -F msgtype=CRYPTO_KEY_USER
 ## AVC denials stay logged (they flag exploit attempts). For a noisy SELinux host:
@@ -250,7 +252,7 @@
 ## and running strace is logged.
 -a never,exit -F arch=b64 -S process_vm_readv -F auid!=unset -F exe=/usr/bin/strace -k process_vm_read
 -a always,exit -F arch=b64 -S process_vm_readv -F auid!=unset -k process_vm_read
-## RingReaper does its file and network calls inside a ring, where no rule sees them.
+## RingReaper does its file and network calls inside a ring, where no system call rule sees them.
 -a always,exit -F arch=b64 -S io_uring_setup -k io_uring
 ## Kernel TLS set on a socket, the start of Dirty Wrap (CVE-2026-145930). The nginx
 ## service uses it, and a person can run nginx with a module of their own.
@@ -260,8 +262,7 @@
 ## --- Namespaces and containers ----------------------------------------------
 ## A user namespace (CLONE_NEWUSER), the first step of many kernel attacks. clone3
 ## has its flags in memory, where a rule can't read them.
--a always,exit -F arch=b64 -S unshare -F a0&0x10000000 -k namespace
--a always,exit -F arch=b64 -S clone -F a0&0x10000000 -k namespace
+-a always,exit -F arch=b64 -S unshare -S clone -F a0&0x10000000 -k namespace
 ## A disk device (0x6000) by anyone, before runc is skipped: in a container it is the
 ## host's disk. A container start makes nine ordinary character devices.
 -a always,exit -F arch=b64 -S mknodat -F a2&=0x6000 -k specialfiles
@@ -310,6 +311,53 @@
 -a always,exit -F arch=b64 -S fspick -F subj_type=container_t -k container_escape
 -a always,exit -F arch=b64 -S mount_setattr -F subj_type=container_t -k container_escape
 -a always,exit -F arch=b64 -S mknod -F subj_type=container_t -k container_escape
+## A privileged container.
+-a always,exit -F arch=b64 -S mount -S umount2 -S setns -S unshare -S pivot_root -S mknodat -F subj_type=spc_t -k container_escape
+-a always,exit -F arch=b64 -S fsopen -F subj_type=spc_t -k container_escape
+-a always,exit -F arch=b64 -S fsconfig -F subj_type=spc_t -k container_escape
+-a always,exit -F arch=b64 -S fsmount -F subj_type=spc_t -k container_escape
+-a always,exit -F arch=b64 -S move_mount -F subj_type=spc_t -k container_escape
+-a always,exit -F arch=b64 -S open_tree -F subj_type=spc_t -k container_escape
+-a always,exit -F arch=b64 -S fspick -F subj_type=spc_t -k container_escape
+-a always,exit -F arch=b64 -S mount_setattr -F subj_type=spc_t -k container_escape
+-a always,exit -F arch=b64 -S mknod -F subj_type=spc_t -k container_escape
+## The same by no label, for a privileged container, which has the host's own, and for
+## Ubuntu's 6.8 kernel, where a rule on an AppArmor label loads and matches nothing. So
+## only what runc and crun never do as they start a container or run a probe in one: a
+## mount by busybox (0x8000), one with plain flags (theirs have one of 0x47003),
+## move_mount, and a mount namespace by itself (0x20000). dockerd with overlay2 makes 3
+## plain mounts a start, and podman 1 or 2.
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/lib/systemd/systemd -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/lib/systemd/systemd -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/lib/systemd/systemd-executor -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/lib/systemd/systemd-executor -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/bin/mount -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/bin/mount -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/sbin/mount.nfs -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/sbin/mount.nfs -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/sbin/mount.cifs -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/sbin/mount.cifs -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/bin/dockerd -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/bin/dockerd -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/sbin/dockerd -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/sbin/dockerd -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/bin/containerd -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/bin/containerd -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/sbin/containerd -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/sbin/containerd -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/bin/containerd-shim-runc-v2 -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/bin/containerd-shim-runc-v2 -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/bin/podman -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/bin/podman -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/bin/crio -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/bin/crio -k runtime_ignore
+-a never,exit -F arch=b64 -S mount -S unshare -F auid=unset -F exe=/usr/lib/snapd/snap-confine -k runtime_ignore
+-a never,exit -F arch=b64 -S move_mount -F auid=unset -F exe=/usr/lib/snapd/snap-confine -k runtime_ignore
+-a always,exit -F arch=b64 -S mount -F a3&0x8000 -F auid=unset -k container_escape
+-a never,exit -F arch=b64 -S mount -F a3&0x47003 -F auid=unset -k runtime_ignore
+-a always,exit -F arch=b64 -S mount -F auid=unset -k container_escape
+-a always,exit -F arch=b64 -S move_mount -F auid=unset -k container_escape
+-a always,exit -F arch=b64 -S unshare -F a0=0x20000 -F auid=unset -k container_escape
 -a always,exit -F arch=b64 -S setns -S pivot_root -F auid!=unset -k namespace
 
 ## --- Kernel modules, sysctl ------------------------------------------------
@@ -339,6 +387,95 @@
 ## By people, as time daemons make the call every few seconds. The C library's
 ## adjtimex calls clock_adjtime, so a rule on adjtimex alone never matched.
 -a always,exit -F arch=b64 -S clock_adjtime -S adjtimex -F auid!=unset -k clock
+
+## --- Sign-in records -------------------------------------------------------
+## Who signed in and who failed to. The programs that keep these files are dropped
+## first, so the watches catch anything else writing or emptying them. Those a person
+## could empty one with are dropped as a service alone, and logrotate from root's cron
+## as well, where EL 8 and older run it. So logrotate run by hand in a login as root
+## isn't logged. Above the systemd section, as RHEL 9's kernel looks a rule's exe= up
+## again inside the call that makes or removes the file, which then counts as touching
+## that program's folder.
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/sbin/sshd -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/lib/openssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/lib/ssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/libexec/ssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/libexec/openssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/bin/login -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/bin/su -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/sbin/agetty -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/lib/systemd/systemd-logind -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/lib/systemd/systemd-update-utmp -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/bin/systemd-tmpfiles -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/sbin/logrotate -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/bin/wtmpdb -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/libexec/wtmpdbd -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/wtmp -F perm=wa -F exe=/usr/sbin/logrotate -F auid=0 -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/sbin/sshd -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/lib/openssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/lib/ssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/libexec/ssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/libexec/openssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/bin/login -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/bin/su -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/sbin/agetty -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/lib/systemd/systemd-logind -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/lib/systemd/systemd-update-utmp -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/bin/systemd-tmpfiles -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/sbin/logrotate -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/bin/wtmpdb -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/libexec/wtmpdbd -F auid=unset -k session_ignore
+-a never,exit -F path=/var/log/btmp -F perm=wa -F exe=/usr/sbin/logrotate -F auid=0 -k session_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/sbin/sshd -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/lib/openssh/sshd-session -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/lib/ssh/sshd-session -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/libexec/ssh/sshd-session -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/libexec/openssh/sshd-session -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/bin/login -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/bin/su -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/sbin/agetty -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/lib/systemd/systemd-logind -F auid=unset -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/lib/systemd/systemd-update-utmp -F auid=unset -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/bin/systemd-tmpfiles -F auid=unset -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/sbin/logrotate -F auid=unset -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/bin/wtmpdb -F auid=unset -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/libexec/wtmpdbd -F auid=unset -k login_ignore
+-a never,exit -F path=/var/log/lastlog -F perm=wa -F exe=/usr/sbin/logrotate -F auid=0 -k login_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/sbin/sshd -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/lib/openssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/lib/ssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/libexec/ssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/libexec/openssh/sshd-session -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/bin/login -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/bin/su -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/sbin/agetty -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/lib/systemd/systemd-logind -F auid=unset -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/lib/systemd/systemd-update-utmp -F auid=unset -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/bin/systemd-tmpfiles -F auid=unset -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/sbin/logrotate -F auid=unset -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/bin/wtmpdb -F auid=unset -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/libexec/wtmpdbd -F auid=unset -k session_ignore
+-a never,exit -F path=/var/lib/wtmpdb/wtmp.db -F perm=wa -F exe=/usr/sbin/logrotate -F auid=0 -k session_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/sbin/sshd -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/lib/openssh/sshd-session -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/lib/ssh/sshd-session -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/libexec/ssh/sshd-session -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/libexec/openssh/sshd-session -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/bin/login -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/bin/su -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/sbin/agetty -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/lib/systemd/systemd-logind -F auid=unset -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/lib/systemd/systemd-update-utmp -F auid=unset -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/bin/systemd-tmpfiles -F auid=unset -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/sbin/logrotate -F auid=unset -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/bin/wtmpdb -F auid=unset -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/libexec/wtmpdbd -F auid=unset -k login_ignore
+-a never,exit -F path=/var/lib/lastlog/lastlog2.db -F perm=wa -F exe=/usr/sbin/logrotate -F auid=0 -k login_ignore
+-w /var/log/wtmp -p wa -k session
+-w /var/log/btmp -p wa -k session
+-w /var/log/lastlog -p wa -k login
+-w /var/lib/wtmpdb/wtmp.db -p wa -k session
+-w /var/lib/lastlog/lastlog2.db -p wa -k login
 
 ## --- Scheduled tasks, init and systemd persistence --------------------------
 -a always,exit -F arch=b64 -F path=/etc/cron.d -F perm=wa -k cron
@@ -372,7 +509,7 @@
 -a always,exit -F arch=b64 -F perm=wa -F dir=/run/systemd/system -k systemd
 ## Units that start with no login (npm worms, 2026). For people it is a rule on each
 ## folder as it exists now, as a dir= rule for each home would cost every syscall.
--a always,exit -F arch=b64 -F perm=wa -F dir=/var/lib/systemd/linger -k systemd
+-a always,exit -F arch=b64 -F path=/var/lib/systemd/linger -F perm=wa -k systemd
 -a always,exit -F arch=b64 -F perm=wa -F dir=/root/.config/systemd -k systemd
 ## Kernel, initramfs and bootloader. Only package updates write here.
 -a always,exit -F arch=b64 -F perm=wa -F dir=/boot -k boot
@@ -446,6 +583,19 @@
 -w /usr/bin/ldapsearch -p x -k ldap
 -w /usr/bin/dbus-send -p x -k CVE_2021_3560
 -w /usr/bin/gdbus -p x -k CVE_2021_3560
+## Root's own keys. Writes go above the reads, as with shadow.
+-a always,exit -F arch=b64 -F path=/root/.ssh -F perm=wa -k root_ssh
+-w /root/.ssh/authorized_keys -p wa -k root_ssh
+-w /root/.ssh/authorized_keys2 -p wa -k root_ssh
+-w /root/.ssh/config -p wa -k root_ssh
+-w /root/.ssh/environment -p wa -k root_ssh
+-w /root/.ssh/known_hosts -p wa -k root_ssh
+-w /root/.ssh/rc -p wa -k root_ssh
+-w /root/.ssh/id_rsa -p wa -k root_ssh
+-w /root/.ssh/id_ecdsa -p wa -k root_ssh
+-w /root/.ssh/id_ecdsa_sk -p wa -k root_ssh
+-w /root/.ssh/id_ed25519 -p wa -k root_ssh
+-w /root/.ssh/id_ed25519_sk -p wa -k root_ssh
 ## A person's cloud, cluster and registry logins being read (Shai-Hulud, 2025 and
 ## 2026). The file being there is normal, and so are most of these reads. A build
 ## runner is a service, so its jobs have no login id.
@@ -469,7 +619,6 @@
 -w /root/.bashrc       -p wa -k rootbash
 -w /etc/ssh/sshd_config   -p wa -k sshd
 -a always,exit -F arch=b64 -F perm=wa -F dir=/etc/ssh/sshd_config.d -k sshd
--a always,exit -F arch=b64 -F perm=wa -F dir=/root/.ssh -k root_ssh
 ## The programs behind every login (Velvet Ant, 2026).
 -w /usr/sbin/sshd -p wa -k ssh_binary
 -w /usr/bin/ssh -p wa -k ssh_binary
@@ -691,6 +840,64 @@
 -w /usr/bin/npm  -p x -k pkg
 -w /usr/bin/gem  -p x -k pkg
 
+
+## --- Programs and libraries changed by hand --------------------------------
+## Made, written over, renamed or deleted, by anything but the package manager. A full
+## upgrade of Ubuntu 24.04 logged 32, from dpkg as it replaced itself. dnf 4 is a Python
+## script, and a rule without it would miss every other one, so its upgrades log. touch
+## opens a file to change its date, so that logs too. A program that sets the date alone
+## logs as time, for people at high.
+-a never,exit -F dir=/usr/bin -F perm=wa -F exe=/usr/bin/dpkg -k package_ignore
+-a never,exit -F dir=/usr/bin -F perm=wa -F exe=/usr/bin/dnf5 -k package_ignore
+-a never,exit -F dir=/usr/bin -F perm=wa -F exe=/usr/bin/tdnf -k package_ignore
+-a never,exit -F dir=/usr/bin -F perm=wa -F exe=/usr/bin/rpm -k package_ignore
+-a always,exit -F arch=b64 -F dir=/usr/bin -F perm=wa -F success=1 -k program_change
+-a never,exit -F dir=/usr/sbin -F perm=wa -F exe=/usr/bin/dpkg -k package_ignore
+-a never,exit -F dir=/usr/sbin -F perm=wa -F exe=/usr/bin/dnf5 -k package_ignore
+-a never,exit -F dir=/usr/sbin -F perm=wa -F exe=/usr/bin/tdnf -k package_ignore
+-a never,exit -F dir=/usr/sbin -F perm=wa -F exe=/usr/bin/rpm -k package_ignore
+-a always,exit -F arch=b64 -F dir=/usr/sbin -F perm=wa -F success=1 -k program_change
+-a never,exit -F dir=/usr/local/bin -F perm=wa -F exe=/usr/bin/dpkg -k package_ignore
+-a never,exit -F dir=/usr/local/bin -F perm=wa -F exe=/usr/bin/dnf5 -k package_ignore
+-a never,exit -F dir=/usr/local/bin -F perm=wa -F exe=/usr/bin/tdnf -k package_ignore
+-a never,exit -F dir=/usr/local/bin -F perm=wa -F exe=/usr/bin/rpm -k package_ignore
+-a always,exit -F arch=b64 -F dir=/usr/local/bin -F perm=wa -F success=1 -k program_change
+## Of a library, or a program in /usr/local/sbin, one written over in place doesn't log.
+-a never,exit -F path=/usr/local/sbin -F perm=wa -F exe=/usr/bin/dpkg -k package_ignore
+-a never,exit -F path=/usr/local/sbin -F perm=wa -F exe=/usr/bin/dnf5 -k package_ignore
+-a never,exit -F path=/usr/local/sbin -F perm=wa -F exe=/usr/bin/tdnf -k package_ignore
+-a never,exit -F path=/usr/local/sbin -F perm=wa -F exe=/usr/bin/rpm -k package_ignore
+-a always,exit -F arch=b64 -F path=/usr/local/sbin -F perm=wa -F success=1 -k program_change
+-a never,exit -F path=/usr/lib -F perm=wa -F exe=/usr/bin/dpkg -k package_ignore
+-a never,exit -F path=/usr/lib -F perm=wa -F exe=/usr/bin/dnf5 -k package_ignore
+-a never,exit -F path=/usr/lib -F perm=wa -F exe=/usr/bin/tdnf -k package_ignore
+-a never,exit -F path=/usr/lib -F perm=wa -F exe=/usr/bin/rpm -k package_ignore
+-a always,exit -F arch=b64 -F path=/usr/lib -F perm=wa -F success=1 -k program_change
+-a never,exit -F path=/usr/lib64 -F perm=wa -F exe=/usr/bin/dpkg -k package_ignore
+-a never,exit -F path=/usr/lib64 -F perm=wa -F exe=/usr/bin/dnf5 -k package_ignore
+-a never,exit -F path=/usr/lib64 -F perm=wa -F exe=/usr/bin/tdnf -k package_ignore
+-a never,exit -F path=/usr/lib64 -F perm=wa -F exe=/usr/bin/rpm -k package_ignore
+-a always,exit -F arch=b64 -F path=/usr/lib64 -F perm=wa -F success=1 -k program_change
+-a never,exit -F path=/usr/lib/x86_64-linux-gnu -F perm=wa -F exe=/usr/bin/dpkg -k package_ignore
+-a never,exit -F path=/usr/lib/x86_64-linux-gnu -F perm=wa -F exe=/usr/bin/dnf5 -k package_ignore
+-a never,exit -F path=/usr/lib/x86_64-linux-gnu -F perm=wa -F exe=/usr/bin/tdnf -k package_ignore
+-a never,exit -F path=/usr/lib/x86_64-linux-gnu -F perm=wa -F exe=/usr/bin/rpm -k package_ignore
+-a always,exit -F arch=b64 -F path=/usr/lib/x86_64-linux-gnu -F perm=wa -F success=1 -k program_change
+-a never,exit -F path=/usr/lib/aarch64-linux-gnu -F perm=wa -F exe=/usr/bin/dpkg -k package_ignore
+-a never,exit -F path=/usr/lib/aarch64-linux-gnu -F perm=wa -F exe=/usr/bin/dnf5 -k package_ignore
+-a never,exit -F path=/usr/lib/aarch64-linux-gnu -F perm=wa -F exe=/usr/bin/tdnf -k package_ignore
+-a never,exit -F path=/usr/lib/aarch64-linux-gnu -F perm=wa -F exe=/usr/bin/rpm -k package_ignore
+-a always,exit -F arch=b64 -F path=/usr/lib/aarch64-linux-gnu -F perm=wa -F success=1 -k program_change
+-a never,exit -F path=/usr/local/lib -F perm=wa -F exe=/usr/bin/dpkg -k package_ignore
+-a never,exit -F path=/usr/local/lib -F perm=wa -F exe=/usr/bin/dnf5 -k package_ignore
+-a never,exit -F path=/usr/local/lib -F perm=wa -F exe=/usr/bin/tdnf -k package_ignore
+-a never,exit -F path=/usr/local/lib -F perm=wa -F exe=/usr/bin/rpm -k package_ignore
+-a always,exit -F arch=b64 -F path=/usr/local/lib -F perm=wa -F success=1 -k program_change
+-a never,exit -F path=/usr/local/lib64 -F perm=wa -F exe=/usr/bin/dpkg -k package_ignore
+-a never,exit -F path=/usr/local/lib64 -F perm=wa -F exe=/usr/bin/dnf5 -k package_ignore
+-a never,exit -F path=/usr/local/lib64 -F perm=wa -F exe=/usr/bin/tdnf -k package_ignore
+-a never,exit -F path=/usr/local/lib64 -F perm=wa -F exe=/usr/bin/rpm -k package_ignore
+-a always,exit -F arch=b64 -F path=/usr/local/lib64 -F perm=wa -F success=1 -k program_change
 
 ## --- Wide rules -------------------------------------------------------------
 ## LAST, because the first match gives the key: every narrower rule above keeps its.

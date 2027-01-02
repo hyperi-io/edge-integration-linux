@@ -22,6 +22,7 @@ FIELDS = {"overlays", "quiet_if"} | (READ - {"readers", "starts_programs_if"})
 # What the list says about its own research.
 UNREAD = {"catalogue", "checked", "not_in_a_package", "runs_in", "sigma"}
 HEAD = """---
+# yamllint disable rule:line-length
 # Written by scripts/render_services.py from shared/rules/profiles, with that list's
 # names. scripts/profile-exceptions.yml has what this role changes.
 """

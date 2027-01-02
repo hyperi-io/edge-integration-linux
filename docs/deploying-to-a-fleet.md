@@ -14,7 +14,7 @@ On a big fleet one bad host can stop every run at the same batch. `-e hyperi_max
 
 ## Canary hosts
 
-Put one host of each distro and version you run in a `canary` group, and run that first with `-e 'hyperi_hosts=linux:&canary'`. The tasks differ by distro family and audit version, so Debian 13 working says little about RHEL 9.
+Put one host of each distro and version you run in a `canary` group, and run that first with `-e 'hyperi_hosts=linux:&canary'`. The tasks differ by distro family and audit version, so Debian 13 working says little about RHEL 9. Don't use `--limit` in its place: it leaves out the check that the pattern has a host, so a misspelt one ends well and deploys to nobody.
 
 ## Upgrades
 

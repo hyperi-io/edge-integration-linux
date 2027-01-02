@@ -3,8 +3,13 @@
   ansible.builtin.set_fact:
     hyperi_linux_failure: "{{ hyperi_linux_what_failed }}"
 
+- name: Look for the copy of the config that worked
+  ansible.builtin.stat:
+    path: "{{ hyperi_linux_kept }}"
+  register: hyperi_linux_kept_here
+
 - name: Put the config that worked back
-  when: hyperi_linux_worked.stat.exists
+  when: hyperi_linux_worked.stdout == 'yes' and hyperi_linux_kept_here.stat.exists
   vars:
     # A file this run added has no copy to go back to.
     hyperi_linux_put_one: |
@@ -65,11 +70,12 @@
   ansible.builtin.file:
     path: "{{ hyperi_linux_stamp }}"
     state: absent
-  when: not hyperi_linux_worked.stat.exists
+  when: hyperi_linux_worked.stdout != 'yes' or not hyperi_linux_kept_here.stat.exists
 
 - name: The deploy failed
   ansible.builtin.fail:
     msg: >-
       {{ hyperi_linux_failure }} --
-      {{ 'The config that worked before is back.' if hyperi_linux_worked.stat.exists
-         else 'This host had no config that worked, so the new one stays.' }}
+      {{ 'This host had no config that worked, so the new one stays.' if hyperi_linux_worked.stdout != 'yes'
+         else 'The config that worked before is back.' if hyperi_linux_kept_here.stat.exists
+         else 'The copy of the config that worked has gone from ' ~ hyperi_linux_kept ~ ', so the new one stays.' }}

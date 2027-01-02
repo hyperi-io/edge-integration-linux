@@ -102,21 +102,13 @@
   ansible.builtin.stat:
     path: "{{ item.program }}"
   register: hyperi_linux_runtimes
-  # Docker's socket is straight in /run, so it needs no folder. The rest have the mode
-  # the runtime gives its folder.
-  loop:
-    - {program: /usr/bin/dockerd}
-    - {program: /usr/bin/containerd, folder: containerd 0711}
-    - {program: /usr/bin/crio, folder: crio 0755}
-    - {program: /usr/bin/podman, folder: podman 0700}
-    - {program: /usr/local/bin/k3s, folder: k3s/containerd 0711}
-    - {program: /usr/local/bin/rke2, folder: k3s/containerd 0711}
-    - {program: /usr/bin/rke2, folder: k3s/containerd 0711}
+  loop: "{{ hyperi_linux_runtime_programs }}"
   loop_control:
     label: "{{ item.program }}"
 
 - name: Record the container runtimes' folders
   ansible.builtin.set_fact:
+    hyperi_linux_runs_containers: "{{ hyperi_linux_runtimes.results | selectattr('stat.exists') | length > 0 }}"
     hyperi_linux_runtime_folders: >-
       {{ hyperi_linux_runtimes.results | selectattr('stat.exists') | selectattr('item.folder', 'defined')
          | map(attribute='item.folder') | unique | list }}
@@ -174,9 +166,11 @@
 - name: Record what this host's audit and security module take
   ansible.builtin.set_fact:
     hyperi_linux_saddr_fam: "{{ hyperi_linux_auditd_version is version('3.0', '>=') }}"
+    # Ubuntu's 6.8 kernel takes a rule on an AppArmor label and never matches it.
     hyperi_linux_lsm: >-
       {{ 'selinux' if hyperi_linux_selinux_enabled | bool
          else 'apparmor' if (ansible_facts['apparmor'] | default({})).status | default('') == 'enabled'
+                            and ansible_facts['kernel'] is not match('6[.]8[.]')
          else '' }}
 
 - name: Read the directories and syscall tables the ruleset depends on
@@ -204,12 +198,14 @@
       commands by container label.
   when:
     - not hyperi_containers | bool
-    - hyperi_linux_runtimes.results | selectattr('stat.exists') | length > 0
+    - hyperi_linux_runs_containers | bool
+    - hyperi_linux_lsm | length > 0
 
 - name: Say when the host has no container labels to log by
   ansible.builtin.debug:
     msg: >-
-      hyperi_containers needs AppArmor or SELinux, and this host has neither on.
+      hyperi_containers needs AppArmor or SELinux, and this host has neither on
+      or has Ubuntu's 6.8 kernel, whose audit rules match no AppArmor label.
       No command is logged by its container label.
   when: hyperi_containers | bool and not hyperi_linux_lsm
 

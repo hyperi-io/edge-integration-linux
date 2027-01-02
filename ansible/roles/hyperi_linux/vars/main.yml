@@ -86,8 +86,24 @@ hyperi_linux_home_dirs: >-
       + (hyperi_linux_developer_autorun_files + hyperi_linux_developer_extension_files) | map('dirname') | list)
      | reject('equalto', '') | unique | list }}
 
+# The container runtimes a host can have, and the folder of each one's socket in /run with
+# the mode the runtime gives it. Docker's socket is straight in /run.
+hyperi_linux_runtime_programs:
+  - {program: /usr/bin/dockerd}
+  - {program: /usr/sbin/dockerd}
+  - {program: /snap/bin/docker}
+  - {program: /usr/bin/containerd, folder: containerd 0711}
+  - {program: /usr/sbin/containerd, folder: containerd 0711}
+  - {program: /usr/bin/crio, folder: crio 0755}
+  - {program: /usr/bin/podman, folder: podman 0700}
+  - {program: /usr/local/bin/k3s, folder: k3s/containerd 0711}
+  - {program: /usr/local/bin/rke2, folder: k3s/containerd 0711}
+  - {program: /usr/bin/rke2, folder: k3s/containerd 0711}
+  - {program: /snap/bin/microk8s}
+
 # Every directory hyperi-audit.rules.j2 watches. The role checks which exist
-# here: those get a syscall-scoped rule, the rest a path watch.
+# here: those get a syscall-scoped rule. Of the rest some get a path watch and the program,
+# library and newer sign-in folders none.
 hyperi_linux_watch_dirs:
   - /var/log/audit
   - /etc/audit
@@ -111,6 +127,22 @@ hyperi_linux_watch_dirs:
   - /etc/update-motd.d
   - /etc/udev/rules.d
   - /etc/xdg/autostart
+  - /usr/bin
+  - /usr/sbin
+  - /bin
+  - /sbin
+  - /lib
+  - /lib64
+  - /usr/local/bin
+  - /usr/local/sbin
+  - /usr/lib
+  - /usr/lib64
+  - /usr/lib/x86_64-linux-gnu
+  - /usr/lib/aarch64-linux-gnu
+  - /usr/local/lib
+  - /usr/local/lib64
+  - /var/lib/wtmpdb
+  - /var/lib/lastlog
   - /etc/sudoers.d
   - /etc/pam.d
   - /etc/security/limits.d
@@ -205,8 +237,9 @@ hyperi_linux_selinux_enabled: "{{ ((ansible_facts['selinux'] | default({})).stat
 hyperi_linux_state_folder: /var/lib/hyperi_audit
 hyperi_linux_stamp: "{{ hyperi_linux_state_folder }}/applied.json"
 
-# The last config that worked, there only while a deploy is unfinished. The stamp and the
-# note of what auditd.conf got go with it, as each describes that config.
+# The last config that worked, there only while a deploy is unfinished and empty where
+# no config has worked yet. The stamp and the note of what auditd.conf got go with it, as
+# each describes that config.
 hyperi_linux_kept: "{{ hyperi_linux_state_folder }}/last"
 hyperi_linux_kept_files:
   - /etc/rsyslog.d/99-hyperi-rsyslog.conf

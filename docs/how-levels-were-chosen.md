@@ -56,6 +56,7 @@ These made most of the events and showed the least for them. Each was narrowed o
 | `socket` | One for each IP socket, with no address in it | Gone. The connection rules have the address |
 | `32bit-abi` | Every file a 32-bit program opens | Program starts, connections, the dangerous calls and any write to `/etc` |
 
+- Calico's `calico-node` runs `iptables` in its own container, and that logs as `raw_socket`. A rule that leaves a program out goes by its file, and the container's copy is another file than the host's. One that goes by label would leave out other containers too.
 - One person unpacking 2,000 files at the old `medium` filled the backlog, and the kernel dropped other events behind them.
 - `medium` still logs a connection bash makes by itself. bash rarely does, and a common reverse shell does nothing else.
 
@@ -72,7 +73,7 @@ Some things a rule can't see:
 
 - What was written to a file. `high` logs that a file was deleted, or its permissions or date changed, and not what is in it.
 - A shell's built-in commands, and what a script does inside one program.
-- File and network calls made inside an `io_uring` ring. The ring being made is logged.
+- File and network calls made inside an `io_uring` ring, which no rule on a system call sees. The ring being made is logged.
 - User namespaces made with `clone3`, as a rule can't read its flags.
 - Anything after a kernel rootkit loads. The load is the event to catch.
 - SQL, mail and share activity. That's in the service's own log.

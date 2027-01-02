@@ -144,18 +144,31 @@ def _receiver_base() -> str:
     raise RuntimeError("test/receiver/Dockerfile has no ARG BASE= default")
 
 
+def run_and_pull(cmd: list[str], timeout: int = 900) -> None:
+    """Run what pulls an image, and try twice more where the registry answers a 5xx."""
+    for wait in (20, 60, 0):
+        try:
+            run(cmd, timeout=timeout)
+            return
+        except RuntimeError as e:
+            failed = re.search(r"unexpected status from .*: 5\d\d ", str(e))
+            if not wait or not failed:
+                raise
+        time.sleep(wait)
+
+
+def _build(*args: str) -> None:
+    run_and_pull(["docker", "build", *args])
+
+
 def build_receiver() -> None:
     """Build the receiver image, through the mirror when one is set."""
     base_args = ["--build-arg", f"BASE={hub_image(_receiver_base())}"]
-    run(
-        [
-            "docker",
-            "build",
-            "-t",
-            RECEIVER_IMAGE,
-            *(base_args if DOCKERHUB_MIRROR else []),
-            str(HERE / "receiver"),
-        ]
+    _build(
+        "-t",
+        RECEIVER_IMAGE,
+        *(base_args if DOCKERHUB_MIRROR else []),
+        str(HERE / "receiver"),
     )
 
 
@@ -166,18 +179,14 @@ def bake(distro: Mapping) -> None:
         df_name = "Dockerfile.el-yum"
     else:
         df_name = f"Dockerfile.{distro['family']}"
-    run(
-        [
-            "docker",
-            "build",
-            "-t",
-            harness_image(distro),
-            "--build-arg",
-            f"BASE={hub_image(distro['base'])}",
-            "-f",
-            str(HERE / "images" / df_name),
-            str(HERE / "images"),
-        ]
+    _build(
+        "-t",
+        harness_image(distro),
+        "--build-arg",
+        f"BASE={hub_image(distro['base'])}",
+        "-f",
+        str(HERE / "images" / df_name),
+        str(HERE / "images"),
     )
 
 
@@ -211,7 +220,8 @@ def start_uut(distro: Mapping) -> str:
 
 
 def ansible_env(*, legacy: bool = False) -> dict[str, str]:
-    env = dict(os.environ)
+    # A developer's own Ansible settings change what the tests read.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ANSIBLE_")}
     env["ANSIBLE_CONFIG"] = str(HERE / "ansible.cfg")
     collections = HERE / "collections"
     if legacy:

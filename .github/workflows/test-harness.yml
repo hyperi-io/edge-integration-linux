@@ -48,11 +48,13 @@ jobs:
         run: uv run shared/scripts/shared_files.py check shared/pin.json
       - name: Settings have the names and defaults all four projects share
         run: uv run shared/scripts/settings.py --check settings-own.json
+      - name: The triggers have the form all four projects share
+        run: uv run shared/scripts/triggers.py test/triggers.json
       # The weekly job runs it on main alone.
       - name: The script that writes rules/ again changes nothing
         run: scripts/regenerate-shared.sh && git diff --exit-code
       - name: shellcheck
-        run: test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh ansible/roles/hyperi_linux/files/*.sh
+        run: test/.venv/bin/shellcheck build-tarball.sh scripts/*.sh test/run.sh test/lab/*.sh test/triggers/*.sh ansible/roles/hyperi_linux/files/*.sh
       - name: hadolint
         run: test/.venv/bin/hadolint test/images/Dockerfile.* test/receiver/Dockerfile test/lab/Dockerfile*
       - name: The release's files build, and the collection installs

@@ -231,6 +231,30 @@ def test_a_value_that_is_wrong_once_the_facts_are_in_stops_the_role(
     assert f"{name} must be one of: {good}" in " ".join(output.split()), output
 
 
+@pytest.mark.parametrize("legacy", [False, True], ids=["newest", "oldest"])
+@pytest.mark.parametrize(
+    ("holds", "says"),
+    [
+        ("- ansible.builtin.fail:\n  vars:\n    key: !vault |\n      00\n", None),
+        ("- ansible.builtin.debug:\n    msg: [!unsafe '{{ x }}']\n", None),
+        ("- hosts: [x\n", "hyperi_linux_arrival_check"),
+        ("hosts: x\n", "must hold a list of tasks"),
+        ("- hosts: all\n  tasks: []\n", "must hold a list of tasks"),
+        ("- echo ok\n", "must hold a list of tasks"),
+    ],
+    ids=["good", "good-in-a-list", "broken", "no-list", "a-play", "no-tasks"],
+)
+def test_an_arrival_check_is_read_first(
+    holds: str, says: str | None, legacy: bool, tmp_path: Path
+) -> None:
+    tasks = tmp_path / "arrival.yml"
+    tasks.write_text(holds, encoding="utf-8")
+    host = {"hyperi_linux_arrival_check": str(tasks)}
+    code, output = _run({"host": host}, tmp_path / "run", legacy=legacy)
+    assert (code == 0) == (says is None), output
+    assert (says or "JOINED") in " ".join(output.split()), output
+
+
 def test_a_removal_checks_its_own_switches(tmp_path: Path) -> None:
     host = {"hyperi_linux_state": "absent", "hyperi_linux_purge": "y"}
     code, output = _run({"host": host}, tmp_path / "run", legacy=False)

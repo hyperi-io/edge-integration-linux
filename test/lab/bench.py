@@ -78,8 +78,11 @@ FLOOD_VARIANTS: dict[str, list[str]] = {
 
 
 def lsm(distro: str) -> str:
-    """Return the security module a distro's image runs."""
-    return "selinux" if distro.startswith("rocky") else "apparmor"
+    """Return the security module whose labels the role names on a distro's image."""
+    if distro.startswith("rocky"):
+        return "selinux"
+    # Its kernel is 6.8, which matches no AppArmor label.
+    return "" if distro == "ubuntu-24.04" else "apparmor"
 
 
 DOCKER = ["docker", *(["--context", lab.CONTEXT] if lab.CONTEXT else [])]
@@ -268,7 +271,10 @@ class Bench:
         known = ruleset.variables()["hyperi_linux_services"]
         home = ruleset.homes("/home/lab")
         folders = home["hyperi_linux_present_dirs"]
-        paths = json.dumps([*ruleset.filters.service_paths(known), *folders])
+        runtimes = ruleset.variables()["hyperi_linux_runtime_programs"]
+        runtimes = [x["program"] for x in runtimes]
+        named = [*ruleset.filters.service_paths(known), *folders, *runtimes]
+        paths = json.dumps(named)
         find = f"sudo python3 -c {shlex.quote(FIND)}"
         accounts = {
             line.split(":")[0]: line.split(":")[1:]
@@ -281,6 +287,7 @@ class Bench:
             return home | {
                 "hyperi_linux_services_here": services,
                 "hyperi_linux_present_dirs": [x for x in folders if x in present],
+                "hyperi_linux_runs_containers": any(x in present for x in runtimes),
             }
 
         return fit
@@ -308,7 +315,9 @@ class Bench:
         for name, profiles in RULESETS.items():
             if name in names:
                 host = fit(profiles)
-                draft = ruleset.render(profiles, **options, extra=host)
+                # A draft names every program a rule could leave out, as the role does.
+                every = host | {"hyperi_linux_absent": []}
+                draft = ruleset.render(profiles, **options, extra=every)
                 facts = host | self.resolve(draft)
                 texts[name] = ruleset.render(profiles, **options, extra=facts)
                 full = ruleset.render(profiles, lsm=lsm(self.distro))

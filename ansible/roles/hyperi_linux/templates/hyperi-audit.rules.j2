@@ -146,6 +146,7 @@
 {% endfor %}
 {% endmacro %}
 {% set present = hyperi_linux_present_dirs | default([]) %}
+{% set absent = hyperi_linux_absent | default([]) %}
 {# A dir= rule where the directory exists, else a path watch for its creation. An optional (component) directory gets nothing when absent. Every path must be in vars/main.yml. #}
 {% macro wdir(path, perm, key, optional=false) -%}
 {% if path not in hyperi_linux_watch_dirs %}{{ hyperi_linux_watch_dirs_is_missing_this_path[path] }}{% endif -%}
@@ -160,6 +161,15 @@
 {% if path not in hyperi_linux_watch_dirs %}{{ hyperi_linux_watch_dirs_is_missing_this_path[path] }}{% endif -%}
 {% if path in hyperi_linux_present_dirs | default([]) or path.count('/') == 2 -%}
 -a always,exit -F arch=b64 -F path={{ path }} -F perm=wa -k {{ key }}
+{%- endif %}
+{%- endmacro %}
+{# A folder with none below it, where the files that matter are named or empty. #}
+{% macro flat(path, key) -%}
+{% if path not in hyperi_linux_watch_dirs %}{{ hyperi_linux_watch_dirs_is_missing_this_path[path] }}{% endif -%}
+{% if path in present -%}
+-a always,exit -F arch=b64 -F path={{ path }} -F perm=wa -k {{ key }}
+{%- else -%}
+-w {{ path }}/ -p wa -k {{ key }}
 {%- endif %}
 {%- endmacro %}
 {# A connect to an IPv4 (2) or IPv6 (10) address. saddr_fam needs audit 3. Before it only the address's usual length tells: 16 or 28 bytes. #}
@@ -267,10 +277,8 @@
 ## As early as possible, but BELOW the execution rules. One msgtype per line,
 ## and no key on the exclude list: auditctl rejects the line.
 ## A mute (never) is left out when an overlay on this host wants the event.
-{% if lvl == 1 and not want and not services %}
-## Saves disk at low. An overlay or a service keeps the folder each command ran in.
--a always,exclude -F msgtype=CWD
-{% endif %}
+## CWD stays at every level. low left it out at first, to save disk, and a file name
+## with no folder in front then led nowhere.
 -a always,exclude -F msgtype=EOE
 -a always,exclude -F msgtype=CRYPTO_KEY_USER
 ## AVC denials stay logged (they flag exploit attempts). For a noisy SELinux host:
@@ -342,7 +350,7 @@
 ## Reading another process, by people. strace does it thousands of times a second,
 ## and running strace is logged.
 -a always,exit -F arch=b64 -S process_vm_readv -F auid!=unset -F exe!=/usr/bin/strace -k process_vm_read
-## RingReaper does its file and network calls inside a ring, where no rule sees them.
+## RingReaper does its file and network calls inside a ring, where no system call rule sees them.
 -a always,exit -F arch=b64 -S io_uring_setup -k io_uring
 ## Kernel TLS set on a socket, the start of Dirty Wrap (CVE-2026-145930). The nginx
 ## service uses it, and a person can run nginx with a module of their own.
@@ -355,8 +363,7 @@
 ## --- Namespaces and containers ----------------------------------------------
 ## A user namespace (CLONE_NEWUSER), the first step of many kernel attacks. clone3
 ## has its flags in memory, where a rule can't read them.
--a always,exit -F arch=b64 -S unshare -F a0&0x10000000 -k namespace
--a always,exit -F arch=b64 -S clone -F a0&0x10000000 -k namespace
+-a always,exit -F arch=b64 -S unshare -S clone -F a0&0x10000000 -k namespace
 ## A disk device (0x6000) by anyone, before runc is skipped: in a container it is the
 ## host's disk. A container start makes nine ordinary character devices.
 -a always,exit -F arch=b64 -S mknodat -F a2&=0x6000 -k specialfiles
@@ -380,6 +387,29 @@
 {% endif %}
 {% if lsm in ['selinux', 'both'] %}
 -a always,exit -F arch=b64 -S mount -S umount2 -S fsopen -S fsconfig -S fsmount -S move_mount -S open_tree -S fspick -S mount_setattr -S setns -S unshare -S pivot_root -S mknod -S mknodat -F subj_type=container_t -k container_escape
+## A privileged container.
+-a always,exit -F arch=b64 -S mount -S umount2 -S fsopen -S fsconfig -S fsmount -S move_mount -S open_tree -S fspick -S mount_setattr -S setns -S unshare -S pivot_root -S mknod -S mknodat -F subj_type=spc_t -k container_escape
+{% endif %}
+{% if lsm != 'selinux' and hyperi_linux_runs_containers | default(true) %}
+## The same by no label, for a privileged container, which has the host's own, and for
+## Ubuntu's 6.8 kernel, where a rule on an AppArmor label loads and matches nothing. So
+## only what runc and crun never do as they start a container or run a probe in one: a
+## mount by busybox (0x8000), one with plain flags (theirs have one of 0x47003),
+## move_mount, and a mount namespace by itself (0x20000). dockerd with overlay2 makes 3
+## plain mounts a start, and podman 1 or 2.
+{# From systemd 255 on systemd-executor sets a service up, and systemd before it. #}
+{% set starter = '/usr/lib/systemd/systemd-executor' %}
+{% set starters = (['/usr/lib/systemd/systemd'] if starter in absent or not absent else []) + [starter] %}
+{% if 'compliance' in want and starters | length == 1 %}
+-a never,exit -F arch=b64 -S mount -S move_mount -F auid=unset -F exe=/usr/lib/systemd/systemd -k runtime_ignore
+{% endif %}
+{% for exe in starters + ['/usr/bin/mount', '/usr/sbin/mount.nfs', '/usr/sbin/mount.cifs', '/usr/bin/dockerd', '/usr/sbin/dockerd', '/usr/bin/containerd', '/usr/sbin/containerd', '/usr/bin/containerd-shim-runc-v2', '/usr/bin/podman', '/usr/bin/crio', '/usr/lib/snapd/snap-confine'] %}
+-a never,exit -F arch=b64 -S mount -S move_mount -S unshare -F auid=unset -F exe={{ exe }} -k runtime_ignore
+{% endfor %}
+-a always,exit -F arch=b64 -S mount -F a3&0x8000 -F auid=unset -k container_escape
+-a never,exit -F arch=b64 -S mount -F a3&0x47003 -F auid=unset -k runtime_ignore
+-a always,exit -F arch=b64 -S mount -S move_mount -F auid=unset -k container_escape
+-a always,exit -F arch=b64 -S unshare -F a0=0x20000 -F auid=unset -k container_escape
 {% endif %}
 {% if lvl >= 2 %}
 -a always,exit -F arch=b64 -S setns -S pivot_root -F auid!=unset -k namespace
@@ -413,9 +443,39 @@
 ## By people, as time daemons make the call every few seconds. The C library's
 ## adjtimex calls clock_adjtime, so a rule on adjtimex alone never matched.
 -a always,exit -F arch=b64 -S clock_adjtime -S adjtimex -F auid!=unset -k clock
-{% if lvl >= 3 %}
-## Timestomping from a session. Daemons (auid unset) touch files constantly.
--a always,exit -F arch=b64 -S utimes -S utimensat -F auid!=unset -k time
+
+## --- Sign-in records -------------------------------------------------------
+## Who signed in and who failed to. The programs that keep these files are dropped
+## first, so the watches catch anything else writing or emptying them. Those a person
+## could empty one with are dropped as a service alone, and logrotate from root's cron
+## as well, where EL 8 and older run it. So logrotate run by hand in a login as root
+## isn't logged. Above the systemd section, as RHEL 9's kernel looks a rule's exe= up
+## again inside the call that makes or removes the file, which then counts as touching
+## that program's folder.
+{% set records = [('/var/log/wtmp', 'session'), ('/var/log/btmp', 'session'), ('/var/log/lastlog', 'login')]
+   + ([('/var/lib/wtmpdb/wtmp.db', 'session')] if '/var/lib/wtmpdb' in present else [])
+   + ([('/var/lib/lastlog/lastlog2.db', 'login')] if '/var/lib/lastlog' in present else []) %}
+{% if 'compliance' not in want %}
+{% for file, key in records %}
+{% for exe in ['/usr/sbin/sshd'] + sshd_sessions + ['/usr/bin/login', '/usr/bin/su', '/usr/sbin/agetty'] %}
+-a never,exit -F path={{ file }} -F perm=wa -F exe={{ exe }} -k {{ key }}_ignore
+{% endfor %}
+{% for exe in ['/usr/lib/systemd/systemd-logind', '/usr/lib/systemd/systemd-update-utmp', '/usr/bin/systemd-tmpfiles', '/usr/sbin/logrotate', '/usr/bin/wtmpdb', '/usr/libexec/wtmpdbd'] %}
+-a never,exit -F path={{ file }} -F perm=wa -F exe={{ exe }} -F auid=unset -k {{ key }}_ignore
+{% endfor %}
+-a never,exit -F path={{ file }} -F perm=wa -F exe=/usr/sbin/logrotate -F auid=0 -k {{ key }}_ignore
+{% endfor %}
+{% endif %}
+{% for file, key in records %}
+-w {{ file }} -p wa -k {{ key }}
+{% endfor %}
+{% if lvl >= 3 or 'compliance' in want %}
+{% if 'compliance' not in want %}
+-a never,exit -F path=/var/run/utmp -F perm=wa -F exe=/usr/lib/systemd/systemd-logind -F auid=unset -k session_ignore
+{% endif %}
+-w /var/run/utmp -p wa -k session
+-w /var/log/faillog -p wa -k login
+-w /var/log/tallylog -p wa -k login
 {% endif %}
 
 ## --- Scheduled tasks, init and systemd persistence --------------------------
@@ -453,7 +513,7 @@
 {% endif %}
 ## Units that start with no login (npm worms, 2026). For people it is a rule on each
 ## folder as it exists now, as a dir= rule for each home would cost every syscall.
-{{ wdir('/var/lib/systemd/linger', 'wa', 'systemd') }}
+{{ flat('/var/lib/systemd/linger', 'systemd') }}
 {{ wdir('/root/.config/systemd', 'wa', 'systemd') }}
 {% set units = ['.config', '.config/systemd/user', '.config/systemd/user/default.target.wants'] %}
 {{ in_homes(units, '-a always,exit -F arch=b64 -F path=FILE -F perm=wa -k systemd', people) -}}
@@ -535,14 +595,21 @@
 -w /usr/bin/dbus-send -p x -k CVE_2021_3560
 -w /usr/bin/gdbus -p x -k CVE_2021_3560
 {% endif %}
-## A person's cloud, cluster and registry logins being read (Shai-Hulud, 2025 and
-## 2026). The file being there is normal, and so are most of these reads. A build
-## runner is a service, so its jobs have no login id.
-{{ in_homes(logins | map(attribute='path') | list, '-a always,exit -F arch=b64 -F path=FILE -F perm=r' ~ ('' if 'build' in want else ' -F auid!=unset') ~ ' -k cred_read') -}}
 {% if 'developer' in want or 'build' in want %}
 ## Changes to files that make an editor or an AI agent run something.
 {{ in_homes(hyperi_linux_developer_autorun_files, '-a always,exit -F arch=b64 -F path=FILE -F perm=wa -k autorun') -}}
 {% endif %}
+## Root's own keys. Writes go above the reads, as with shadow.
+{{ flat('/root/.ssh', 'root_ssh') }}
+{% if '/root/.ssh' in present %}
+{% for name in ['authorized_keys', 'authorized_keys2', 'config', 'environment', 'known_hosts', 'rc', 'id_rsa', 'id_ecdsa', 'id_ecdsa_sk', 'id_ed25519', 'id_ed25519_sk'] %}
+-w /root/.ssh/{{ name }} -p wa -k root_ssh
+{% endfor %}
+{% endif %}
+## A person's cloud, cluster and registry logins being read (Shai-Hulud, 2025 and
+## 2026). The file being there is normal, and so are most of these reads. A build
+## runner is a service, so its jobs have no login id.
+{{ in_homes(logins | map(attribute='path') | list, '-a always,exit -F arch=b64 -F path=FILE -F perm=r' ~ ('' if 'build' in want else ' -F auid!=unset') ~ ' -k cred_read') -}}
 {% if 'developer' in want %}
 ## Changes to an editor's list of extensions.
 {{ in_homes(hyperi_linux_developer_extension_files, '-a always,exit -F arch=b64 -F path=FILE -F perm=wa -k extension') -}}
@@ -562,7 +629,6 @@
 -w /root/.bashrc       -p wa -k rootbash
 -w /etc/ssh/sshd_config   -p wa -k sshd
 {{ wdir('/etc/ssh/sshd_config.d', 'wa', 'sshd') }}
-{{ wdir('/root/.ssh', 'wa', 'root_ssh') }}
 ## The programs behind every login (Velvet Ant, 2026).
 {% for exe in ['/usr/sbin/sshd', '/usr/bin/ssh', '/usr/bin/scp', '/usr/bin/ssh-keygen'] %}
 -w {{ exe }} -p wa -k ssh_binary
@@ -874,25 +940,6 @@
 {{ wdir('/var/opt/BESClient', 'wa', 'besclient', optional=true) }}
 {% endif %}
 
-{% if lvl >= 3 or 'compliance' in want %}
-## --- Login records and boot -------------------------------------------------
-## The programs that maintain these files are dropped first, so the watches
-## catch anything else writing or truncating them.
-{% if 'compliance' not in want %}
--a never,exit -F path=/var/run/utmp -F perm=wa -F exe=/usr/lib/systemd/systemd-logind -k session_ignore
-{% for sshd in ['/usr/sbin/sshd'] + sshd_sessions %}
--a never,exit -F path=/var/log/wtmp -F perm=wa -F exe={{ sshd }} -k session_ignore
--a never,exit -F path=/var/log/btmp -F perm=wa -F exe={{ sshd }} -k session_ignore
--a never,exit -F path=/var/log/lastlog -F perm=wa -F exe={{ sshd }} -k login_ignore
-{% endfor %}
-{% endif %}
--w /var/run/utmp -p wa -k session
--w /var/log/wtmp -p wa -k session
--w /var/log/btmp -p wa -k session
--w /var/log/faillog -p wa -k login
--w /var/log/lastlog -p wa -k login
--w /var/log/tallylog -p wa -k login
-{% endif %}
 {% if 'compliance' in want %}
 
 ## --- Compliance: the rules the DISA STIGs and CIS name that no level has ----
@@ -915,8 +962,47 @@
 {% endfor %}
 {% endif %}
 
+## --- Programs and libraries changed by hand --------------------------------
+## Made, written over, renamed or deleted, by anything but the package manager. A full
+## upgrade of Ubuntu 24.04 logged 32, from dpkg as it replaced itself. dnf 4 is a Python
+## script, and a rule without it would miss every other one, so its upgrades log. touch
+## opens a file to change its date, so that logs too. A program that sets the date alone
+## logs as time, for people at high.
+{# Each dir= rule costs every system call, so a host has one for each folder and the
+   program its packages come by is a field of it. A draft names them all, to look for.
+   Any host can have dpkg for building packages, so it goes by the distro's family. #}
+{% set family = (ansible_facts | default({})).os_family | default('') %}
+{% set by_dpkg = family == 'Debian' if family else lsm != 'selinux' %}
+{% set managers = (['/usr/bin/dpkg'] if by_dpkg else []) + ['/usr/bin/dnf5', '/usr/bin/tdnf', '/usr/bin/rpm'] %}
+{% set each_manager = lsm == 'both' or hyperi_linux_absent is defined and not hyperi_linux_absent %}
+{% set manager = '/usr/bin/dpkg' if by_dpkg else '/usr/bin/rpm' %}
+{% if hyperi_linux_absent | default([]) %}
+{% set manager = managers | reject('in', hyperi_linux_absent) | first | default('') %}
+{% endif %}
+{% macro by_hand(place) -%}
+{% for exe in managers if each_manager %}
+-a never,exit -F {{ place }} -F perm=wa -F exe={{ exe }} -k package_ignore
+{% endfor %}
+-a always,exit -F arch=b64 -F {{ place }} -F perm=wa -F success=1{{ ' -F exe!=' ~ manager if manager and not each_manager }} -k program_change
+{% endmacro %}
+{# SLES 15 has /bin and /sbin of its own. Elsewhere they are links, and the role drops the
+   second dir= rule. One on /lib itself stays, as it sees that link replaced. The files
+   in rules/ can't drop any, so they go without. #}
+{% set apart = lsm != 'both' %}
+{% for path in ['/usr/bin', '/usr/sbin', '/usr/local/bin'] + (['/bin', '/sbin'] if apart else []) if path in present %}
+{{ by_hand('dir=' ~ path) -}}
+{% endfor %}
+## Of a library, or a program in /usr/local/sbin, one written over in place doesn't log.
+{% for path in ['/usr/local/sbin', '/usr/lib', '/usr/lib64', '/usr/lib/x86_64-linux-gnu', '/usr/lib/aarch64-linux-gnu', '/usr/local/lib', '/usr/local/lib64'] + (['/lib', '/lib64'] if apart else []) if path in present %}
+{{ by_hand('path=' ~ path) -}}
+{% endfor %}
+
 ## --- Wide rules -------------------------------------------------------------
 ## LAST, because the first match gives the key: every narrower rule above keeps its.
+{% if lvl >= 3 %}
+## Timestomping from a session. Daemons (auid unset) touch files constantly.
+-a always,exit -F arch=b64 -S utimes -S utimensat -F auid!=unset -k time
+{% endif %}
 ## Anything written in /etc that no rule above named, and by 32-bit programs too.
 -a always,exit -F arch=b64 -F perm=wa -F dir=/etc -k etc_write
 -a always,exit -F arch=b32 -F perm=wa -F dir=/etc -k etc_write
