@@ -14,6 +14,24 @@
     quiet: true
   when: hyperi_forward | bool and hyperi_linux_start_services | bool
 
+# One that Ansible can't load ends the whole play, so it has to be before the host is
+# changed. Read and not included, as a task that is skipped still registers its result.
+- name: Check that hyperi_linux_arrival_check holds a list of tasks
+  ansible.builtin.assert:
+    that:
+      - hyperi_linux_arrival_tasks is sequence and hyperi_linux_arrival_tasks is not mapping and hyperi_linux_arrival_tasks is not string
+      - hyperi_linux_arrival_tasks | reject('mapping') | length == 0
+      # A play has one of these, and a task neither.
+      - hyperi_linux_arrival_tasks | map('list') | flatten | intersect(['hosts', 'import_playbook', 'ansible.builtin.import_playbook']) | length == 0
+    fail_msg: "hyperi_linux_arrival_check must hold a list of tasks (got '{{ hyperi_linux_arrival_check }}')"
+    quiet: true
+  vars:
+    # from_yaml knows neither of Ansible's own tags.
+    hyperi_linux_arrival_tasks: >-
+      {{ lookup('ansible.builtin.file', hyperi_linux_arrival_check)
+      | regex_replace('(?m)(?<=[\s\[{,])!(vault|unsafe)(?=\s)', '') | from_yaml }}
+  when: hyperi_forward | bool and hyperi_linux_start_services | bool and hyperi_linux_arrival_check | length > 0
+
 - name: Join the profiles of the host's groups
   ansible.builtin.include_tasks: profiles.yml
   vars:

@@ -98,7 +98,7 @@ def assert_arrived(
 def dfe_receiver() -> Iterator[Callable[[], str]]:
     """Start hyperi-agent's dfe-receiver, and return what reads its topic."""
     try:
-        harness.run([*COMPOSE, "up", "-d", "--wait", "receiver"], timeout=300)
+        harness.run_and_pull([*COMPOSE, "up", "-d", "--wait", "receiver"], timeout=300)
         yield lambda: harness.run([*COMPOSE, *TOPIC], check=False).stdout
     finally:
         harness.run([*COMPOSE, "down", "-v"], check=False)

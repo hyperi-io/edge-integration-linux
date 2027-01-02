@@ -1,4 +1,5 @@
 ---
+# yamllint disable rule:line-length
 # Written by scripts/render_services.py from shared/rules/profiles, with that list's
 # names. scripts/profile-exceptions.yml has what this role changes.
 hyperi_linux_overlays:
@@ -318,7 +319,7 @@ hyperi_linux_services:
       files:
         - /etc/dnsmasq.conf
         - /etc/dnsmasq.d/*
-      line: ^[[:space:]]*dhcp-scriptuser=[[:space:]]*dnsmasq
+      line: ^[[:space:]]*dhcp-scriptuser[[:space:]]*=[[:space:]]*dnsmasq
   powerdns:
     overlays:
       - dns
@@ -466,6 +467,8 @@ hyperi_linux_services:
     config:
       - /etc/exim4/update-exim4.conf.conf
       - /etc/exim4/conf.d
+      - /etc/exim4/exim4.conf.template
+      - /etc/exim4/exim4.conf
       - /etc/exim
       - /etc/exim/exim.conf
     secrets:
@@ -725,9 +728,8 @@ hyperi_linux_services:
     quiet_if:
       files:
         - /etc/openvpn/*.conf
-        - /etc/openvpn/server/*.conf
-        - /etc/openvpn/client/*.conf
-      line: ^[[:space:]]*(up|down|client-connect|client-disconnect|learn-address|auth-user-pass-verify|route-up|tls-verify)[[:space:]]
+        - /etc/openvpn/*/*.conf
+      line: ^[[:space:]]*(up|down|client-connect|client-disconnect|learn-address|client-crresponse|auth-user-pass-verify|ipchange|route-up|route-pre-down|tls-verify|tls-crypt-v2-verify)[[:space:]]
   wireguard:
     overlays:
       - vpn
@@ -926,6 +928,8 @@ hyperi_linux_services:
     config:
       - /etc/ldap/slapd.d
       - /etc/openldap/slapd.d
+      - /etc/ldap/slapd.conf
+      - /etc/openldap/slapd.conf
     secrets:
       - path: /var/lib/ldap
         readers:
@@ -934,6 +938,12 @@ hyperi_linux_services:
         readers:
           - /usr/sbin/slapd
       - path: /etc/openldap/slapd.d
+        readers:
+          - /usr/sbin/slapd
+      - path: /etc/ldap/slapd.conf
+        readers:
+          - /usr/sbin/slapd
+      - path: /etc/openldap/slapd.conf
         readers:
           - /usr/sbin/slapd
     programs:
@@ -985,6 +995,7 @@ hyperi_linux_services:
       - /etc/krb5kdc/kdc.conf
       - /etc/krb5kdc/kadm5.acl
       - /var/kerberos/krb5kdc
+      - /var/lib/kerberos/krb5kdc
     secrets:
       - path: /var/lib/krb5kdc
         readers:
@@ -995,6 +1006,10 @@ hyperi_linux_services:
           - /usr/sbin/krb5kdc
           - /usr/sbin/kadmind
       - path: /var/kerberos/krb5kdc
+        readers:
+          - /usr/sbin/krb5kdc
+          - /usr/sbin/kadmind
+      - path: /var/lib/kerberos/krb5kdc
         readers:
           - /usr/sbin/krb5kdc
           - /usr/sbin/kadmind
@@ -1104,6 +1119,7 @@ hyperi_linux_services:
       - container
     config:
       - /etc/docker/daemon.json
+      - /var/snap/docker/current/config/daemon.json
   containerd:
     overlays:
       - container

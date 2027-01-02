@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "about": "Which audit keys show each goal in shared/rules/profiles/goals.json. That file has the profiles that show it. records are auditd's and PAM's own, with no rule. syslog is the system log the forwarder sends. not has the service overlays that lack it. by has the keys of a profile that shows a goal by fewer than all of them.",
+  "about": "Which audit keys show each goal in shared/rules/profiles/goals.json. That file has the profiles that show it. records are auditd's and PAM's own, with no rule. syslog is the system log the forwarder sends. not has the service overlays that lack it. by has the keys of a profile that shows a goal by fewer than all of them. own_note drops the shared note, where it's about hyperi-agent or says too much.",
   "goals": {
     "signed-in": {
       "records": [
@@ -238,9 +238,24 @@
     "logs-cleared": {
       "keys": [
         "login",
+        "session",
         "auditlog"
       ],
       "note": "not the systemd journal"
+    },
+    "system-program-changed": {
+      "keys": [
+        "program_change"
+      ],
+      "note": "a library, or a program in `/usr/local/sbin`, written over in place doesn't show. Nor does one in a folder below the system's own. Updates show where the package manager is a Python script: `yum`, and `dnf` before version 5",
+      "own_note": true
+    },
+    "system-program-backdated": {
+      "keys": [
+        "program_change"
+      ],
+      "note": "`touch` on a program in `/usr/bin`, `/usr/sbin` or `/usr/local/bin` shows, as it opens the file. A program that sets the date alone shows at `high` as `time`, for a person. Updates show where the package manager is a Python script: `yum`, and `dnf` before version 5",
+      "own_note": true
     },
     "protection-turned-off": {
       "keys": [
@@ -333,7 +348,7 @@
       "keys": [
         "container_escape"
       ],
-      "note": "needs AppArmor or SELinux. Not from a privileged container on AppArmor, which looks the same as the host"
+      "note": "on AppArmor not a setns or every mount from a privileged container. On Ubuntu's 6.8 kernel, or with neither AppArmor nor SELinux, that goes for any container ([how](containers.md))"
     },
     "container-socket-used": {
       "keys": [
@@ -585,7 +600,8 @@
     },
     "tls-settings-checked": {
       "differs": "needs forwarding on",
-      "note": "on Linux it reads the defaults of OpenSSL and GnuTLS, not the services' settings"
+      "note": "it reads the defaults of OpenSSL and GnuTLS. hyperi-agent checks Apache, nginx and PostgreSQL",
+      "own_note": true
     },
     "host-started-or-stopped": {
       "records": [
@@ -594,7 +610,8 @@
         "DAEMON_START",
         "DAEMON_END"
       ],
-      "syslog": true
+      "syslog": true,
+      "note": "where `shutdown` and `reboot` are links to `systemctl`, a person running one logs as `systemd`"
     },
     "host-looked-over": {
       "keys": [

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 import ruleset
+import test_kernel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import render_docs
@@ -52,6 +53,23 @@ def excluded(*profiles: str) -> set[str]:
     return {x.rsplit("=", 1)[1] for x in rules if x.startswith("-a always,exclude")}
 
 
+def test_every_rule_has_a_trigger_or_a_reason() -> None:
+    # Every host's rows, and no trigger that only has to stay silent.
+    rows = test_kernel.SHARED["rows"]
+    # test_kernel.py looks for the first alone.
+    assert not [row["family"] for row in rows if len(row["expect"]) > 1]
+    fired = {row["expect"][0] for row in rows}
+    fired |= {x.key for x in test_kernel.DETECTIONS if x.levels}
+    untested = {row["family"] for row in test_kernel.SHARED["untested"]}
+    here = HOME | {"hyperi_containers": True}
+    text = ruleset.render(EVERYTHING, lsm="both", extra=here)
+    rules = [x for x in ruleset.parse(text) if x.keys and not x.never]
+    # A rule's second key is a public name for the same event.
+    assert not [x.line for x in rules if not x.keys & (fired | untested)]
+    assert not (fired | untested) - {key for x in rules for key in x.keys}
+    assert not fired & untested
+
+
 def test_every_goal_linux_has_is_there() -> None:
     assert set(GOALS) == set(BY)
 
@@ -60,7 +78,8 @@ def test_no_rule_throws_a_record_away_that_shows_a_goal() -> None:
     used = {x for row in GOALS.values() for x in row.get("records", ())}
     assert used == RECORDS
     for profiles in (*((x,) for x in LEVELS), EVERYTHING):
-        assert not used & excluded(*profiles), profiles
+        # Without CWD a relative file name has no folder.
+        assert not (used | {"CWD"}) & excluded(*profiles), profiles
 
 
 def test_each_key_the_page_takes_from_the_shared_labels_is_a_rule_here() -> None:

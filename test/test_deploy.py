@@ -1,7 +1,8 @@
 """The whole role on a real host: services restart, rules load, the TLS check runs.
 
 This deploys to the machine it runs on and leaves its audit rules locked until
-reboot, so it runs last, in a disposable VM, with HYPERI_AUDIT_DEPLOY_TESTS=1.
+reboot, so it runs in a disposable VM, with HYPERI_AUDIT_DEPLOY_TESTS=1. Only
+test_arrival.py runs after it, as that needs the locked rules.
 The tests run in order, each on the host the one before left.
 """
 
@@ -215,9 +216,13 @@ def test_a_removal_takes_the_rules_out_of_an_open_kernel(
 def test_a_removal_follows_a_first_deploy_that_failed(
     originals: dict[str, str],
 ) -> None:
-    said = " ".join(deploy(check=False, settings=NO_CA).split())
-    assert "none.pem' could not be accessed" in said, said[-3000:]
-    assert "This host had no config that worked, so the new one stays" in said
+    for _ in range(2):
+        said = " ".join(deploy(check=False, settings=NO_CA).split())
+        assert "none.pem' could not be accessed" in said, said[-3000:]
+        assert "This host had no config that worked, so the new one stays" in said
+        assert "applied.json" not in sudo("ls", STATE)
+        # What a run that is cut off before the receiver check leaves.
+        sudo("sh", "-c", f"echo '{{}}' > {STAMP}")
     # It stopped at the forwarder, so auditd.conf has no note of the role's values.
     assert "auditd-conf.json" not in sudo("ls", STATE)
     deploy(state="absent")

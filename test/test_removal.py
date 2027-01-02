@@ -71,12 +71,16 @@ def test_a_removal_puts_the_host_back(distro: Mapping, network: str) -> None:
             lock = "/var/lib/dpkg/lock-frontend"
             hold = (
                 f"import fcntl, time; held = open('{lock}', 'a');"
-                " fcntl.lockf(held, fcntl.LOCK_EX); time.sleep(600)"
+                " fcntl.lockf(held, fcntl.LOCK_EX);"
+                " open('/run/held', 'w'); time.sleep(600)"
             )
             run = f'nohup python3 -c "{hold}" > /dev/null 2>&1 & echo $!'
             holder = harness.exec_in(name, run).stdout.strip()
-            held = harness.converge(distro, absent, check=False).stdout
-            assert "Could not get lock" in held
+            wait = "timeout 30 sh -c 'until test -e /run/held; do sleep 0.2; done'"
+            assert harness.exec_in(name, wait).returncode == 0
+            held = harness.converge(distro, absent, check=False)
+            assert held.returncode != 0
+            assert "Could not get lock" in held.stdout
             assert harness.exec_in(name, _HOST_CONFIG).stdout == deployed
             harness.exec_in(name, f"kill {holder}")
 

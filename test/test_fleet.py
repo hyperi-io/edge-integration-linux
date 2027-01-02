@@ -68,14 +68,14 @@ def _fleet(
     shutil.copytree(harness.HERE.parent / "ansible/playbooks", collection / "playbooks")
     local = {
         "hyperi_linux_state": "present",
-        "hyperi_linux_worked": {"stat": {"exists": False}},
+        "hyperi_linux_worked": {"stdout": ""},
         "ansible_become": False,
         "ansible_connection": "local",
         "ansible_python_interpreter": sys.executable,
     }
     inventory = {
         "vars": local,
-        "hosts": {name: lost.get(name, {}) for name in names},
+        "hosts": {name: lost.get(name, {}) for name in [*names, *lost]},
         "children": {group: {"hosts": dict.fromkeys(names)}} if group else {},
     }
     (folder / "hosts.yml").write_text(json.dumps({"all": inventory}), encoding="utf-8")
@@ -161,11 +161,30 @@ def test_a_host_with_an_odd_name_is_deployed_to(name: str, tmp_path: Path) -> No
     assert (code, finished) == (0, [name]), said[-3000:]
 
 
-def test_a_host_named_as_a_group_stops_the_run(tmp_path: Path) -> None:
-    code, finished, said = _fleet(tmp_path, {}, "-e", "hyperi_hosts=web3", group="web3")
+@pytest.mark.parametrize(
+    ("name", "group", "says"),
+    [
+        ("web3", "web3", "web3 is a group's name as well"),
+        ("web3,web4", "linux", "web3,web4 has a comma"),
+    ],
+)
+def test_a_host_whose_name_ansible_reads_as_others_stops_the_run(
+    name: str, group: str, says: str, tmp_path: Path
+) -> None:
+    picked = ("-e", f"hyperi_hosts={group}")
+    code, finished, said = _fleet(tmp_path, {}, *picked, names=[name], group=group)
     assert code != 0
     assert not finished
-    assert "web3 is a group's name as well" in said, said[-3000:]
+    assert says in said, said[-3000:]
+
+
+def test_a_group_called_null_is_the_only_one_deployed_to(tmp_path: Path) -> None:
+    lost = {"web1": GONE, "outside": {}}
+    picked = ("-e", "hyperi_hosts=null")
+    names = ["web1", "web0"]
+    code, finished, said = _fleet(tmp_path, lost, *picked, names=names, group="null")
+    assert code != 0
+    assert finished == ["web0"], said[-3000:]
 
 
 def test_a_run_where_no_host_answers_names_them_all(tmp_path: Path) -> None:

@@ -83,7 +83,8 @@ def logged_as(ours: Mapping[str, Any], shared: Iterable[str]) -> str:
 def notes(goal: Mapping[str, Any], ours: Mapping[str, Any]) -> str:
     """Return what to know about a goal, and the reports of it being used."""
     theirs = goal["on"]["linux"].get("note", "").rstrip(".")
-    said = [ours.get("differs"), ours.get("note"), theirs]
+    said = [ours.get("differs"), ours.get("note")]
+    said += [] if ours.get("own_note") else [theirs]
     # A setting's name keeps its case, such as core.hooksPath.
     said = [x if re.match(r"\w+[._]\w", x) else x[0].upper() + x[1:] for x in said if x]
     seen = enumerate(goal.get("seen", ()), start=1)
@@ -111,7 +112,7 @@ def standards_table(goals: Iterable[Mapping[str, Any]]) -> str:
     names = {x["id"]: x["name"] for x in read("standards")["standards"]}
     asked: dict[tuple[str, str], list[str]] = {}
     for goal in goals:
-        for ask in goal.get("asks", ()):
+        for ask in (*goal.get("asks", ()), *goal["on"]["linux"].get("asks", ())):
             standard, _, control = ask.partition(" ")
             asked.setdefault((standard, control), []).append(goal["what"])
     order = list(names)

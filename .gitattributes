@@ -22,6 +22,7 @@
 /shared/rules/schema.json export-ignore
 /shared/rules/settings.json export-ignore
 /shared/rules/settings.schema.json export-ignore
+/shared/rules/triggers.schema.json export-ignore
 /shared/rules/workflow export-ignore
 /shared/scripts export-ignore
 /shared/tests export-ignore

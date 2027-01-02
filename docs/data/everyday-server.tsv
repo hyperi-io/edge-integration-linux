@@ -1,178 +1,178 @@
 # source: test/lab/bench_docs.py
 distro	date	rules	job	events	kb	lost	keys
-debian-13	2026-12-31	low	idle, 1 minute	29	3	0	BPF=26,SERVICE_STOP=2,SERVICE_START=1
-debian-13	2026-12-31	low	a root cron job of 4 commands	9	3	0	SERVICE_START=1,SERVICE_STOP=1,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
-debian-13	2026-12-31	low	ssh login	9	5	0	CRED_ACQ=2,ssh=1,root_ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	low	what a person's first login adds	25	18	0	memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
-debian-13	2026-12-31	low	admin session, 12 commands	55	32	0	USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,root_ssh=4,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	low	the same admin session as root	52	26	0	USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	low	psql and 3 commands as postgres	16	8	0	USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
-debian-13	2026-12-31	low	40 sudo calls as Ansible makes them	288	133	0	USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1
-debian-13	2026-12-31	low	3 packages reinstalled by a person	28	22	0	etc_write=9,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	low	3 packages reinstalled by the system	13	14	0	etc_write=9,shadow=2,clock=2
-debian-13	2026-12-31	low	log rotation	11	11	0	login=11
-debian-13	2026-12-31	low	3 services restarted	16	6	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
-debian-13	2026-12-31	low	5 rounds of monitoring checks	11	16	0	service_shell=6,curl=5
-debian-13	2026-12-31	low	200 proxied requests	1	2	0	curl=1
-debian-13	2026-12-31	low	2,000 home files backed up with sudo	16	8	0	USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,login=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	low	150 files built by a person	9	5	0	CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	low	2,000 files unpacked and deleted by a person	8	4	0	CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	low	2,000 files unpacked and deleted as root	9	5	0	CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	low	strace of one ls	18	10	0	ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	low	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
-debian-13	2026-12-31	low	container health check	0	0	0	
-debian-13	2026-12-31	low	container started by a person	36	32	0	firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium	idle, 1 minute	0	0	0	
-debian-13	2026-12-31	medium	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
-debian-13	2026-12-31	medium	ssh login	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium	what a person's first login adds	25	18	0	memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
-debian-13	2026-12-31	medium	admin session, 12 commands	69	54	0	admin_exec=18,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium	the same admin session as root	79	67	0	root_exec=22,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium	psql and 3 commands as postgres	33	35	0	admin_exec=17,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
-debian-13	2026-12-31	medium	40 sudo calls as Ansible makes them	418	336	0	admin_exec=130,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1
-debian-13	2026-12-31	medium	3 packages reinstalled by a person	142	195	0	admin_exec=100,pkg=14,etc_write=9,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
-debian-13	2026-12-31	medium	log rotation	11	12	0	login=11
-debian-13	2026-12-31	medium	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
-debian-13	2026-12-31	medium	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
-debian-13	2026-12-31	medium	200 proxied requests	1	2	0	curl=1
-debian-13	2026-12-31	medium	2,000 home files backed up with sudo	28	27	0	admin_exec=12,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium	150 files built by a person	19	21	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium	2,000 files unpacked and deleted by a person	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium	2,000 files unpacked and deleted as root	37	40	0	root_exec=28,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium	strace of one ls	30	29	0	admin_exec=12,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium	container health check	0	0	0	
-debian-13	2026-12-31	medium	container started by a person	74	86	0	admin_exec=30,namespace=8,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
-debian-13	2026-12-31	high	idle, 1 minute	0	0	0	
-debian-13	2026-12-31	high	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
-debian-13	2026-12-31	high	ssh login	26	26	0	admin_exec=9,setid_fail=6,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,recon_host=1,filedel=1,USER_START=1,session_exec=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	high	what a person's first login adds	101	103	0	perm_mod=35,filedel=18,session_exec=13,time=10,memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
-debian-13	2026-12-31	high	admin session, 12 commands	110	92	0	admin_exec=16,connect6=15,connect4=10,session_exec=9,setid_fail=6,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,recon_host=1,filedel=1,stage=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	high	the same admin session as root	109	90	0	root_exec=19,connect6=15,connect4=10,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,setid_fail=4,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,recon_host=1,filedel_root=1,root_shell=1,stage=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	high	psql and 3 commands as postgres	47	47	0	admin_exec=14,setid_fail=6,connect6=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,session_exec=2,connect4=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,recon_host=1,filedel=1,sudo=1,USER_CMD=1,CRED_REFR=1,perl=1,shadow=1,recon_user=1
-debian-13	2026-12-31	high	40 sudo calls as Ansible makes them	628	515	0	connect6=120,admin_exec=89,connect4=80,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,python=40,setid_fail=6,session_exec=3,CRED_ACQ=2,ssh=1,LOGIN=1,recon_host=1,filedel=1
-debian-13	2026-12-31	high	3 packages reinstalled by a person	5566	7011	0	filedel=3391,perm_mod=1352,time=669,admin_exec=93,pkg=14,etc_write=9,setid_fail=6,connect6=3,archive=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,connect4=2,perl=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,recon_host=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1,python=1
-debian-13	2026-12-31	high	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
-debian-13	2026-12-31	high	log rotation	21	22	0	login=11,session=10
-debian-13	2026-12-31	high	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
-debian-13	2026-12-31	high	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
-debian-13	2026-12-31	high	200 proxied requests	1	2	0	curl=1
-debian-13	2026-12-31	high	2,000 home files backed up with sudo	2042	1803	0	power_abuse=2001,admin_exec=10,setid_fail=6,connect6=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,connect4=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,recon_host=1,filedel=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1,archive=1
-debian-13	2026-12-31	high	150 files built by a person	934	1276	0	session_exec=604,filedel=304,admin_exec=9,setid_fail=6,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,recon_host=1,USER_START=1,python=1,specialfiles=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	high	2,000 files unpacked and deleted by a person	6191	5659	0	filedel=2054,perm_mod=2052,time=2051,admin_exec=9,session_exec=7,setid_fail=6,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,recon_host=1,USER_START=1,python=1,archive=1,stage=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	high	2,000 files unpacked and deleted as root	4146	3658	0	filedel_root=2054,time=2051,root_exec=23,setid_fail=4,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,recon_host=1,USER_START=1,root_shell=1,python=1,archive=1,stage=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	high	strace of one ls	43	40	0	admin_exec=11,setid_fail=6,connect6=3,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,connect4=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,recon_host=1,filedel=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	high	container started by a service	9	9	0	recon_security=4,ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
-debian-13	2026-12-31	high	container health check	0	0	0	
-debian-13	2026-12-31	high	container started by a person	288	336	0	filedel=140,perm_mod=56,admin_exec=29,namespace=8,setid_fail=6,firewall=6,connect6=5,connect4=3,crun=3,BPF=3,filedel_root=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,recon_host=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium-web	idle, 1 minute	0	0	0	
-debian-13	2026-12-31	medium-web	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
-debian-13	2026-12-31	medium-web	ssh login	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-web	what a person's first login adds	25	18	0	memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
-debian-13	2026-12-31	medium-web	admin session, 12 commands	69	54	0	admin_exec=18,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium-web	the same admin session as root	79	67	0	root_exec=22,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium-web	psql and 3 commands as postgres	33	35	0	admin_exec=17,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
-debian-13	2026-12-31	medium-web	40 sudo calls as Ansible makes them	418	336	0	admin_exec=130,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1
-debian-13	2026-12-31	medium-web	3 packages reinstalled by a person	142	195	0	admin_exec=100,pkg=14,etc_write=9,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-web	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
-debian-13	2026-12-31	medium-web	log rotation	11	12	0	login=11
-debian-13	2026-12-31	medium-web	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
-debian-13	2026-12-31	medium-web	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
-debian-13	2026-12-31	medium-web	200 proxied requests	1	2	0	curl=1
-debian-13	2026-12-31	medium-web	2,000 home files backed up with sudo	28	27	0	admin_exec=12,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-web	150 files built by a person	19	21	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-web	2,000 files unpacked and deleted by a person	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-web	2,000 files unpacked and deleted as root	37	40	0	root_exec=28,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-web	strace of one ls	30	29	0	admin_exec=12,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-web	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium-web	container health check	0	0	0	
-debian-13	2026-12-31	medium-web	container started by a person	74	86	0	admin_exec=30,namespace=8,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium-database	idle, 1 minute	0	0	0	
-debian-13	2026-12-31	medium-database	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
-debian-13	2026-12-31	medium-database	ssh login	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-database	what a person's first login adds	25	18	0	memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
-debian-13	2026-12-31	medium-database	admin session, 12 commands	69	54	0	admin_exec=18,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium-database	the same admin session as root	79	67	0	root_exec=22,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium-database	psql and 3 commands as postgres	36	38	0	admin_exec=11,service_exec=6,service_secret=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
-debian-13	2026-12-31	medium-database	40 sudo calls as Ansible makes them	418	336	0	admin_exec=130,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1
-debian-13	2026-12-31	medium-database	3 packages reinstalled by a person	142	195	0	admin_exec=100,pkg=14,etc_write=9,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-database	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
-debian-13	2026-12-31	medium-database	log rotation	11	12	0	login=11
-debian-13	2026-12-31	medium-database	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
-debian-13	2026-12-31	medium-database	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
-debian-13	2026-12-31	medium-database	200 proxied requests	1	2	0	curl=1
-debian-13	2026-12-31	medium-database	2,000 home files backed up with sudo	28	27	0	admin_exec=12,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-database	150 files built by a person	19	21	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-database	2,000 files unpacked and deleted by a person	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-database	2,000 files unpacked and deleted as root	37	40	0	root_exec=28,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-database	strace of one ls	39	35	0	admin_exec=12,USER_ACCT=3,CRED_ACQ=3,USER_START=3,ptrace=3,USER_END=3,CRED_DISP=3,LOGIN=2,CRED_REFR=2,root_exec=2,ssh=1,sudo=1,USER_CMD=1
-debian-13	2026-12-31	medium-database	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium-database	container health check	0	0	0	
-debian-13	2026-12-31	medium-database	container started by a person	74	86	0	admin_exec=30,namespace=8,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium-jump	idle, 1 minute	0	0	0	
-debian-13	2026-12-31	medium-jump	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
-debian-13	2026-12-31	medium-jump	ssh login	19	21	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,session_exec=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-jump	what a person's first login adds	38	40	0	session_exec=13,memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
-debian-13	2026-12-31	medium-jump	admin session, 12 commands	78	67	0	admin_exec=18,session_exec=9,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium-jump	the same admin session as root	79	67	0	root_exec=22,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium-jump	psql and 3 commands as postgres	35	38	0	admin_exec=17,USER_ACCT=2,CRED_ACQ=2,USER_START=2,session_exec=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
-debian-13	2026-12-31	medium-jump	40 sudo calls as Ansible makes them	421	340	0	admin_exec=130,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,session_exec=3,CRED_ACQ=2,ssh=1,LOGIN=1
-debian-13	2026-12-31	medium-jump	3 packages reinstalled by a person	143	196	0	admin_exec=100,pkg=14,etc_write=9,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-jump	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
-debian-13	2026-12-31	medium-jump	log rotation	11	12	0	login=11
-debian-13	2026-12-31	medium-jump	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
-debian-13	2026-12-31	medium-jump	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
-debian-13	2026-12-31	medium-jump	200 proxied requests	1	2	0	curl=1
-debian-13	2026-12-31	medium-jump	2,000 home files backed up with sudo	29	28	0	admin_exec=12,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-jump	150 files built by a person	624	915	0	session_exec=605,admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-jump	2,000 files unpacked and deleted by a person	28	33	0	admin_exec=10,session_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-jump	2,000 files unpacked and deleted as root	37	40	0	root_exec=28,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-jump	strace of one ls	34	33	0	admin_exec=12,ptrace=3,service_secret=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-jump	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium-jump	container health check	0	0	0	
-debian-13	2026-12-31	medium-jump	container started by a person	75	87	0	admin_exec=30,namespace=8,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium-connections	idle, 1 minute	1	2	0	setuid_exec=1
-debian-13	2026-12-31	medium-connections	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
-debian-13	2026-12-31	medium-connections	ssh login	23	23	0	admin_exec=10,connect4=3,connect6=2,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-connections	what a person's first login adds	25	18	0	memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
-debian-13	2026-12-31	medium-connections	admin session, 12 commands	99	77	0	admin_exec=18,connect6=17,connect4=13,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium-connections	the same admin session as root	109	90	0	root_exec=22,connect6=17,connect4=13,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium-connections	psql and 3 commands as postgres	43	43	0	admin_exec=17,connect4=5,connect6=5,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
-debian-13	2026-12-31	medium-connections	40 sudo calls as Ansible makes them	623	509	0	admin_exec=130,connect6=122,connect4=83,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1
-debian-13	2026-12-31	medium-connections	3 packages reinstalled by a person	152	203	0	admin_exec=100,pkg=14,etc_write=9,connect4=5,connect6=5,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-connections	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
-debian-13	2026-12-31	medium-connections	log rotation	13	13	0	login=11,connect4=1,connect6=1
-debian-13	2026-12-31	medium-connections	3 services restarted	24	13	0	connect4=7,BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,connect6=1,login=1
-debian-13	2026-12-31	medium-connections	5 rounds of monitoring checks	21	25	0	connect4=10,service_shell=6,curl=5
-debian-13	2026-12-31	medium-connections	200 proxied requests	202	163	0	connect4=201,curl=1
-debian-13	2026-12-31	medium-connections	2,000 home files backed up with sudo	38	35	0	admin_exec=12,connect4=5,connect6=5,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-connections	150 files built by a person	24	25	0	admin_exec=10,connect4=3,connect6=2,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-connections	2,000 files unpacked and deleted by a person	23	24	0	admin_exec=10,connect4=3,connect6=2,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-connections	2,000 files unpacked and deleted as root	42	44	0	root_exec=28,connect4=3,CRED_ACQ=3,connect6=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-connections	strace of one ls	40	37	0	admin_exec=12,connect4=5,connect6=5,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-connections	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium-connections	container health check	0	0	0	
-debian-13	2026-12-31	medium-connections	container started by a person	87	96	0	admin_exec=30,namespace=8,connect6=7,connect4=6,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium-compliance	idle, 1 minute	0	0	0	
-debian-13	2026-12-31	medium-compliance	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
-debian-13	2026-12-31	medium-compliance	ssh login	19	21	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,filedel=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-compliance	what a person's first login adds	98	93	0	perm_mod=35,denied=19,filedel=18,memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,privileged=1,socket_bpf=1,SERVICE_START=1
-debian-13	2026-12-31	medium-compliance	admin session, 12 commands	197	165	0	denied=127,admin_exec=12,USER_ACCT=6,USER_START=6,privileged=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,filedel=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium-compliance	the same admin session as root	79	67	0	root_exec=22,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
-debian-13	2026-12-31	medium-compliance	psql and 3 commands as postgres	34	37	0	admin_exec=16,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,filedel=1,sudo=1,privileged=1,USER_CMD=1,CRED_REFR=1,shadow=1
-debian-13	2026-12-31	medium-compliance	40 sudo calls as Ansible makes them	419	337	0	admin_exec=90,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,privileged=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1,filedel=1
-debian-13	2026-12-31	medium-compliance	3 packages reinstalled by a person	4886	6277	0	filedel=3391,perm_mod=1352,admin_exec=96,pkg=14,etc_write=9,privileged=4,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,denied=1
-debian-13	2026-12-31	medium-compliance	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
-debian-13	2026-12-31	medium-compliance	log rotation	21	22	0	login=11,session=10
-debian-13	2026-12-31	medium-compliance	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
-debian-13	2026-12-31	medium-compliance	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
-debian-13	2026-12-31	medium-compliance	200 proxied requests	1	2	0	curl=1
-debian-13	2026-12-31	medium-compliance	2,000 home files backed up with sudo	29	29	0	admin_exec=11,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,filedel=1,sudo=1,privileged=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-compliance	150 files built by a person	323	376	0	filedel=304,admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-compliance	2,000 files unpacked and deleted by a person	4126	4076	0	filedel=2054,perm_mod=2052,admin_exec=10,CRED_ACQ=2,privileged=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-compliance	2,000 files unpacked and deleted as root	37	40	0	root_exec=28,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
-debian-13	2026-12-31	medium-compliance	strace of one ls	31	31	0	admin_exec=11,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,filedel=1,sudo=1,privileged=1,USER_CMD=1,CRED_REFR=1
-debian-13	2026-12-31	medium-compliance	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
-debian-13	2026-12-31	medium-compliance	container health check	0	0	0	
-debian-13	2026-12-31	medium-compliance	container started by a person	285	343	0	filedel=140,perm_mod=56,admin_exec=29,mount=15,namespace=8,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,privileged=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
+debian-13	2027-01-02	low	idle, 1 minute	1	0	0	SERVICE_STOP=1
+debian-13	2027-01-02	low	a root cron job of 4 commands	7	2	0	USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
+debian-13	2027-01-02	low	ssh login	9	5	0	CRED_ACQ=2,ssh=1,root_ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	low	what a person's first login adds	25	18	0	memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
+debian-13	2027-01-02	low	admin session, 12 commands	55	32	0	USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,root_ssh=4,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	low	the same admin session as root	52	27	0	USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	low	psql and 3 commands as postgres	16	9	0	USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
+debian-13	2027-01-02	low	40 sudo calls as Ansible makes them	288	135	0	USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1
+debian-13	2027-01-02	low	3 packages reinstalled by a person	28	23	0	etc_write=9,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	low	3 packages reinstalled by the system	13	15	0	etc_write=9,shadow=2,clock=2
+debian-13	2027-01-02	low	log rotation	19	19	0	login=11,session=8
+debian-13	2027-01-02	low	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
+debian-13	2027-01-02	low	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
+debian-13	2027-01-02	low	200 proxied requests	1	2	0	curl=1
+debian-13	2027-01-02	low	2,000 home files backed up with sudo	16	8	0	USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,login=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	low	150 files built by a person	9	6	0	CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	low	2,000 files unpacked and deleted by a person	8	4	0	CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	low	2,000 files unpacked and deleted as root	9	5	0	CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	low	strace of one ls	18	11	0	ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	low	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
+debian-13	2027-01-02	low	container health check	0	0	0	
+debian-13	2027-01-02	low	container started by a person	36	33	0	firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium	idle, 1 minute	0	0	0	
+debian-13	2027-01-02	medium	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
+debian-13	2027-01-02	medium	ssh login	18	19	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium	what a person's first login adds	25	18	0	memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
+debian-13	2027-01-02	medium	admin session, 12 commands	69	54	0	admin_exec=18,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium	the same admin session as root	79	67	0	root_exec=22,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium	psql and 3 commands as postgres	33	35	0	admin_exec=17,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
+debian-13	2027-01-02	medium	40 sudo calls as Ansible makes them	418	334	0	admin_exec=130,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1
+debian-13	2027-01-02	medium	3 packages reinstalled by a person	142	194	0	admin_exec=100,pkg=14,etc_write=9,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
+debian-13	2027-01-02	medium	log rotation	19	19	0	login=11,session=8
+debian-13	2027-01-02	medium	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
+debian-13	2027-01-02	medium	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
+debian-13	2027-01-02	medium	200 proxied requests	1	2	0	curl=1
+debian-13	2027-01-02	medium	2,000 home files backed up with sudo	28	27	0	admin_exec=12,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium	150 files built by a person	19	21	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium	2,000 files unpacked and deleted by a person	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium	2,000 files unpacked and deleted as root	37	39	0	root_exec=28,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium	strace of one ls	30	29	0	admin_exec=12,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium	container health check	0	0	0	
+debian-13	2027-01-02	medium	container started by a person	74	85	0	admin_exec=30,namespace=8,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
+debian-13	2027-01-02	high	idle, 1 minute	0	0	0	
+debian-13	2027-01-02	high	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
+debian-13	2027-01-02	high	ssh login	26	26	0	admin_exec=9,setid_fail=6,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,recon_host=1,filedel=1,USER_START=1,session_exec=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	high	what a person's first login adds	101	103	0	perm_mod=35,filedel=18,session_exec=13,time=10,memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
+debian-13	2027-01-02	high	admin session, 12 commands	110	91	0	admin_exec=16,connect6=15,connect4=10,session_exec=9,setid_fail=6,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,recon_host=1,filedel=1,stage=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	high	the same admin session as root	109	89	0	root_exec=19,connect6=15,connect4=10,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,setid_fail=4,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,recon_host=1,filedel_root=1,root_shell=1,stage=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	high	psql and 3 commands as postgres	47	47	0	admin_exec=14,setid_fail=6,connect6=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,session_exec=2,connect4=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,recon_host=1,filedel=1,sudo=1,USER_CMD=1,CRED_REFR=1,perl=1,shadow=1,recon_user=1
+debian-13	2027-01-02	high	40 sudo calls as Ansible makes them	628	513	0	connect6=120,admin_exec=89,connect4=80,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,python=40,setid_fail=6,session_exec=3,CRED_ACQ=2,ssh=1,LOGIN=1,recon_host=1,filedel=1
+debian-13	2027-01-02	high	3 packages reinstalled by a person	5566	6986	0	filedel=3391,perm_mod=1352,time=669,admin_exec=93,pkg=14,etc_write=9,setid_fail=6,connect6=3,archive=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,connect4=2,perl=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,recon_host=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1,python=1
+debian-13	2027-01-02	high	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
+debian-13	2027-01-02	high	log rotation	19	19	0	login=11,session=8
+debian-13	2027-01-02	high	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
+debian-13	2027-01-02	high	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
+debian-13	2027-01-02	high	200 proxied requests	1	2	0	curl=1
+debian-13	2027-01-02	high	2,000 home files backed up with sudo	2042	1801	0	power_abuse=2001,admin_exec=10,setid_fail=6,connect6=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,connect4=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,recon_host=1,filedel=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1,archive=1
+debian-13	2027-01-02	high	150 files built by a person	934	1275	0	session_exec=604,filedel=304,admin_exec=9,setid_fail=6,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,recon_host=1,USER_START=1,python=1,specialfiles=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	high	2,000 files unpacked and deleted by a person	6191	5653	0	filedel=2054,perm_mod=2052,time=2051,admin_exec=9,session_exec=7,setid_fail=6,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,recon_host=1,USER_START=1,python=1,archive=1,stage=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	high	2,000 files unpacked and deleted as root	4146	3654	0	filedel_root=2054,time=2051,root_exec=23,setid_fail=4,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,recon_host=1,USER_START=1,root_shell=1,python=1,archive=1,stage=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	high	strace of one ls	43	40	0	admin_exec=11,setid_fail=6,connect6=3,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,connect4=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,recon_host=1,filedel=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	high	container started by a service	9	9	0	recon_security=4,ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
+debian-13	2027-01-02	high	container health check	0	0	0	
+debian-13	2027-01-02	high	container started by a person	288	336	0	filedel=140,perm_mod=56,admin_exec=29,namespace=8,setid_fail=6,firewall=6,connect6=5,connect4=3,crun=3,BPF=3,filedel_root=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,recon_host=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium-web	idle, 1 minute	0	0	0	
+debian-13	2027-01-02	medium-web	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
+debian-13	2027-01-02	medium-web	ssh login	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-web	what a person's first login adds	25	18	0	memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
+debian-13	2027-01-02	medium-web	admin session, 12 commands	69	54	0	admin_exec=18,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium-web	the same admin session as root	79	67	0	root_exec=22,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium-web	psql and 3 commands as postgres	33	35	0	admin_exec=17,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
+debian-13	2027-01-02	medium-web	40 sudo calls as Ansible makes them	418	335	0	admin_exec=130,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1
+debian-13	2027-01-02	medium-web	3 packages reinstalled by a person	142	195	0	admin_exec=100,pkg=14,etc_write=9,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-web	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
+debian-13	2027-01-02	medium-web	log rotation	19	19	0	login=11,session=8
+debian-13	2027-01-02	medium-web	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
+debian-13	2027-01-02	medium-web	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
+debian-13	2027-01-02	medium-web	200 proxied requests	1	2	0	curl=1
+debian-13	2027-01-02	medium-web	2,000 home files backed up with sudo	28	27	0	admin_exec=12,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-web	150 files built by a person	19	21	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-web	2,000 files unpacked and deleted by a person	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-web	2,000 files unpacked and deleted as root	37	40	0	root_exec=28,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-web	strace of one ls	30	29	0	admin_exec=12,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-web	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium-web	container health check	0	0	0	
+debian-13	2027-01-02	medium-web	container started by a person	74	86	0	admin_exec=30,namespace=8,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium-database	idle, 1 minute	0	0	0	
+debian-13	2027-01-02	medium-database	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
+debian-13	2027-01-02	medium-database	ssh login	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-database	what a person's first login adds	25	18	0	memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
+debian-13	2027-01-02	medium-database	admin session, 12 commands	69	54	0	admin_exec=18,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium-database	the same admin session as root	79	67	0	root_exec=22,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium-database	psql and 3 commands as postgres	36	38	0	admin_exec=11,service_exec=6,service_secret=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
+debian-13	2027-01-02	medium-database	40 sudo calls as Ansible makes them	418	335	0	admin_exec=130,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1
+debian-13	2027-01-02	medium-database	3 packages reinstalled by a person	142	195	0	admin_exec=100,pkg=14,etc_write=9,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-database	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
+debian-13	2027-01-02	medium-database	log rotation	19	19	0	login=11,session=8
+debian-13	2027-01-02	medium-database	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
+debian-13	2027-01-02	medium-database	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
+debian-13	2027-01-02	medium-database	200 proxied requests	1	2	0	curl=1
+debian-13	2027-01-02	medium-database	2,000 home files backed up with sudo	28	27	0	admin_exec=12,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,login=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-database	150 files built by a person	19	21	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-database	2,000 files unpacked and deleted by a person	18	20	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-database	2,000 files unpacked and deleted as root	37	40	0	root_exec=28,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-database	strace of one ls	30	29	0	admin_exec=12,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-database	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium-database	container health check	0	0	0	
+debian-13	2027-01-02	medium-database	container started by a person	74	86	0	admin_exec=30,namespace=8,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium-jump	idle, 1 minute	0	0	0	
+debian-13	2027-01-02	medium-jump	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
+debian-13	2027-01-02	medium-jump	ssh login	19	21	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,session_exec=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-jump	what a person's first login adds	38	40	0	session_exec=13,memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
+debian-13	2027-01-02	medium-jump	admin session, 12 commands	78	67	0	admin_exec=18,session_exec=9,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium-jump	the same admin session as root	79	67	0	root_exec=22,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium-jump	psql and 3 commands as postgres	35	38	0	admin_exec=17,USER_ACCT=2,CRED_ACQ=2,USER_START=2,session_exec=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
+debian-13	2027-01-02	medium-jump	40 sudo calls as Ansible makes them	421	340	0	admin_exec=130,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,session_exec=3,CRED_ACQ=2,ssh=1,LOGIN=1
+debian-13	2027-01-02	medium-jump	3 packages reinstalled by a person	143	196	0	admin_exec=100,pkg=14,etc_write=9,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-jump	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
+debian-13	2027-01-02	medium-jump	log rotation	19	19	0	login=11,session=8
+debian-13	2027-01-02	medium-jump	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
+debian-13	2027-01-02	medium-jump	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
+debian-13	2027-01-02	medium-jump	200 proxied requests	1	2	0	curl=1
+debian-13	2027-01-02	medium-jump	2,000 home files backed up with sudo	29	28	0	admin_exec=12,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-jump	150 files built by a person	624	914	0	session_exec=605,admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-jump	2,000 files unpacked and deleted by a person	28	33	0	admin_exec=10,session_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-jump	2,000 files unpacked and deleted as root	37	40	0	root_exec=28,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-jump	strace of one ls	34	33	0	admin_exec=12,ptrace=3,service_secret=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-jump	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium-jump	container health check	0	0	0	
+debian-13	2027-01-02	medium-jump	container started by a person	75	87	0	admin_exec=30,namespace=8,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,session_exec=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium-connections	idle, 1 minute	0	0	0	
+debian-13	2027-01-02	medium-connections	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
+debian-13	2027-01-02	medium-connections	ssh login	23	23	0	admin_exec=10,connect4=3,connect6=2,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-connections	what a person's first login adds	25	18	0	memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,socket_bpf=1,SERVICE_START=1
+debian-13	2027-01-02	medium-connections	admin session, 12 commands	99	77	0	admin_exec=18,connect6=17,connect4=13,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium-connections	the same admin session as root	109	90	0	root_exec=22,connect6=17,connect4=13,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium-connections	psql and 3 commands as postgres	43	43	0	admin_exec=17,connect4=5,connect6=5,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,shadow=1
+debian-13	2027-01-02	medium-connections	40 sudo calls as Ansible makes them	623	509	0	admin_exec=130,connect6=122,connect4=83,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1
+debian-13	2027-01-02	medium-connections	3 packages reinstalled by a person	152	203	0	admin_exec=100,pkg=14,etc_write=9,connect4=5,connect6=5,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-connections	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
+debian-13	2027-01-02	medium-connections	log rotation	21	21	0	login=11,session=8,connect4=1,connect6=1
+debian-13	2027-01-02	medium-connections	3 services restarted	24	13	0	connect4=7,BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,connect6=1,login=1
+debian-13	2027-01-02	medium-connections	5 rounds of monitoring checks	21	25	0	connect4=10,service_shell=6,curl=5
+debian-13	2027-01-02	medium-connections	200 proxied requests	202	162	0	connect4=201,curl=1
+debian-13	2027-01-02	medium-connections	2,000 home files backed up with sudo	38	35	0	admin_exec=12,connect4=5,connect6=5,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-connections	150 files built by a person	24	25	0	admin_exec=10,connect4=3,connect6=2,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-connections	2,000 files unpacked and deleted by a person	23	24	0	admin_exec=10,connect4=3,connect6=2,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-connections	2,000 files unpacked and deleted as root	42	44	0	root_exec=28,connect4=3,CRED_ACQ=3,connect6=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-connections	strace of one ls	40	37	0	admin_exec=12,connect4=5,connect6=5,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-connections	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium-connections	container health check	0	0	0	
+debian-13	2027-01-02	medium-connections	container started by a person	87	96	0	admin_exec=30,namespace=8,connect6=7,connect4=6,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium-compliance	idle, 1 minute	0	0	0	
+debian-13	2027-01-02	medium-compliance	a root cron job of 4 commands	13	11	0	root_exec=6,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,USER_START=1,CRED_REFR=1,CRED_DISP=1,USER_END=1
+debian-13	2027-01-02	medium-compliance	ssh login	19	21	0	admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,filedel=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-compliance	what a person's first login adds	98	93	0	perm_mod=35,denied=19,filedel=18,memfd=6,specialfiles=5,ebpf=4,systemd=3,USER_ACCT=1,CRED_ACQ=1,LOGIN=1,shadow=1,USER_START=1,privileged=1,socket_bpf=1,SERVICE_START=1
+debian-13	2027-01-02	medium-compliance	admin session, 12 commands	200	167	0	denied=130,admin_exec=12,USER_ACCT=6,USER_START=6,privileged=6,USER_END=6,CRED_DISP=6,sudo=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=2,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,filedel=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium-compliance	the same admin session as root	79	67	0	root_exec=22,USER_ACCT=6,USER_START=6,USER_END=6,CRED_DISP=6,sudo=5,setgid_exec=5,USER_CMD=5,CRED_REFR=5,CRED_ACQ=3,systemd=2,shadow=2,etc_write=2,ssh=1,LOGIN=1,SERVICE_STOP=1,SERVICE_START=1
+debian-13	2027-01-02	medium-compliance	psql and 3 commands as postgres	34	37	0	admin_exec=16,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,filedel=1,sudo=1,privileged=1,USER_CMD=1,CRED_REFR=1,shadow=1
+debian-13	2027-01-02	medium-compliance	40 sudo calls as Ansible makes them	419	337	0	admin_exec=90,USER_ACCT=41,USER_START=41,USER_END=41,CRED_DISP=41,sudo=40,privileged=40,USER_CMD=40,CRED_REFR=40,CRED_ACQ=2,ssh=1,LOGIN=1,filedel=1
+debian-13	2027-01-02	medium-compliance	3 packages reinstalled by a person	4886	6277	0	filedel=3391,perm_mod=1352,admin_exec=96,pkg=14,etc_write=9,privileged=4,USER_ACCT=2,CRED_ACQ=2,USER_START=2,shadow=2,clock=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,USER_CMD=1,CRED_REFR=1,denied=1
+debian-13	2027-01-02	medium-compliance	3 packages reinstalled by the system	27	37	0	pkg=14,etc_write=9,shadow=2,clock=2
+debian-13	2027-01-02	medium-compliance	log rotation	21	22	0	login=11,session=10
+debian-13	2027-01-02	medium-compliance	3 services restarted	16	7	0	BPF=4,SERVICE_STOP=3,SERVICE_START=3,auditlog=3,namespace=2,login=1
+debian-13	2027-01-02	medium-compliance	5 rounds of monitoring checks	11	17	0	service_shell=6,curl=5
+debian-13	2027-01-02	medium-compliance	200 proxied requests	1	2	0	curl=1
+debian-13	2027-01-02	medium-compliance	2,000 home files backed up with sudo	29	29	0	admin_exec=11,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,login=1,LOGIN=1,filedel=1,sudo=1,privileged=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-compliance	150 files built by a person	323	376	0	filedel=304,admin_exec=10,CRED_ACQ=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,specialfiles=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-compliance	2,000 files unpacked and deleted by a person	4126	4076	0	filedel=2054,perm_mod=2052,admin_exec=10,CRED_ACQ=2,privileged=2,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-compliance	2,000 files unpacked and deleted as root	37	40	0	root_exec=28,CRED_ACQ=3,ssh=1,USER_ACCT=1,LOGIN=1,USER_START=1,USER_END=1,CRED_DISP=1
+debian-13	2027-01-02	medium-compliance	strace of one ls	31	31	0	admin_exec=11,ptrace=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,filedel=1,sudo=1,privileged=1,USER_CMD=1,CRED_REFR=1
+debian-13	2027-01-02	medium-compliance	container started by a service	5	3	0	ANOM_PROMISCUOUS=1,NETFILTER_CFG=1,BPF=1,ebpf=1,hostname=1
+debian-13	2027-01-02	medium-compliance	container health check	0	0	0	
+debian-13	2027-01-02	medium-compliance	container started by a person	285	343	0	filedel=140,perm_mod=56,admin_exec=29,mount=15,namespace=8,firewall=6,crun=3,BPF=3,USER_ACCT=2,CRED_ACQ=2,USER_START=2,podman=2,ANOM_PROMISCUOUS=2,specialfiles=2,USER_END=2,CRED_DISP=2,ssh=1,LOGIN=1,sudo=1,privileged=1,USER_CMD=1,CRED_REFR=1,NETFILTER_CFG=1,ebpf=1,hostname=1

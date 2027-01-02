@@ -6,13 +6,14 @@ with HYPERI_AUDIT_KERNEL_TESTS=1: the kernel job in CI, or a lab VM.
 
 import json
 import os
+import platform
 import pwd
 import re
 import shlex
 import subprocess
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -71,12 +72,39 @@ UNIX_CONNECT = (
 NGINX = "/usr/sbin/nginx"
 POSTGRES = "/var/lib/pgsql" if SELINUX else "/var/lib/postgresql"
 PTRACE = "python3 -c 'import ctypes; ctypes.CDLL(None).ptrace({}, 0, 0, 0)'"
-ULP = 'socket.socket().setsockopt(6, 31, b"tls")'
-# Under SELinux only a container runtime can give a command a container's label.
-PODMAN = (
-    "podman run --rm --network none --cap-add SYS_ADMIN "
-    "docker.io/library/busybox:1.37 {}"
+PROBE = "/usr/local/bin/hyperi-probe"
+# personality(-1) by the 32-bit way in, which a 64-bit program on x86 can take as well:
+# push rbx, mov eax 136, mov ebx -1, int 0x80, pop rbx, ret.
+IN_32_BIT = (
+    "python3 -c 'import ctypes, mmap; m = mmap.mmap(-1, 4096, prot=7); "
+    'm.write(bytes.fromhex("53b888000000bbffffffffcd805bc3")); '
+    "ctypes.CFUNCTYPE(None)(ctypes.addressof(ctypes.c_char.from_buffer(m)))()'"
 )
+# Ubuntu's 6.8 kernel matches no rule on an AppArmor label, so the role names none.
+LABELS = SELINUX or not platform.release().startswith("6.8.")
+# Two modes, as systemd-tmpfiles leaves a file alone whose mode is right.
+TMPFILES = "; ".join(
+    f"echo f /var/log/wtmp {mode} root utmp | {{0}}systemd-tmpfiles --create -"
+    for mode in ("0660", "0664")
+)
+# If dpkg fails, the file made by hand logs and the silent case fails.
+PACKAGE = (
+    "d=$(mktemp -d); mkdir -p $d/p/DEBIAN $d/p/usr/bin; "
+    "printf 'Package: hyperi-probe\nVersion: 1\nArchitecture: all\n"
+    "Maintainer: x\nDescription: x\n' > $d/p/DEBIAN/control; "
+    "cp /usr/bin/true $d/p/usr/bin/hyperi-probe; dpkg-deb -b $d/p $d/x.deb; "
+    "dpkg -i $d/x.deb && dpkg -r hyperi-probe || "
+    "{ touch /usr/bin/hyperi-failed; rm /usr/bin/hyperi-failed; }; rm -r $d"
+)
+# It fails, as the folder isn't there.
+PLAIN_MOUNT = (
+    "python3 -c 'import ctypes; "
+    'ctypes.CDLL(None).mount(b"none", b"/hyperi-none", b"tmpfs", 0, None)\''
+)
+ULP = 'socket.socket().setsockopt(6, 31, b"tls")'
+IMAGE = "docker.io/library/busybox:1.37"
+# Under SELinux only a container runtime can give a command a container's label.
+PODMAN = f"podman run --rm --network none --cap-add SYS_ADMIN {IMAGE} {{}}"
 APPARMOR = (
     "printf 'profile hyperi-probe flags=(complain) {{}}' > /run/hyperi-probe; "
     "apparmor_parser -r /run/hyperi-probe; "
@@ -85,6 +113,13 @@ APPARMOR = (
 )
 CONFINED = PODMAN if SELINUX else APPARMOR
 CONFINER = "/usr/bin/podman" if SELINUX else "/usr/bin/aa-exec"
+# AppArmor can refuse nsenter the namespace's file, and it stops before the call. This
+# one fails and still logs. The container's image has no Python.
+SETNS = (
+    "nsenter -t 1 -m true"
+    if SELINUX
+    else "python3 -c 'import ctypes; ctypes.CDLL(None).setns(-1, 0)'"
+)
 
 
 def account(*names: str) -> str:
@@ -111,6 +146,7 @@ class Detection:
         login: The login id it runs with, or None for a service.
         user: The account it runs as.
         needs: A path without which the host can't run the trigger.
+        can: Whether this host's kernel can log it.
     """
 
     key: str
@@ -119,11 +155,14 @@ class Detection:
     login: int | None = LOGIN_UID
     user: str = LOGIN_USER
     needs: str = "/"
+    can: bool = True
 
 
 ALL = "low medium high everything"
 FROM_MEDIUM = "medium high everything"
 HIGH = "high everything"
+# SELinux has a label for a privileged container, so no rule goes by the call alone.
+UNLABELLED = "" if SELINUX else ALL
 DETECTIONS = [
     Detection("systemd", ALL, probe_file("/etc/systemd/system/hyperi-probe.service")),
     Detection(
@@ -165,6 +204,21 @@ DETECTIONS = [
         "raw_socket", ALL, "sudo python3 -c 'import socket; socket.socket(17, 2)'"
     ),
     Detection("time", HIGH, "touch -d 2001-01-01 /tmp/hyperi-probe-time"),
+    # The kernel goes by how a file is opened, so none of these has to write a byte.
+    Detection("program_change", ALL, f"sudo cp /usr/bin/true {PROBE}; sudo rm {PROBE}"),
+    Detection("program_change", ALL, "sudo sh -c ': >> /usr/bin/getent'"),
+    Detection("program_change", ALL, "sudo touch -r /usr/bin/getent /usr/bin/getent"),
+    Detection("program_change", ALL, probe_file("/usr/local/lib/libhyperi-probe.so")),
+    Detection("program_change", "", "ls /usr/bin /usr/local/lib"),
+    Detection("program_change", "", PACKAGE, user="root", needs="/usr/bin/dpkg-deb"),
+    Detection("session", ALL, probe_file("/var/log/wtmp")),
+    Detection("session", ALL, probe_file("/var/log/btmp")),
+    Detection("session", ALL, probe_file("/var/lib/wtmpdb/wtmp.db")),
+    Detection("session", ALL, TMPFILES.format("sudo ")),
+    # compliance logs every program that writes one.
+    Detection("session", "everything", TMPFILES.format(""), login=None, user="root"),
+    Detection("login", ALL, probe_file("/var/log/lastlog")),
+    Detection("login", ALL, probe_file("/var/lib/lastlog/lastlog2.db")),
     # ATTACH is one of the five requests that change another process, TRACEME isn't.
     Detection("ptrace", ALL, PTRACE.format(16)),
     Detection("ptrace", "", PTRACE.format(0)),
@@ -214,6 +268,31 @@ DETECTIONS = [
         user="root",
         needs=CONFINER,
     ),
+    # Elsewhere the two that go by the call alone stand in for it.
+    Detection(
+        "container_escape",
+        ALL,
+        f"podman run --rm --network none --privileged {IMAGE} unshare -m true",
+        login=None,
+        user="root",
+        needs=CONFINER,
+        can=SELINUX,
+    ),
+    # The rules that go by the call alone leave this one out.
+    Detection(
+        "container_escape",
+        ALL,
+        CONFINED.format(SETNS),
+        login=None,
+        user="root",
+        needs=CONFINER,
+        can=LABELS,
+    ),
+    # A privileged container has the host's own label, so these look like one.
+    Detection(
+        "container_escape", UNLABELLED, "unshare -m true", login=None, user="root"
+    ),
+    Detection("container_escape", UNLABELLED, PLAIN_MOUNT, login=None, user="root"),
     Detection(
         "setuid_set",
         ALL,
@@ -226,6 +305,7 @@ DETECTIONS = [
         'd=$(mktemp -d); sudo mount -t tmpfs hp "$d"; sudo umount "$d"; rmdir "$d"',
     ),
     Detection("namespace", ALL, "unshare --user true"),
+    Detection("32bit-abi", ALL, IN_32_BIT, can=platform.machine() == "x86_64"),
     Detection("namespace", FROM_MEDIUM, "sudo nsenter -t 1 -m true"),
     Detection("chroot", FROM_MEDIUM, "sudo chroot / /usr/bin/true"),
     Detection("boot", FROM_MEDIUM, probe_file("/boot/hyperi-probe")),
@@ -301,7 +381,38 @@ DETECTIONS = [
         login=None,
         user="root",
         needs=CONFINER,
+        can=LABELS,
     ),
+]
+
+SHARED = json.loads((harness.HERE / "triggers.json").read_text(encoding="utf-8"))
+
+
+def from_row(row: Mapping) -> Detection:
+    """Return a row of triggers.json as a trigger. All profiles at once log it too."""
+    who = row.get("as", "root")
+    commands = [shlex.join(x) for x in (*row["do"], *row.get("undo", ()))]
+    return Detection(
+        row["expect"][0],
+        " ".join([*row["levels"], "everything"]),
+        "; ".join(commands),
+        login=None if who == "service" else LOGIN_UID,
+        user=LOGIN_USER if who == "account" else "root",
+    )
+
+
+def release() -> set[str]:
+    """Return this host's release as a row can name it, such as rocky and rocky-9.9."""
+    if not Path("/etc/os-release").exists():
+        return set()
+    here = platform.freedesktop_os_release()
+    return {here["ID"], f"{here['ID']}-{here.get('VERSION_ID', '')}"}
+
+
+DETECTIONS += [
+    from_row(row)
+    for row in SHARED["rows"]
+    if not (named := row.get("needs", {}).get("os_releases")) or release() & set(named)
 ]
 
 PATH_FIELD = re.compile(r"(?:^-w |-F (?:path|dir|exe)=)(\S+)")
@@ -332,7 +443,7 @@ def render(folder: Path) -> None:
             }
             for name, (profiles, labels) in named.items()
         ],
-        "lsm": "selinux" if SELINUX else "apparmor",
+        "lsm": "selinux" if SELINUX else "apparmor" if LABELS else "",
     }
     harness.run(
         [
@@ -344,6 +455,7 @@ def render(folder: Path) -> None:
             json.dumps(variables),
         ],
         cwd=harness.HERE,
+        env=harness.ansible_env(),
     )
 
 
@@ -387,10 +499,16 @@ def workdir() -> Iterator[Path]:
     """A scratch directory with the rulesets, and a clean kernel ruleset afterwards."""
     harness.run(["sh", "-c", SETUP])
     sudo("mkdir", "-p", *RUNTIME_DIRS)
-    with tempfile.TemporaryDirectory(prefix="hyperi-kernel-") as d:
-        render(Path(d))
-        yield Path(d)
-    sudo("auditctl", "-D", check=False)
+    try:
+        for command in SHARED["setup"]:
+            harness.run(["sudo", *command], cwd=harness.HERE)
+        with tempfile.TemporaryDirectory(prefix="hyperi-kernel-") as d:
+            render(Path(d))
+            yield Path(d)
+    finally:
+        sudo("auditctl", "-D", check=False)
+        for command in SHARED["cleanup"]:
+            sudo(*command, check=False)
 
 
 def rejected(path: Path) -> list[str]:
@@ -537,7 +655,8 @@ def fire_all(name: str) -> Fired:
     for _ in range(3):
         run = f"hyperi_mark_{time.monotonic_ns()}"
         for i, detection in enumerate(DETECTIONS):
-            if detection not in logged and Path(detection.needs).exists():
+            there = detection.can and Path(detection.needs).exists()
+            if there and detection not in logged:
                 said[detection] = trigger(detection, f"{run}_{i}")
         settle()
         logged |= read_marked(run)
@@ -562,7 +681,11 @@ def read_marked(run: str) -> dict[Detection, set[str]]:
             if not serials:
                 seen.clear()
             serials[found[1]] = int(serial[1])
-        elif re.match(r"(?:node=\S+ )?type=SYSCALL ", line):
+        # The markers are auditctl as well, which has a rule of its own.
+        elif (
+            re.match(r"(?:node=\S+ )?type=SYSCALL ", line)
+            and ' comm="auditctl" ' not in line
+        ):
             seen[int(serial[1])] = keys(line)
     logged = {}
     for i, detection in enumerate(DETECTIONS):
@@ -582,6 +705,8 @@ def fired(request: pytest.FixtureRequest, workdir: Path) -> Fired:
 
 @pytest.mark.parametrize("detection", DETECTIONS, ids=lambda d: d.key)
 def test_detection(detection: Detection, fired: Fired) -> None:
+    if not detection.can:
+        pytest.skip("this kernel can't log it")
     if detection not in fired.said:
         # CI installs everything a trigger needs.
         (pytest.fail if os.environ.get("CI") else pytest.skip)(f"no {detection.needs}")

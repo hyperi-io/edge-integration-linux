@@ -26,6 +26,11 @@
         that: inventory_hostname not in groups
         fail_msg: "{{ inventory_hostname }} is a group's name as well. Rename one of them."
 
+    - name: Check that no host's name has a comma
+      ansible.builtin.assert:
+        that: "',' not in inventory_hostname"
+        fail_msg: "{{ inventory_hostname }} has a comma, which Ansible reads as more than one host."
+
     - name: Check the host's settings
       ansible.builtin.include_role:
         name: hyperi.linux.hyperi_linux
@@ -69,9 +74,10 @@
       run_once: true
 
 - name: Deploy the audit ruleset and the forwarder
-  # The comma keeps a name with a colon whole. A syntax check has no hostvars.
+  # The comma keeps a name with a colon whole. A syntax check has no hostvars. flatten drops a
+  # group called null, and the exclusions alone are every other host.
   hosts: >-
-    {{ [hyperi_hosts | default('linux:linux_legacy')] | flatten
+    {{ [hyperi_hosts | default('linux:linux_legacy')] | flatten(skip_nulls=false)
        + (hostvars | default({'localhost': {}})).localhost.hyperi_linux_silent | default([])
        | map('regex_replace', '^(.*)$', '!\1,') | list }}
   # The role does it. A host that failed it here would be out of the batch before the count.

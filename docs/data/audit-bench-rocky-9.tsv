@@ -1,242 +1,434 @@
 # source: test/lab/bench_docs.py
 distro	kernel	cpu	date	round	rules	loaded	walked	walked_full	checksum	workload	rate	p99_ms	kcycles	ghz	events	lost	getppid	pwrite	open_close	stat	connect	fork_exec
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	52	26			syscalls				3.434	22	0	597.881	1627.09	4430.37	2324.9	49045.2	1.07061e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	52	26			web-static	94471.3	1.23744	46.0506	2.168	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	52	26			web-proxy	25910.7	5.74054	182.636	2.411	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	52	26			pg-read	63097.9	0.448	76.7245	2.399	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	52	26			pg-write	3437.17	15.828	640.615	2.984	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	52	26			key-value	199920	1.703	14.1349	2.463	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	52	26			build	0.498952		9.55932e+06	2.437	928	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	stig	52	26			files	2.18314		2.58165e+06	2.786	12334	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	240	57	62	4769bec53dee	syscalls				3.501	19	0	775.723	1965.56	5419.56	2923.66	51164.1	1.34468e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	240	57	62	4769bec53dee	web-static	72041.9	1.65784	54.0229	1.965	16	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	240	57	62	4769bec53dee	web-proxy	22576.8	6.58556	198.912	2.281	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	240	57	62	4769bec53dee	pg-read	59147.1	0.465	79.9834	2.33	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	240	57	62	4769bec53dee	pg-write	3407.07	15.776	688.533	2.813	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	240	57	62	4769bec53dee	key-value	181620	2.543	16.4059	2.33	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	240	57	62	4769bec53dee	build	0.49866		9.67744e+06	2.462	27	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	low	240	57	62	4769bec53dee	files	18.2564		453146	3.884	27	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	385	94	102	36504289d597	syscalls				3.252	23513	0	1273.71	2461.9	6566.91	3339.22	109147	3.08007e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	385	94	102	36504289d597	web-static	75628.2	1.06851	62.3967	2.335	39	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	385	94	102	36504289d597	web-proxy	21549.8	6.97617	221.887	2.489	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	385	94	102	36504289d597	pg-read	52472.2	0.556	86.0676	2.227	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	385	94	102	36504289d597	pg-write	3344.74	15.506	689.738	2.689	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	385	94	102	36504289d597	key-value	166556	1.639	17.8615	2.433	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	385	94	102	36504289d597	build	0.382169		1.10737e+07	2.166	3737	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	high	385	94	102	36504289d597	files	5.54267		3.59904e+06	2.754	18636	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			syscalls				3.592	14	0	319.684	1347.34	3070.76	1402.66	48124.6	1.04654e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			web-static	116832	0.787394	37.38	2.188	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			web-proxy	27081.6	5.5746	171.588	2.394	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			pg-read	64683.9	0.441	74.5552	2.383	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			pg-write	3472.41	15.083	613.342	3.025	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			key-value	199840	1.647	13.5354	2.47	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			build	0.462001		9.5154e+06	2.293	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none	0	0			files	20.0729		411171	3.628	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	71	77	98eba6c9627a	syscalls				3.477	21	0	924.959	2200.78	6404.82	3264.83	54931.1	1.16952e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	71	77	98eba6c9627a	web-static	78404.2	1.43566	56.0454	2.199	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	71	77	98eba6c9627a	web-proxy	21716.3	9.06373	212.564	2.396	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	71	77	98eba6c9627a	pg-read	58773.1	0.524	82.7971	2.402	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	71	77	98eba6c9627a	pg-write	3438.37	15.769	666.624	2.992	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	71	77	98eba6c9627a	key-value	199920	1.471	16.276	2.489	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	71	77	98eba6c9627a	build	0.493905		9.89881e+06	2.506	29	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	medium	308	71	77	98eba6c9627a	files	17.5005		465667	3.881	29	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			syscalls				3.607	14	0	314.174	1362.38	3068.52	1435.97	48518.8	1.05492e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			web-static	110007	0.909125	38.9243	2.169	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			web-proxy	23794.6	10.72	178.705	2.268	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			pg-read	59755.9	0.496	76.5936	2.261	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			pg-write	3447.21	15.259	613.127	2.841	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			key-value	199840	1.711	13.4459	2.367	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			build	0.516092		9.09805e+06	2.394	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	0	none-again	0	0			files	20.9904		423309	3.848	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			syscalls				3.58	14	0	325.062	1366.83	3045.84	1419.1	47733.9	1.08339e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			web-static	111079	0.897549	38.1345	2.15	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			web-proxy	27702.4	5.30861	170.748	2.39	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			pg-read	60717.5	0.549	78.1505	2.349	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			pg-write	3320.47	16.717	653.727	2.949	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			key-value	199920	1.631	13.5562	2.474	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			build	0.473885		9.40831e+06	2.24	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none	0	0			files	19.8356		388993	3.647	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			syscalls				3.458	14	0	314.657	1362.36	3029.7	1458.83	49096.6	1.12764e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			web-static	106556	0.924292	37.8601	2.042	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			web-proxy	24982.1	8.37442	177.755	2.319	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			pg-read	63354.7	0.488	76.1719	2.396	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			pg-write	3355.89	16.092	643.029	2.981	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			key-value	199920	1.655	13.5025	2.5	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			build	0.540288		9.10721e+06	2.511	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	none-again	0	0			files	22.0168		392170	3.922	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	52	26			syscalls				3.568	22	0	552.76	1618.31	4561.61	2312.38	49938.9	1.12792e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	52	26			web-static	96730.2	0.983541	45.0629	2.214	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	52	26			web-proxy	21919.6	9.79274	187.195	2.236	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	52	26			pg-read	57981.3	0.505	78.0839	2.244	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	52	26			pg-write	3245.5	16.532	647.927	2.745	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	52	26			key-value	181752	1.767	14.3175	2.41	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	52	26			build	0.487506		9.51683e+06	2.34	928	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	stig	52	26			files	2.01787		3.03356e+06	2.871	12334	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	71	77	98eba6c9627a	syscalls				3.635	21	0	1075.61	2319.16	6362.78	3361.32	56479.8	1.22362e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	71	77	98eba6c9627a	web-static	80124.5	1.32115	56.9281	2.28	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	71	77	98eba6c9627a	web-proxy	21830.5	6.617	210.544	2.441	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	71	77	98eba6c9627a	pg-read	58833.7	0.475	82.9428	2.406	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	71	77	98eba6c9627a	pg-write	3258.53	16.923	687.218	2.871	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	71	77	98eba6c9627a	key-value	142776	2.711	18.5959	2.113	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	71	77	98eba6c9627a	build	0.471487		9.67501e+06	2.304	29	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	medium	308	71	77	98eba6c9627a	files	19.012		450101	3.649	29	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	385	94	102	36504289d597	syscalls				3.187	23505	0	1314.15	2408.74	6382.74	3271.67	123987	1.58782e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	385	94	102	36504289d597	web-static	73819.3	1.29524	61.0571	2.237	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	385	94	102	36504289d597	web-proxy	20701.2	7.18147	223.761	2.473	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	385	94	102	36504289d597	pg-read	59125.2	0.456	84.3664	2.457	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	385	94	102	36504289d597	pg-write	3429.65	15.497	708.933	2.965	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	385	94	102	36504289d597	key-value	181752	1.535	17.4741	2.562	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	385	94	102	36504289d597	build	0.399143		1.1128e+07	2.299	3737	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	high	385	94	102	36504289d597	files	3.62726		3.4993e+06	2.494	18636	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	240	57	62	4769bec53dee	syscalls				3.238	19	0	809.301	1778.91	5215.6	3000.79	51053.3	1.12895e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	240	57	62	4769bec53dee	web-static	81037.2	1.11966	51.9854	2.123	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	240	57	62	4769bec53dee	web-proxy	22358	6.55072	199.792	2.375	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	240	57	62	4769bec53dee	pg-read	58861.7	0.477	81.3681	2.366	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	240	57	62	4769bec53dee	pg-write	3352.08	16.636	738.972	2.88	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	240	57	62	4769bec53dee	key-value	222025	1.415	15.4959	2.532	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	240	57	62	4769bec53dee	build	0.4998		9.72997e+06	2.488	27	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	1	low	240	57	62	4769bec53dee	files	19.9797		453961	3.891	27	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	52	26			syscalls				3.584	22	0	565.505	1630.93	4542.67	2344.8	49919.6	1.12911e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	52	26			web-static	96841.1	0.932529	45.4469	2.209	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	52	26			web-proxy	24065.4	6.32626	186.919	2.415	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	52	26			pg-read	52972.9	0.573	80.949	2.138	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	52	26			pg-write	3244.39	17.146	683.367	2.671	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	52	26			key-value	181686	1.767	14.3744	2.349	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	52	26			build	0.471294		9.57825e+06	2.323	928	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	stig	52	26			files	2.19928		2.83544e+06	2.789	12334	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	385	94	102	36504289d597	syscalls				3.228	23505	0	1260.05	2546.24	6573.36	3412.43	79093.7	2.80683e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	385	94	102	36504289d597	web-static	73399.5	1.24765	62.7625	2.298	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	385	94	102	36504289d597	web-proxy	22006.1	6.23333	221.594	2.452	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	385	94	102	36504289d597	pg-read	55346.9	0.576	87.0845	2.381	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	385	94	102	36504289d597	pg-write	3286.76	15.704	747.235	2.829	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	385	94	102	36504289d597	key-value	142735	5.015	18.2866	2.338	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	385	94	102	36504289d597	build	0.358328		1.1224e+07	2.052	3737	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	high	385	94	102	36504289d597	files	4.85199		3.62694e+06	2.68	18636	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	71	77	98eba6c9627a	syscalls				3.543	21	0	989.33	2267.45	6164.18	3321.27	54524.4	1.17874e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	71	77	98eba6c9627a	web-static	77470.1	1.14649	56.9434	2.207	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	71	77	98eba6c9627a	web-proxy	23104.5	6.22288	207.888	2.445	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	71	77	98eba6c9627a	pg-read	60189.7	0.461	81.7611	2.431	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	71	77	98eba6c9627a	pg-write	3188.87	18.045	736.617	2.966	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	71	77	98eba6c9627a	key-value	181686	1.447	16.5766	2.566	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	71	77	98eba6c9627a	build	0.48777		9.8927e+06	2.481	29	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	medium	308	71	77	98eba6c9627a	files	18.9486		463444	3.862	29	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	240	57	62	4769bec53dee	syscalls				3.101	19	0	607.862	1630.37	6383.48	3905.51	53690.6	1.11299e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	240	57	62	4769bec53dee	web-static	81539	1.18608	52.2345	2.123	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	240	57	62	4769bec53dee	web-proxy	21094.8	7.13206	203.381	2.325	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	240	57	62	4769bec53dee	pg-read	58302.9	0.497	80.0336	2.312	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	240	57	62	4769bec53dee	pg-write	3166.92	18.102	744.163	2.888	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	240	57	62	4769bec53dee	key-value	199920	1.423	15.7575	2.454	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	240	57	62	4769bec53dee	build	0.502868		9.57073e+06	2.486	27	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	low	240	57	62	4769bec53dee	files	18.0189		462623	3.855	27	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			syscalls				3.595	14	0	315.658	1345.32	3057.35	1427.29	48996.3	1.07072e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			web-static	112906	0.893117	38.1889	2.167	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			web-proxy	26912.1	5.48606	173.226	2.387	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			pg-read	62556.5	0.466	72.3169	2.229	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			pg-write	3280.08	16.024	701.091	2.625	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			key-value	181752	1.807	13.8674	2.335	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			build	0.528096		8.87612e+06	2.403	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none	0	0			files	21.4492		379996	3.8	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			syscalls				3.5	14	0	311.875	1347.61	3018.29	1415.86	48583.6	1.25516e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			web-static	117129	0.799999	37.5637	2.195	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			web-proxy	26783	5.73393	174.272	2.44	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			pg-read	63526.1	0.479	76.2133	2.394	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			pg-write	3330.37	15.881	686.609	3.017	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			key-value	199840	1.655	13.5787	2.515	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			build	0.534845		9.11166e+06	2.499	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	2	none-again	0	0			files	21.7494		380475	3.936	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	385	94	102	36504289d597	syscalls				2.878	23504	0	1044.4	3338.7	5992.73	3085.15	102499	2.76924e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	385	94	102	36504289d597	web-static	69537.4	1.27156	62.0959	2.176	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	385	94	102	36504289d597	web-proxy	19631.8	8.03563	226.261	2.413	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	385	94	102	36504289d597	pg-read	57575.4	0.492	84.4842	2.401	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	385	94	102	36504289d597	pg-write	3215.4	16.901	778.404	2.864	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	385	94	102	36504289d597	key-value	181686	1.631	17.7131	2.509	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	385	94	102	36504289d597	build	0.398326		1.11999e+07	2.286	3737	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	high	385	94	102	36504289d597	files	5.12295		3.87638e+06	2.717	18639	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			syscalls				3.593	14	0	330.187	1373.92	3071.92	1413.44	48525.9	1.0584e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			web-static	117694	0.794122	37.3269	2.188	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			web-proxy	25150.7	6.42403	173.949	2.215	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			pg-read	60700.1	0.47	76.1359	2.279	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			pg-write	3316.49	15.634	685.995	2.837	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			key-value	199920	1.703	13.4419	2.383	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			build	0.539025		9.07507e+06	2.433	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none-again	0	0			files	20.9311		400496	3.876	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	52	26			syscalls				3.484	22	0	576.19	1644.27	4550.99	2381.4	49538.4	1.06616e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	52	26			web-static	99090.5	0.895218	45.1223	2.226	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	52	26			web-proxy	25214.9	5.82528	185.005	2.404	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	52	26			pg-read	58720.4	0.563	79.9202	2.33	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	52	26			pg-write	3228.09	16.696	746.109	2.834	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	52	26			key-value	199840	1.719	14.3457	2.448	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	52	26			build	0.46336		9.62651e+06	2.157	928	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	stig	52	26			files	2.43886		2.71408e+06	2.627	12334	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			syscalls				3.46	14	0	339.772	1371.2	3033.39	1399.23	47808.6	1.08415e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			web-static	103837	0.899438	39.1647	2.071	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			web-proxy	25847.7	5.86609	175.242	2.353	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			pg-read	64794.2	0.441	75.6095	2.418	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			pg-write	3266.49	15.995	707.838	2.89	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			key-value	199920	1.639	13.5939	2.49	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			build	0.538683		9.09759e+06	2.504	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	none	0	0			files	21.3925		403172	3.902	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	71	77	98eba6c9627a	syscalls				3.611	21	0	847.15	2123.29	6149.24	3277.02	55405.7	1.21431e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	71	77	98eba6c9627a	web-static	81930.2	1.02237	53.756	2.184	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	71	77	98eba6c9627a	web-proxy	20878.7	6.56453	206.88	2.216	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	71	77	98eba6c9627a	pg-read	56761.2	0.513	81.9794	2.295	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	71	77	98eba6c9627a	pg-write	3146.7	17.36	771.194	2.655	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	71	77	98eba6c9627a	key-value	181686	1.639	16.5382	2.376	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	71	77	98eba6c9627a	build	0.488661		1.00293e+07	2.497	29	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	medium	308	71	77	98eba6c9627a	files	16.5232		471529	3.823	29	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	240	57	62	4769bec53dee	syscalls				3.599	19	0	712.907	1945.47	5597.46	2927.2	53807.8	1.19564e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	240	57	62	4769bec53dee	web-static	87547.5	0.967288	52.2114	2.269	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	240	57	62	4769bec53dee	web-proxy	23445.3	6.4157	199.586	2.444	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	240	57	62	4769bec53dee	pg-read	60602.1	0.51	80.6982	2.416	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	240	57	62	4769bec53dee	pg-write	3198.32	17.523	698.981	2.844	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	240	57	62	4769bec53dee	key-value	166556	1.583	15.727	2.053	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	240	57	62	4769bec53dee	build	0.476669		9.47669e+06	2.33	27	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	3	low	240	57	62	4769bec53dee	files	19.1844		433842	3.719	27	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	385	94	102	36504289d597	syscalls				3.156	23504	0	1217.65	2347.24	6328.73	3207.6	77042.8	2.78657e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	385	94	102	36504289d597	web-static	75624.2	1.07188	63.1595	2.331	39	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	385	94	102	36504289d597	web-proxy	21262.5	6.86376	220.484	2.511	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	385	94	102	36504289d597	pg-read	59116.9	0.464	83.5449	2.435	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	385	94	102	36504289d597	pg-write	3390.72	15.36	676.675	2.995	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	385	94	102	36504289d597	key-value	181686	1.535	17.3217	2.547	38	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	385	94	102	36504289d597	build	0.409602		1.09325e+07	2.289	3737	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	high	385	94	102	36504289d597	files	6.37021		3.71108e+06	2.384	18638	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	240	57	62	4769bec53dee	syscalls				3.417	19	0	846.076	1948.43	5633.44	2981.77	52543.5	1.13928e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	240	57	62	4769bec53dee	web-static	83201.3	1.06673	52.3825	2.163	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	240	57	62	4769bec53dee	web-proxy	23427.4	6.17376	197.58	2.348	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	240	57	62	4769bec53dee	pg-read	59453.7	0.478	80.6664	2.37	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	240	57	62	4769bec53dee	pg-write	3380.71	16.366	648.22	3.019	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	240	57	62	4769bec53dee	key-value	199840	1.415	15.5654	2.479	15	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	240	57	62	4769bec53dee	build	0.515525		9.49258e+06	2.509	27	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	low	240	57	62	4769bec53dee	files	20.1823		460715	3.949	27	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	71	77	98eba6c9627a	syscalls				3.657	21	0	1003.42	2164.44	6047.55	3198.57	54531.1	1.20096e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	71	77	98eba6c9627a	web-static	84102.1	1.00881	54.6204	2.285	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	71	77	98eba6c9627a	web-proxy	22866.1	6.66498	200.29	2.345	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	71	77	98eba6c9627a	pg-read	54266.2	0.534	82.6692	2.216	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	71	77	98eba6c9627a	pg-write	3370.96	15.273	663.035	2.712	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	71	77	98eba6c9627a	key-value	199920	1.527	15.9054	2.353	17	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	71	77	98eba6c9627a	build	0.484662		9.79604e+06	2.413	29	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	medium	308	71	77	98eba6c9627a	files	19.2844		452482	3.878	29	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			syscalls				3.554	14	0	309.887	1344.38	3027.44	1410.84	48034.6	1.09098e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			web-static	116555	0.760464	37.7956	2.192	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			web-proxy	27064.5	5.59556	172.102	2.437	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			pg-read	61225.3	0.5	78.0093	2.367	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			pg-write	3351.59	16.325	622.534	2.981	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			key-value	199920	1.647	13.6699	2.476	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			build	0.493766		9.31758e+06	2.304	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none	0	0			files	22.4756		404784	3.68	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			syscalls				3.459	14	0	309.25	1361.53	3033.35	1423.45	48568.9	1.09136e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			web-static	109160	0.875405	37.7073	2.058	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			web-proxy	24527.1	6.20001	176.737	2.349	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			pg-read	62913.8	0.458	76.1204	2.364	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			pg-write	3387.96	16.17	652.58	2.972	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			key-value	199840	1.631	13.8671	2.494	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			build	0.547174		9.11688e+06	2.547	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	none-again	0	0			files	24.4078		410538	3.973	22	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	52	26			syscalls				3.587	22	0	555.273	1624.93	4519.67	2354.89	50057.8	1.08828e+06
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	52	26			web-static	98784.4	0.991039	45.4132	2.232	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	52	26			web-proxy	25478	5.70455	179.901	2.364	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	52	26			pg-read	52942.6	0.633	80.6862	2.102	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	52	26			pg-write	3255.65	17.03	672.068	2.681	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	52	26			key-value	199840	1.791	14.1967	2.343	10	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	52	26			build	0.480085		9.63227e+06	2.359	928	0						
-rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2026-12-31	4	stig	52	26			files	2.69712		2.83595e+06	2.894	12334	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	stig	52	26			syscalls				3.529	22	0	597.379	1643.23	4493.93	2318.95	48780.8	1.04227e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	stig	52	26			web-static	96228.8	1.69876	46.0396	2.174	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	stig	52	26			web-proxy	25057	6.15434	181.76	2.349	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	stig	52	26			pg-read	61345	0.496	78.4512	2.348	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	stig	52	26			pg-write	3412.23	15.125	622.709	2.965	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	stig	52	26			key-value	199867	1.591	14.542	2.66	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	stig	52	26			build	0.486835		9.4476e+06	2.335	928	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	stig	52	26			files	3.25697		2.75252e+06	2.847	12334	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	low	293	58	65	c4300cdfb2e1	syscalls				3.566	19	0	712.16	1987.06	5744.71	2948.13	52557.2	1.10019e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	low	293	58	65	c4300cdfb2e1	web-static	93778.3	0.94558	51.1486	2.365	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	low	293	58	65	c4300cdfb2e1	web-proxy	25891.2	5.38119	196.251	2.542	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	low	293	58	65	c4300cdfb2e1	pg-read	63477.9	0.432	80.7273	2.492	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	low	293	58	65	c4300cdfb2e1	pg-write	3466.22	15.153	704.407	3.091	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	low	293	58	65	c4300cdfb2e1	key-value	239808	1.295	15.7788	2.705	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	low	293	58	65	c4300cdfb2e1	build	0.513323		9.48171e+06	2.476	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	low	293	58	65	c4300cdfb2e1	files	20.9002		457701	3.814	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	high	430	95	105	bc4297865885	syscalls				2.879	23503	0	1259.65	3236.51	6255.63	3169.42	104040	3.41467e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	high	430	95	105	bc4297865885	web-static	74685.1	1.11758	62.3311	2.277	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	high	430	95	105	bc4297865885	web-proxy	22580.1	6.26736	229.354	2.545	42	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	high	430	95	105	bc4297865885	pg-read	59738.9	0.464	84.457	2.453	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	high	430	95	105	bc4297865885	pg-write	3213	18.195	748.882	2.946	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	high	430	95	105	bc4297865885	key-value	199734	1.431	17.7984	2.796	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	high	430	95	105	bc4297865885	build	0.408499		1.09478e+07	2.278	3737	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	high	430	95	105	bc4297865885	files	6.71772		3.59274e+06	2.688	18636	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none	0	0			syscalls				3.592	14	0	327.594	1383.65	3038.51	1396.23	47909.9	1.03853e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none	0	0			web-static	125648	0.783388	37.3767	2.319	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none	0	0			web-proxy	28868.5	5.19154	171.066	2.539	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none	0	0			pg-read	67681.5	0.427	75.9907	2.501	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none	0	0			pg-write	3396.22	15.497	675.077	3.071	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none	0	0			key-value	239808	1.423	13.3828	2.677	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none	0	0			build	0.50794		8.92586e+06	2.213	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none	0	0			files	24.1673		381668	3.694	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	medium	362	72	80	a8bd8da25219	syscalls				3.513	21	0	1039.54	2308.84	6236.18	3302	55069.6	1.1556e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	medium	362	72	80	a8bd8da25219	web-static	84100.4	1.14562	55.496	2.294	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	medium	362	72	80	a8bd8da25219	web-proxy	23593.6	6.18986	205.098	2.437	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	medium	362	72	80	a8bd8da25219	pg-read	63334.8	0.44	81.9377	2.523	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	medium	362	72	80	a8bd8da25219	pg-write	3438.52	14.732	733.374	3.179	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	medium	362	72	80	a8bd8da25219	key-value	199867	1.375	16.0411	2.934	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	medium	362	72	80	a8bd8da25219	build	0.507576		9.65526e+06	2.508	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	medium	362	72	80	a8bd8da25219	files	20.5289		463943	3.866	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none-again	0	0			syscalls				3.624	14	0	314.603	1355.91	3066.29	1411.36	48141.5	1.05025e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none-again	0	0			web-static	126445	0.707011	36.8863	2.303	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none-again	0	0			web-proxy	27189.8	5.79481	174.653	2.524	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none-again	0	0			pg-read	67687.6	0.415	75.1681	2.486	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none-again	0	0			pg-write	3342.94	15.66	598.074	2.984	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none-again	0	0			key-value	171038	1.759	13.6358	2.142	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none-again	0	0			build	0.515346		8.77453e+06	2.317	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	0	none-again	0	0			files	23.8108		398977	3.627	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none	0	0			syscalls				3.509	14	0	315.779	1377.85	3043.41	1406.62	48080.9	1.04199e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none	0	0			web-static	116730	0.779064	38.1428	2.199	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none	0	0			web-proxy	23653.3	7.95286	186.037	2.442	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none	0	0			pg-read	67124.1	0.421	75.4063	2.469	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none	0	0			pg-write	3418.8	15.67	618.596	3.172	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none	0	0			key-value	239808	1.463	13.7122	2.742	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none	0	0			build	0.556858		8.77925e+06	2.487	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none	0	0			files	25.7411		387820	3.878	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none-again	0	0			syscalls				3.611	14	0	308.058	1382.47	3046.63	1418.94	48771.7	1.02958e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none-again	0	0			web-static	125840	0.759098	37.1026	2.314	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none-again	0	0			web-proxy	28569.1	5.28831	172.466	2.542	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none-again	0	0			pg-read	67823.7	0.418	75.4172	2.495	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none-again	0	0			pg-write	3457.32	15.803	642.533	3.158	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none-again	0	0			key-value	133156	4.295	18.0768	2.152	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none-again	0	0			build	0.517628		8.77591e+06	2.32	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	none-again	0	0			files	24.3636		396340	3.716	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	stig	52	26			syscalls				3.462	22	0	559.193	1655.42	4485.31	2315.37	49465.9	1.06932e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	stig	52	26			web-static	100337	0.898787	45.1233	2.225	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	stig	52	26			web-proxy	23979	6.63967	187.192	2.424	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	stig	52	26			pg-read	60996.4	0.538	81.6304	2.421	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	stig	52	26			pg-write	3216.03	20.343	696.859	3.098	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	stig	52	26			key-value	239808	1.519	14.486	2.768	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	stig	52	26			build	0.516606		9.25398e+06	2.431	935	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	stig	52	26			files	2.71325		2.6136e+06	2.872	12334	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	medium	362	72	80	a8bd8da25219	syscalls				3.611	21	0	912.565	2235.73	6351.84	3416.97	54749.9	1.16924e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	medium	362	72	80	a8bd8da25219	web-static	87660.3	1.0041	55.6899	2.407	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	medium	362	72	80	a8bd8da25219	web-proxy	23901.1	6.30218	208.147	2.561	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	medium	362	72	80	a8bd8da25219	pg-read	62368.2	0.452	79.6012	2.406	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	medium	362	72	80	a8bd8da25219	pg-write	3010.39	21.21	788.469	2.374	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	medium	362	72	80	a8bd8da25219	key-value	199867	1.463	16.4821	2.562	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	medium	362	72	80	a8bd8da25219	build	0.479311		9.63488e+06	2.34	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	medium	362	72	80	a8bd8da25219	files	18.6608		469565	3.612	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	high	430	95	105	bc4297865885	syscalls				3.138	23502	0	1344.51	2612.75	6706.21	3393.27	129545	4.40747e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	high	430	95	105	bc4297865885	web-static	78398.4	1.12294	62.774	2.411	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	high	430	95	105	bc4297865885	web-proxy	22405	6.38574	224.464	2.542	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	high	430	95	105	bc4297865885	pg-read	60445	0.505	85.0033	2.494	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	high	430	95	105	bc4297865885	pg-write	3273.09	17.966	743.768	3.082	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	high	430	95	105	bc4297865885	key-value	199867	1.431	18.1878	2.798	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	high	430	95	105	bc4297865885	build	0.403458		1.10193e+07	2.27	3740	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	high	430	95	105	bc4297865885	files	5.39769		3.17473e+06	2.69	18635	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	low	293	58	65	c4300cdfb2e1	syscalls				3.418	19	0	697.263	1793.06	5334.07	2850.24	51139.8	1.29941e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	low	293	58	65	c4300cdfb2e1	web-static	73072.1	1.22252	55.2763	1.979	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	low	293	58	65	c4300cdfb2e1	web-proxy	22826	6.63009	199.164	2.382	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	low	293	58	65	c4300cdfb2e1	pg-read	58731	0.519	81.847	2.341	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	low	293	58	65	c4300cdfb2e1	pg-write	3275.07	17.426	707.152	2.944	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	low	293	58	65	c4300cdfb2e1	key-value	199867	1.391	15.8482	2.57	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	low	293	58	65	c4300cdfb2e1	build	0.5082		9.44952e+06	2.409	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	1	low	293	58	65	c4300cdfb2e1	files	20.3961		427755	3.774	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	stig	52	26			syscalls				3.556	22	0	560.043	1614.7	4595.91	2342.23	49502.9	1.07542e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	stig	52	26			web-static	105295	0.910029	44.8941	2.328	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	stig	52	26			web-proxy	27112	5.38031	184.168	2.507	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	stig	52	26			pg-read	65244.5	0.439	77.5874	2.473	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	stig	52	26			pg-write	3339.78	16.73	698.915	3.14	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	stig	52	26			key-value	239808	1.527	14.4172	2.755	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	stig	52	26			build	0.511333		9.29589e+06	2.421	928	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	stig	52	26			files	2.32006		2.74729e+06	2.882	12334	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	high	430	95	105	bc4297865885	syscalls				2.949	23506	0	1900.02	2441.16	6271.58	3349.15	75667.4	1.50186e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	high	430	95	105	bc4297865885	web-static	74460.1	1.32998	62.7538	2.293	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	high	430	95	105	bc4297865885	web-proxy	21749.6	6.70226	224.466	2.48	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	high	430	95	105	bc4297865885	pg-read	57891.5	0.484	86.056	2.414	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	high	430	95	105	bc4297865885	pg-write	3369.78	15.524	740.032	2.922	39	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	high	430	95	105	bc4297865885	key-value	199867	1.423	17.9894	2.796	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	high	430	95	105	bc4297865885	build	0.39928		1.10481e+07	2.272	3737	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	high	430	95	105	bc4297865885	files	5.56458		3.63705e+06	2.812	18636	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	medium	362	72	80	a8bd8da25219	syscalls				3.619	21	0	944.12	2140.46	6379.77	3259	54655.8	1.16117e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	medium	362	72	80	a8bd8da25219	web-static	88363.4	1.15146	55.8396	2.429	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	medium	362	72	80	a8bd8da25219	web-proxy	22761.9	6.70241	211.958	2.578	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	medium	362	72	80	a8bd8da25219	pg-read	62329.8	0.464	82.4587	2.511	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	medium	362	72	80	a8bd8da25219	pg-write	3261.58	16.304	797.306	2.766	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	medium	362	72	80	a8bd8da25219	key-value	199734	1.543	16.4607	2.386	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	medium	362	72	80	a8bd8da25219	build	0.472719		9.63598e+06	2.32	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	medium	362	72	80	a8bd8da25219	files	18.7898		444813	3.607	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	low	293	58	65	c4300cdfb2e1	syscalls				3.472	19	0	725.357	1878.15	5659.45	2958.72	53143.1	1.15768e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	low	293	58	65	c4300cdfb2e1	web-static	91829.9	0.952994	50.4977	2.283	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	low	293	58	65	c4300cdfb2e1	web-proxy	24385.8	5.85112	197.215	2.456	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	low	293	58	65	c4300cdfb2e1	pg-read	63773.9	0.46	80.3326	2.503	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	low	293	58	65	c4300cdfb2e1	pg-write	3438.17	15.018	706.44	3.101	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	low	293	58	65	c4300cdfb2e1	key-value	239808	1.279	15.5634	2.715	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	low	293	58	65	c4300cdfb2e1	build	0.516088		9.43975e+06	2.484	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	low	293	58	65	c4300cdfb2e1	files	20.943		451218	3.868	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none	0	0			syscalls				3.605	14	0	313.639	1347.57	3037.61	1418.95	48087.7	1.04335e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none	0	0			web-static	126363	0.748197	36.8579	2.308	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none	0	0			web-proxy	29434.5	5.02267	171.288	2.54	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none	0	0			pg-read	67502	0.434	75.2241	2.481	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none	0	0			pg-write	3101.34	16.385	727.436	2.358	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none	0	0			key-value	199867	1.599	14.0901	2.562	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none	0	0			build	0.512771		8.76969e+06	2.306	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none	0	0			files	23.8318		387217	3.63	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none-again	0	0			syscalls				3.452	14	0	307.612	1332.98	2990.5	1423.44	47725	1.04079e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none-again	0	0			web-static	116622	0.814076	37.6715	2.177	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none-again	0	0			web-proxy	24450.4	6.32076	183.819	2.445	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none-again	0	0			pg-read	63527.4	0.502	77.8339	2.408	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none-again	0	0			pg-write	3376.23	16.701	674.313	3.063	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none-again	0	0			key-value	199867	1.495	14.0917	2.781	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none-again	0	0			build	0.555995		8.82267e+06	2.499	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	2	none-again	0	0			files	25.3198		385122	3.851	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	high	430	95	105	bc4297865885	syscalls				3.272	23505	0	1198.38	2537.76	6668.46	3447.59	126984	2.77073e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	high	430	95	105	bc4297865885	web-static	80442.5	1.13933	60.9855	2.415	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	high	430	95	105	bc4297865885	web-proxy	21307.4	6.96299	220.724	2.536	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	high	430	95	105	bc4297865885	pg-read	45350.5	0.733	96.7523	2.13	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	high	430	95	105	bc4297865885	pg-write	3226.29	16.847	727.79	2.784	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	high	430	95	105	bc4297865885	key-value	171331	1.567	17.8148	2.594	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	high	430	95	105	bc4297865885	build	0.382058		1.09302e+07	2.133	3737	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	high	430	95	105	bc4297865885	files	5.50571		3.46839e+06	2.55	18636	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none-again	0	0			syscalls				3.566	14	0	335.523	1374.9	3023.63	1405.56	47776.9	1.03251e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none-again	0	0			web-static	125267	0.763164	36.7162	2.287	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none-again	0	0			web-proxy	25370.9	6.03451	176.879	2.547	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none-again	0	0			pg-read	66932.5	0.426	75.4977	2.465	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none-again	0	0			pg-write	3393.68	15.96	666.098	3.14	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none-again	0	0			key-value	239808	1.439	14.7281	2.888	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none-again	0	0			build	0.554609		8.87692e+06	2.519	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none-again	0	0			files	24.9321		405323	3.8	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	stig	52	26			syscalls				3.517	22	0	555.642	1634.22	4533.41	2312.6	50577.5	1.04444e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	stig	52	26			web-static	105459	0.942443	42.4498	2.194	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	stig	52	26			web-proxy	22116.1	6.40834	187.773	2.093	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	stig	52	26			pg-read	60779.5	0.474	78.8235	2.326	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	stig	52	26			pg-write	3294.02	16.854	652.507	2.841	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	stig	52	26			key-value	199867	1.663	14.3839	2.584	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	stig	52	26			build	0.482864		9.56607e+06	2.296	928	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	stig	52	26			files	1.99653		2.79519e+06	2.777	12334	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none	0	0			syscalls				3.574	14	0	323.434	1367.72	3028.13	1418.46	47827.2	1.03347e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none	0	0			web-static	125313	0.721725	36.3805	2.263	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none	0	0			web-proxy	27394.2	5.55025	174.157	2.513	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none	0	0			pg-read	66564.3	0.44	76.6047	2.483	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none	0	0			pg-write	3306.66	17.775	690.593	3.143	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none	0	0			key-value	239808	1.479	13.8437	2.769	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none	0	0			build	0.553316		8.8413e+06	2.488	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	none	0	0			files	25.3551		401036	3.881	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	medium	362	72	80	a8bd8da25219	syscalls				3.477	21	0	917.891	2237.01	6132.14	3309.62	53199.1	1.65272e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	medium	362	72	80	a8bd8da25219	web-static	72991.4	1.0911	56.7071	2.038	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	medium	362	72	80	a8bd8da25219	web-proxy	23487.8	6.11253	205.62	2.393	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	medium	362	72	80	a8bd8da25219	pg-read	59014	0.473	82.997	2.378	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	medium	362	72	80	a8bd8da25219	pg-write	3347.12	15.93	721.273	2.932	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	medium	362	72	80	a8bd8da25219	key-value	199734	1.423	16.5342	2.667	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	medium	362	72	80	a8bd8da25219	build	0.497656		9.74435e+06	2.438	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	medium	362	72	80	a8bd8da25219	files	19.9604		468844	3.801	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	low	293	58	65	c4300cdfb2e1	syscalls				3.605	19	0	861.703	2126.86	6022.19	3129.53	53722.3	1.15564e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	low	293	58	65	c4300cdfb2e1	web-static	92083.8	0.90083	53.082	2.407	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	low	293	58	65	c4300cdfb2e1	web-proxy	23948.3	6.22083	202.852	2.563	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	low	293	58	65	c4300cdfb2e1	pg-read	63340.9	0.466	81.3944	2.511	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	low	293	58	65	c4300cdfb2e1	pg-write	3430.03	15.408	736.015	3.196	19	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	low	293	58	65	c4300cdfb2e1	key-value	239808	1.207	15.8128	2.875	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	low	293	58	65	c4300cdfb2e1	build	0.506837		9.50164e+06	2.468	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	3	low	293	58	65	c4300cdfb2e1	files	22.1406		416981	3.679	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	high	430	95	105	bc4297865885	syscalls				2.893	23503	0	1865.3	2342.04	6016.23	3150.87	115375	3.46724e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	high	430	95	105	bc4297865885	web-static	76114.2	1.15005	61.4171	2.294	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	high	430	95	105	bc4297865885	web-proxy	22269.1	6.68892	221.789	2.451	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	high	430	95	105	bc4297865885	pg-read	58680.4	0.487	83.7601	2.386	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	high	430	95	105	bc4297865885	pg-write	3378.63	15.537	740.602	3.077	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	high	430	95	105	bc4297865885	key-value	199867	1.415	17.7787	2.792	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	high	430	95	105	bc4297865885	build	0.403601		1.09884e+07	2.255	3737	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	high	430	95	105	bc4297865885	files	5.73103		3.75544e+06	2.676	18636	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	low	293	58	65	c4300cdfb2e1	syscalls				3.581	19	0	874.888	1979.33	5722.76	3089.15	53122.9	1.13783e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	low	293	58	65	c4300cdfb2e1	web-static	92523.4	0.962753	52.9086	2.41	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	low	293	58	65	c4300cdfb2e1	web-proxy	24504.7	6.06559	202.469	2.577	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	low	293	58	65	c4300cdfb2e1	pg-read	61546.3	0.47	81.2281	2.475	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	low	293	58	65	c4300cdfb2e1	pg-write	3140.95	17.008	836.617	2.61	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	low	293	58	65	c4300cdfb2e1	key-value	199867	1.487	16.0468	2.469	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	low	293	58	65	c4300cdfb2e1	build	0.479039		9.51387e+06	2.326	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	low	293	58	65	c4300cdfb2e1	files	19.5469		448574	3.637	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	medium	362	72	80	a8bd8da25219	syscalls				3.514	21	0	987.09	2181.16	6323.49	3332	55446.4	1.17104e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	medium	362	72	80	a8bd8da25219	web-static	83523.6	1.01128	55.6893	2.287	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	medium	362	72	80	a8bd8da25219	web-proxy	22945	6.552	209.706	2.534	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	medium	362	72	80	a8bd8da25219	pg-read	58037.3	0.533	85.6464	2.421	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	medium	362	72	80	a8bd8da25219	pg-write	3331.04	16.064	723.823	3.014	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	medium	362	72	80	a8bd8da25219	key-value	199867	1.359	16.3322	2.753	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	medium	362	72	80	a8bd8da25219	build	0.503935		9.69731e+06	2.493	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	medium	362	72	80	a8bd8da25219	files	19.8322		445272	3.817	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none	0	0			syscalls				3.568	14	0	312.907	1366.52	3041.66	1422.89	48302.9	1.02601e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none	0	0			web-static	123226	0.723716	36.8555	2.247	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none	0	0			web-proxy	27326.5	5.4802	173.1	2.527	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none	0	0			pg-read	66415.8	0.425	72.8537	2.353	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none	0	0			pg-write	3316.67	15.873	650.753	2.529	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none	0	0			key-value	199867	1.599	13.8449	2.564	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none	0	0			build	0.53079		8.77198e+06	2.333	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none	0	0			files	24.1798		376577	3.644	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none-again	0	0			syscalls				3.532	14	0	313.975	1357.97	3056.4	1492.53	49994.7	1.0559e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none-again	0	0			web-static	120567	0.791098	37.7556	2.245	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none-again	0	0			web-proxy	29084.9	5.13392	171.406	2.507	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none-again	0	0			pg-read	66349.9	0.468	75.8764	2.464	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none-again	0	0			pg-write	3419.14	15.985	620.201	3.118	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none-again	0	0			key-value	239808	1.447	14.1432	2.791	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none-again	0	0			build	0.557179		8.83524e+06	2.493	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	none-again	0	0			files	25.5057		396342	3.836	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	stig	52	26			syscalls				3.535	22	0	551.109	1650.15	4566.18	2351.85	49731	1.06136e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	stig	52	26			web-static	103823	0.832639	45.5704	2.329	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	stig	52	26			web-proxy	27452.1	5.31257	182.383	2.505	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	stig	52	26			pg-read	63976.9	0.454	75.3784	2.341	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	stig	52	26			pg-write	3310.39	15.677	656.115	2.545	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	stig	52	26			key-value	199867	1.671	14.5024	2.559	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	stig	52	26			build	0.486048		9.27688e+06	2.27	928	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	4	stig	52	26			files	2.57961		2.60875e+06	2.653	12334	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	stig	52	26			syscalls				3.363	22	0	581.491	1604.23	4444.42	2290.31	48244.2	1.04916e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	stig	52	26			web-static	102555	0.959398	45.2652	2.285	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	stig	52	26			web-proxy	24975.1	5.94076	187.403	2.546	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	stig	52	26			pg-read	64532.1	0.481	77.9786	2.459	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	stig	52	26			pg-write	3429.05	16.974	643.802	3.08	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	stig	52	26			key-value	239808	1.535	14.4449	2.76	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	stig	52	26			build	0.507791		9.39963e+06	2.423	928	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	stig	52	26			files	2.31229		2.79568e+06	2.796	12334	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	low	293	58	65	c4300cdfb2e1	syscalls				3.561	19	0	733.902	1922.18	5710.62	3050.27	51921.5	1.14099e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	low	293	58	65	c4300cdfb2e1	web-static	91820.9	1.01247	52.7398	2.384	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	low	293	58	65	c4300cdfb2e1	web-proxy	20914.5	8.1827	207.238	2.24	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	low	293	58	65	c4300cdfb2e1	pg-read	61157.6	0.467	81.2565	2.416	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	low	293	58	65	c4300cdfb2e1	pg-write	3408.41	15.392	658.027	2.888	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	low	293	58	65	c4300cdfb2e1	key-value	199867	1.391	15.8628	2.615	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	low	293	58	65	c4300cdfb2e1	build	0.474832		9.70719e+06	2.366	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	low	293	58	65	c4300cdfb2e1	files	19.6555		421204	3.51	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none-again	0	0			syscalls				3.56	14	0	341.418	1367.45	3000.49	1376.71	47559.6	1.03461e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none-again	0	0			web-static	124000	0.729366	37.7434	2.316	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none-again	0	0			web-proxy	27668	5.62032	172.523	2.523	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none-again	0	0			pg-read	67394.6	0.436	76.0541	2.496	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none-again	0	0			pg-write	3467.14	15.944	601.118	3.223	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none-again	0	0			key-value	239808	1.431	13.7409	2.804	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none-again	0	0			build	0.540592		9.02442e+06	2.488	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none-again	0	0			files	25.2461		401910	3.889	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	medium	362	72	80	a8bd8da25219	syscalls				3.598	21	0	776.832	1988.68	5980.78	3204.48	54123.5	1.15086e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	medium	362	72	80	a8bd8da25219	web-static	88130.8	1.20433	52.0668	2.252	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	medium	362	72	80	a8bd8da25219	web-proxy	20159.4	7.02433	209.538	2.226	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	medium	362	72	80	a8bd8da25219	pg-read	59024.8	0.488	82.8793	2.375	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	medium	362	72	80	a8bd8da25219	pg-write	3385.36	15.747	671.732	2.854	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	medium	362	72	80	a8bd8da25219	key-value	199734	1.423	16.4717	2.643	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	medium	362	72	80	a8bd8da25219	build	0.473079		9.75496e+06	2.364	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	medium	362	72	80	a8bd8da25219	files	19.4775		472518	3.73	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	high	430	95	105	bc4297865885	syscalls				3.275	23504	0	1411.03	2570.25	6903.54	3546.08	89151.1	2.82375e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	high	430	95	105	bc4297865885	web-static	78858.7	1.04458	63.1653	2.444	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	high	430	95	105	bc4297865885	web-proxy	22903.6	6.27691	225.022	2.567	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	high	430	95	105	bc4297865885	pg-read	60670.5	0.457	85.7563	2.526	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	high	430	95	105	bc4297865885	pg-write	3386.24	17.061	689.641	3.142	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	high	430	95	105	bc4297865885	key-value	199867	1.447	18.3077	2.846	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	high	430	95	105	bc4297865885	build	0.38694		1.12161e+07	2.24	3737	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	high	430	95	105	bc4297865885	files	4.71941		3.72828e+06	2.255	18637	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none	0	0			syscalls				3.439	14	0	328.12	1361.66	2996.76	1396.4	47389.9	1.04863e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none	0	0			web-static	114520	0.830983	38.3602	2.163	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none	0	0			web-proxy	28645.6	4.97675	171.621	2.436	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none	0	0			pg-read	59927.3	0.608	79.8585	2.346	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none	0	0			pg-write	3321.67	16.193	671.913	2.937	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none	0	0			key-value	239808	1.487	13.7076	2.836	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none	0	0			build	0.541474		9.3072e+06	2.555	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	5	none	0	0			files	27.0811		402220	4.161	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	medium	362	72	80	a8bd8da25219	syscalls				3.648	21	0	979.063	2297.37	6509.82	3297.23	54661.6	1.20312e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	medium	362	72	80	a8bd8da25219	web-static	87841.2	0.937195	56.4873	2.443	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	medium	362	72	80	a8bd8da25219	web-proxy	24239.3	6.16039	208.376	2.601	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	medium	362	72	80	a8bd8da25219	pg-read	61765	0.472	83.2471	2.508	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	medium	362	72	80	a8bd8da25219	pg-write	3371.88	14.953	690.222	3.076	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	medium	362	72	80	a8bd8da25219	key-value	199867	1.367	16.3186	2.766	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	medium	362	72	80	a8bd8da25219	build	0.457495		1.05726e+07	2.32	30	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	medium	362	72	80	a8bd8da25219	files	20.1951		461563	3.846	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	stig	52	26			syscalls				3.415	22	0	560.715	1645.95	4532.16	2323.79	50313.7	1.12659e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	stig	52	26			web-static	100384	1.0036	45.1858	2.233	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	stig	52	26			web-proxy	24327.5	6.1521	189.471	2.441	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	stig	52	26			pg-read	61841.5	0.476	79.9897	2.421	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	stig	52	26			pg-write	3284.59	16.692	701.766	3.06	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	stig	52	26			key-value	239808	1.583	14.4609	2.711	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	stig	52	26			build	0.500765		9.55986e+06	2.428	928	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	stig	52	26			files	2.7966		2.66225e+06	2.883	12334	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	high	430	95	105	bc4297865885	syscalls				3.302	23507	0	1453.56	2619.84	6868.57	3420.25	133459	3.22187e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	high	430	95	105	bc4297865885	web-static	79024.2	1.11299	63.1322	2.44	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	high	430	95	105	bc4297865885	web-proxy	22212.5	6.7426	226.322	2.575	39	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	high	430	95	105	bc4297865885	pg-read	58107.8	0.494	83.4837	2.344	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	high	430	95	105	bc4297865885	pg-write	3228.29	16.608	758.226	2.632	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	high	430	95	105	bc4297865885	key-value	171331	1.559	18.2677	2.673	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	high	430	95	105	bc4297865885	build	0.374584		1.12528e+07	2.094	3737	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	high	430	95	105	bc4297865885	files	5.39175		3.6134e+06	2.581	18636	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none-again	0	0			syscalls				3.394	14	0	324.431	1452.81	3104.5	1353.72	45226.6	997277
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none-again	0	0			web-static	125731	0.739967	37.4925	2.328	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none-again	0	0			web-proxy	29265.9	4.9907	171.459	2.524	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none-again	0	0			pg-read	67251.6	0.443	76.0255	2.49	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none-again	0	0			pg-write	3334.9	17.166	679.969	3.224	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none-again	0	0			key-value	239808	1.431	13.9737	2.813	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none-again	0	0			build	0.556744		8.93246e+06	2.504	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none-again	0	0			files	25.622		382010	3.952	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none	0	0			syscalls				3.621	14	0	304.863	1370.07	3044.65	1416.78	48568.5	1.05007e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none	0	0			web-static	124868	0.792414	37.5881	2.318	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none	0	0			web-proxy	27868.4	5.8689	166.337	2.332	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none	0	0			pg-read	60585.6	0.496	77.1157	2.275	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none	0	0			pg-write	3371.13	15.74	621.709	2.952	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none	0	0			key-value	199867	1.591	13.6594	2.627	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none	0	0			build	0.517063		9.1455e+06	2.363	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	none	0	0			files	24.0868		387580	3.751	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	low	293	58	65	c4300cdfb2e1	syscalls				3.466	19	0	723.601	1989.9	5695.94	2867.37	50554.4	1.09754e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	low	293	58	65	c4300cdfb2e1	web-static	94082.9	1.04509	51.1671	2.37	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	low	293	58	65	c4300cdfb2e1	web-proxy	25923.7	5.49773	196.404	2.54	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	low	293	58	65	c4300cdfb2e1	pg-read	63707.9	0.451	80.7772	2.502	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	low	293	58	65	c4300cdfb2e1	pg-write	3469.48	14.982	704.59	3.121	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	low	293	58	65	c4300cdfb2e1	key-value	239808	1.287	15.576	2.781	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	low	293	58	65	c4300cdfb2e1	build	0.505058		9.67766e+06	2.486	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	6	low	293	58	65	c4300cdfb2e1	files	20.6268		441674	3.897	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	high	430	95	105	bc4297865885	syscalls				3.209	23506	0	1318.1	2475.74	6548.8	3373.41	124904	1.59238e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	high	430	95	105	bc4297865885	web-static	69551	1.29074	62.3616	2.125	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	high	430	95	105	bc4297865885	web-proxy	22108.3	6.51086	220.085	2.431	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	high	430	95	105	bc4297865885	pg-read	57525.4	0.496	86.337	2.407	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	high	430	95	105	bc4297865885	pg-write	3411.55	15.991	754.261	3.027	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	high	430	95	105	bc4297865885	key-value	199867	1.503	17.9837	2.725	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	high	430	95	105	bc4297865885	build	0.397197		1.13062e+07	2.237	3737	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	high	430	95	105	bc4297865885	files	6.75198		3.34416e+06	2.741	18636	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	low	293	58	65	c4300cdfb2e1	syscalls				3.58	19	0	751.162	1936.62	5595.04	2931.25	52419.1	1.15031e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	low	293	58	65	c4300cdfb2e1	web-static	94065.3	0.894679	51.9241	2.429	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	low	293	58	65	c4300cdfb2e1	web-proxy	25229.9	5.57284	198.591	2.508	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	low	293	58	65	c4300cdfb2e1	pg-read	63186.8	0.444	81.44	2.51	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	low	293	58	65	c4300cdfb2e1	pg-write	3380.74	16.584	711.136	3.177	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	low	293	58	65	c4300cdfb2e1	key-value	239808	1.287	15.69	2.737	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	low	293	58	65	c4300cdfb2e1	build	0.50171		1.01156e+07	2.352	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	low	293	58	65	c4300cdfb2e1	files	18.6036		467618	3.507	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none	0	0			syscalls				3.464	14	0	321.823	1369.05	3001.72	1412.35	47916.3	1.04136e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none	0	0			web-static	111805	0.850083	38.8164	2.147	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none	0	0			web-proxy	27880.6	5.26636	172.307	2.453	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none	0	0			pg-read	58154.6	0.627	81.4421	2.314	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none	0	0			pg-write	3317.46	15.603	780.631	2.877	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none	0	0			key-value	199734	1.495	13.3357	2.837	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none	0	0			build	0.53794		9.10021e+06	2.484	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none	0	0			files	24.8612		412176	3.864	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	stig	52	26			syscalls				3.575	22	0	552.003	1619.54	4534.36	2318.84	49520.4	1.06196e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	stig	52	26			web-static	106102	0.880897	44.9926	2.35	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	stig	52	26			web-proxy	27850.3	5.12471	182.532	2.528	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	stig	52	26			pg-read	64148.4	0.465	79.9789	2.499	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	stig	52	26			pg-write	3370.62	16.558	767.349	3.129	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	stig	52	26			key-value	239808	1.503	14.7228	2.813	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	stig	52	26			build	0.433425		1.01175e+07	2.238	928	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	stig	52	26			files	2.62949		2.63938e+06	2.684	12334	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none-again	0	0			syscalls				3.457	14	0	322.157	1363.63	3019.35	1420.67	47454.1	1.0321e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none-again	0	0			web-static	113921	0.80251	38.7124	2.172	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none-again	0	0			web-proxy	27426.3	5.99552	173.457	2.397	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none-again	0	0			pg-read	64896.6	0.456	75.046	2.376	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none-again	0	0			pg-write	3444.46	15.213	741.408	3.114	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none-again	0	0			key-value	239808	1.439	13.958	2.829	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none-again	0	0			build	0.539197		9.03292e+06	2.488	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	none-again	0	0			files	25.0333		402464	3.895	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	medium	362	72	80	a8bd8da25219	syscalls				3.631	21	0	980.117	2146.89	6027.78	3294.41	54556.8	1.17071e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	medium	362	72	80	a8bd8da25219	web-static	88912.3	0.92207	54.914	2.404	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	medium	362	72	80	a8bd8da25219	web-proxy	23255.8	6.51841	208.893	2.554	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	medium	362	72	80	a8bd8da25219	pg-read	60628.4	0.497	82.3698	2.46	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	medium	362	72	80	a8bd8da25219	pg-write	3379.13	17.642	769.38	3.095	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	medium	362	72	80	a8bd8da25219	key-value	199867	1.375	16.082	2.651	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	medium	362	72	80	a8bd8da25219	build	0.45632		1.02579e+07	2.216	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	7	medium	362	72	80	a8bd8da25219	files	18.6202		464071	3.57	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	medium	362	72	80	a8bd8da25219	syscalls				3.476	21	0	825.794	2123.22	6375.92	3343.84	53884.4	1.16285e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	medium	362	72	80	a8bd8da25219	web-static	82463.3	1.04433	56.6018	2.294	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	medium	362	72	80	a8bd8da25219	web-proxy	23294.9	5.99004	209.786	2.421	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	medium	362	72	80	a8bd8da25219	pg-read	62038.6	0.475	82.8632	2.5	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	medium	362	72	80	a8bd8da25219	pg-write	3355.12	16.072	753.4	3.095	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	medium	362	72	80	a8bd8da25219	key-value	199867	1.327	16.7512	2.823	17	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	medium	362	72	80	a8bd8da25219	build	0.47748		1.01855e+07	2.336	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	medium	362	72	80	a8bd8da25219	files	19.7578		467457	3.895	29	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	high	430	95	105	bc4297865885	syscalls				3.307	23507	0	1456.74	2600.3	6704.63	3407.21	84439.2	3.1489e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	high	430	95	105	bc4297865885	web-static	81027.4	1.00997	61.359	2.44	39	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	high	430	95	105	bc4297865885	web-proxy	23291.8	6.33228	221.007	2.597	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	high	430	95	105	bc4297865885	pg-read	44592.5	0.774	100.112	2.174	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	high	430	95	105	bc4297865885	pg-write	3338.95	16.738	781.419	2.878	38	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	high	430	95	105	bc4297865885	key-value	171331	1.567	19.0407	2.773	39	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	high	430	95	105	bc4297865885	build	0.37657		1.10363e+07	2.147	3737	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	high	430	95	105	bc4297865885	files	5.61383		3.42347e+06	2.555	18636	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none-again	0	0			syscalls				3.583	14	0	340.057	1373.49	3006.41	1393.2	48489.9	1.04732e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none-again	0	0			web-static	124013	0.725728	37.7713	2.314	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none-again	0	0			web-proxy	28109.1	5.52098	172.112	2.548	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none-again	0	0			pg-read	66791.1	0.451	76.4506	2.487	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none-again	0	0			pg-write	3481.17	15.945	694.136	3.166	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none-again	0	0			key-value	239617	1.455	13.7228	2.782	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none-again	0	0			build	0.53652		9.05662e+06	2.49	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none-again	0	0			files	25.0118		407713	3.822	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none	0	0			syscalls				3.604	14	0	311.403	1351.94	3020.68	1412.85	48410.6	1.05904e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none	0	0			web-static	122594	0.791167	37.4342	2.267	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none	0	0			web-proxy	19552.9	9.93037	208.119	2.186	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none	0	0			pg-read	62282	0.473	77.4241	2.348	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none	0	0			pg-write	3439.02	15.874	691.096	2.852	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none	0	0			key-value	199867	1.575	13.6626	2.627	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none	0	0			build	0.514676		9.11914e+06	2.381	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	none	0	0			files	23.7988		380752	3.57	22	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	stig	52	26			syscalls				3.515	22	0	597.524	1629.48	4473.7	2283.24	48728.4	1.03123e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	stig	52	26			web-static	105879	0.89993	44.9485	2.343	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	stig	52	26			web-proxy	26297.3	5.84993	185.111	2.533	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	stig	52	26			pg-read	65670.6	0.433	78.3498	2.506	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	stig	52	26			pg-write	3499.27	15.66	707.615	3.188	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	stig	52	26			key-value	239617	1.503	14.6565	2.783	10	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	stig	52	26			build	0.501438		9.52125e+06	2.441	928	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	stig	52	26			files	1.96342		2.73505e+06	2.763	12334	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	low	293	58	65	c4300cdfb2e1	syscalls				3.582	19	0	690.178	1882.5	5682.95	3012.5	53339.6	1.14954e+06
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	low	293	58	65	c4300cdfb2e1	web-static	65894.4	2.2607	62.725	2.035	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	low	293	58	65	c4300cdfb2e1	web-proxy	24111.3	5.84773	200.084	2.39	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	low	293	58	65	c4300cdfb2e1	pg-read	58629.6	0.493	83.0565	2.368	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	low	293	58	65	c4300cdfb2e1	pg-write	3416.01	16.433	719.323	2.972	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	low	293	58	65	c4300cdfb2e1	key-value	199867	1.391	16.1658	2.607	15	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	low	293	58	65	c4300cdfb2e1	build	0.496502		9.75831e+06	2.405	27	0						
+rocky-9	5.14.0-741.22.1.el9_9.x86_64	12th Gen Intel(R) Core(TM) i7-1255U	2027-01-02	8	low	293	58	65	c4300cdfb2e1	files	20.2304		458242	3.819	27	0						
