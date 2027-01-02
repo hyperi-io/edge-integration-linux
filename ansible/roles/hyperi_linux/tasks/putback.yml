@@ -1,11 +1,7 @@
 ---
 - name: Record what failed
   ansible.builtin.set_fact:
-    # A command's msg says no more than that it failed.
-    hyperi_linux_failure: >-
-      {{ ansible_failed_task.name }}:
-      {{ 'its output is hidden (no_log)' if ansible_failed_task.no_log | default(false) | bool
-         else ansible_failed_result.stderr | default('', true) or ansible_failed_result.msg | default('it failed') }}
+    hyperi_linux_failure: "{{ hyperi_linux_what_failed }}"
 
 - name: Put the config that worked back
   when: hyperi_linux_worked.stat.exists
@@ -71,7 +67,7 @@
     state: absent
   when: not hyperi_linux_worked.stat.exists
 
-- name: Stop with what failed
+- name: The deploy failed
   ansible.builtin.fail:
     msg: >-
       {{ hyperi_linux_failure }} --

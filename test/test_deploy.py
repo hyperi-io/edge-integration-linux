@@ -489,8 +489,9 @@ def test_a_deploy_that_fails_gets_the_old_config_back(
         socket.create_connection(("::1", 12299)),
     ):
         said = " ".join(deploy(check=False, settings=settings).split())
-    assert "Stop with what failed" in said, said[-3000:]
-    assert reason in said.split("Stop with what failed")[1], said[-3000:]
+    assert "The deploy failed" in said, said[-3000:]
+    assert reason in said.split("The deploy failed")[1], said[-3000:]
+    assert "failed=1" in said, said[-3000:]
     assert "The config that worked before is back" in said
     assert sudo("cat", *config) == kept
     assert "last" not in sudo("ls", STATE)

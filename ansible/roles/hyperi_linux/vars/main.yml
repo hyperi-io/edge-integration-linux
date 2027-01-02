@@ -305,3 +305,17 @@ hyperi_linux_tls_peer: >-
 # The SELinux policy source the role last loaded. A changed one is loaded again.
 hyperi_linux_selinux_source: "{{ hyperi_linux_state_folder }}/rsyslog_read_audit_logs.te"
 hyperi_linux_selinux_te: "{{ lookup('ansible.builtin.template', 'rsyslog_read_audit_logs.te.j2') }}"
+
+# What a rescue says of the task that failed. A command's msg says no more than that it
+# failed. Before ansible-core 2.14 a failure inside a block with an always loses its name and error.
+hyperi_linux_what_failed: >-
+  {{ 'A step failed, and its error is further up' if ansible_failed_task is not defined
+     else ansible_failed_task.name ~ ': its output is hidden (no_log)' if ansible_failed_task.no_log | default(true) | bool
+     else ansible_failed_task.name ~ ': ' ~ (hyperi_linux_failed_one.stderr | default('', true)
+                                             or [hyperi_linux_failed_one.msg | default('it failed'),
+                                                 hyperi_linux_failed_one.failures | default([])] | flatten | join('. ')) }}
+# A loop's result has one for each item. dnf's results are text, and its failures name the package.
+# A module can give either another type. A no_log set for each item has no value here, so it counts as hidden.
+hyperi_linux_failed_one: >-
+  {{ ([(ansible_failed_result | default({})).results | default([])] | flatten | selectattr('failed', 'defined') | selectattr('failed') | list
+      + [ansible_failed_result | default({})]) | first }}

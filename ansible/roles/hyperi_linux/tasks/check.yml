@@ -3,6 +3,18 @@
 # before it changes the first one. Values end up in rsyslog config and auditd rules, so
 # one that could break out of its quotes fails here.
 
+# Ansible checks these against the argument specs before the role has the host's facts.
+- name: Check the settings with a fixed list of values
+  ansible.builtin.assert:
+    that: item.value in item.choices
+    fail_msg: "{{ item.name }} must be one of: {{ item.choices | join(', ') }} (got '{{ item.value }}')"
+    quiet: true
+  loop:
+    - {name: hyperi_linux_state, value: "{{ hyperi_linux_state }}", choices: [present, absent]}
+    - {name: hyperi_receiver_transport, value: "{{ hyperi_receiver_transport }}", choices: [tcp, tls, relp, relp-tls]}
+  loop_control:
+    label: "{{ item.name }}"
+
 # Ansible lets a y or a t through as a switch, and its bool filter then reads it as off.
 - name: Check the switches
   ansible.builtin.assert:

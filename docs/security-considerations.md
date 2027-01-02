@@ -60,7 +60,7 @@ A boot line that has an `audit=` of its own stays as it is. So does a container,
 
 | Change | What to know |
 |---|---|
-| Upgrades `rsyslog`, its TLS or RELP module and the audit package to the distro's latest release on every run | A run is a package upgrade for those. |
+| Upgrades `rsyslog`, its TLS or RELP module and the audit package to the distro's latest release on every run | A run is a package upgrade for those. The role has Ubuntu's `needrestart` list the other services that use an updated library and restart none. They keep the old one until you restart them. |
 | Edits nine values in `/etc/audit/auditd.conf` in place | The first run records the lines the host had in `/var/lib/hyperi_audit/before.json`, for a removal to put back. A host an earlier release deployed has no record ([uninstall](uninstall.md)). |
 | Sets `log_group = adm` on Debian and Ubuntu | Every member of `adm` can read `audit.log`. Elsewhere it stays `root`. |
 | Writes the rules file `0640` and the rsyslog drop-in `0644`, both owned by root | The drop-in names the receiver and the certificate paths, never key material. |

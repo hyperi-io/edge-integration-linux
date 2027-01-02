@@ -94,6 +94,9 @@ INVALID = [
         "must be a host name or IP address",
     ),
     ({"hyperi_receiver_address": "-r.example"}, "must be a host name or IP"),
+    ({"hyperi_linux_arrival_check": "/not/there.yml"}, "the full path of a task file"),
+    # A file that is there, by a path Ansible would look for elsewhere.
+    ({"hyperi_linux_arrival_check": "play.yml"}, "the full path of a task file"),
 ]
 
 
@@ -101,7 +104,9 @@ def _load(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def _run(case: Mapping, folder: Path, *, legacy: bool) -> tuple[int, str]:
+def _run(
+    case: Mapping, folder: Path, *, legacy: bool, play: list = PLAY
+) -> tuple[int, str]:
     """Check one case's settings, which needs no host."""
     groups = dict(case.get("groups", {}))
     own = {"hyperi_linux_profiles": case["own"]} if "own" in case else {}
@@ -120,7 +125,7 @@ def _run(case: Mapping, folder: Path, *, legacy: bool) -> tuple[int, str]:
     }
     folder.mkdir()
     (folder / "hosts.yml").write_text(json.dumps(inventory), encoding="utf-8")
-    (folder / "play.yml").write_text(json.dumps(PLAY), encoding="utf-8")
+    (folder / "play.yml").write_text(json.dumps(play), encoding="utf-8")
     playbook = harness.LEGACY_PLAYBOOK if legacy else ["ansible-playbook"]
     done = subprocess.run(
         [*playbook, "--check", "-i", "hosts.yml", "play.yml"],
@@ -205,6 +210,25 @@ def test_a_removal_needs_none_of_the_settings(tmp_path: Path, legacy: bool) -> N
     }
     code, output = _run({"host": host}, tmp_path / "run", legacy=legacy)
     assert code == 0, output
+
+
+@pytest.mark.parametrize(
+    ("name", "good", "wrong"),
+    [
+        ("hyperi_linux_state", "present", "gone"),
+        ("hyperi_receiver_transport", "tcp", "udp"),
+    ],
+)
+def test_a_value_that_is_wrong_once_the_facts_are_in_stops_the_role(
+    name: str, good: str, wrong: str, tmp_path: Path
+) -> None:
+    value = f"{{{{ '{wrong}' if ansible_facts.os_family is defined else '{good}' }}}}"
+    role = {"ansible.builtin.include_role": {"name": "hyperi.linux.hyperi_linux"}}
+    play = [{"hosts": "linux", "gather_facts": False, "tasks": [role]}]
+    host = {name: value, "ansible_connection": "local"}
+    code, output = _run({"host": host}, tmp_path / "run", legacy=False, play=play)
+    assert code == 2, output
+    assert f"{name} must be one of: {good}" in " ".join(output.split()), output
 
 
 def test_a_removal_checks_its_own_switches(tmp_path: Path) -> None:

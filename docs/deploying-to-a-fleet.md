@@ -6,7 +6,7 @@ hyperi-agent and the Linux, Windows and macOS integrations deploy the same way, 
 ansible-playbook -i inventories/production hyperi.linux.fleet
 ```
 
-The play checks every host's settings and finds who answers. Then it deploys to one host, 10% of them, half and the rest. On each host it then checks that rsyslog holds its connections to the receiver. A host that fails gets the last config that worked back. A host with none, such as on its first deploy, keeps the new one. The [TLS check](tls-check.md) keeps the profile that run gave it. The run stops at that batch, where its other hosts can be part done. Run it again once you've fixed the host.
+The play checks every host's settings and finds who answers. Then it deploys to one host, 10% of them, half and the rest. On each host it then checks that rsyslog holds its connections to the receiver. A host that fails gets the last config that worked back. A host with none, such as on its first deploy, keeps the new one. The [TLS check](tls-check.md) keeps the profile that run gave it. A host that fails doesn't stop the others of its batch. The run ends after that batch, so fix the host and run again for the rest.
 
 The play takes the hosts of `linux` and `linux_legacy`. With any in `linux_legacy` add `-e hyperi_hosts=linux`, and give the rest [a run of their own](#old-distros).
 
